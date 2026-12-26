@@ -24,7 +24,7 @@ OUTPUT = ROOT / "evidence"
 ENGINE = ROOT.parent / "quantsupport"
 BINDING = ROOT.parent / "quantsupport-python"
 ENGINE_SHA = "cf113f7fb3a077482f9bd4e3616cb0431cce926f"
-BINDING_SHA = "4c3f0dfbd60634fb48c2dd19f7bb82d88a17aac0"
+BINDING_SHA = "b270290c36b34856fa15c81f3c981b32b8792442"
 MODULES = ("rates", "bonds", "markets", "adjustments", "curves")
 
 

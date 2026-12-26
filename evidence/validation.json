@@ -2,7 +2,7 @@
   "run": {
     "date": "2026-12-26",
     "engine": "cf113f7fb3a077482f9bd4e3616cb0431cce926f",
-    "bindings": "4c3f0dfbd60634fb48c2dd19f7bb82d88a17aac0",
+    "bindings": "b270290c36b34856fa15c81f3c981b32b8792442",
     "wheel": "quantsupport-0.1.25-cp312-cp312-manylinux_2_35_x86_64.whl",
     "python": "3.12.14",
     "platform": "Linux x86_64",
@@ -33,7 +33,7 @@
       "validation/reasonableness/test_rates.py": "ef030574ce5ebceaa8d9669b67f2852724ba2b65b7af0b9200b64cf3764275e9",
       "validation/regressions.py": "19a18b21b16b258ee0efbb431c7774b3de6236f1bb637735915a2e74567ec7d4",
       "validation/requirements.txt": "b2d1225d953adf61fe5103161dff1e860f53bedd832649a519e95af804fb07fd",
-      "validation/run.py": "72a93489e9a2b68865c9805c37d889a3536ec2331854c2240c28c2d8108c2c5f",
+      "validation/run.py": "c63e5e16f680defe0700729964abafd2ed241b96bd139272a82e59a7b08d1385",
       "validation/test_register.py": "61a9c1206d4b02c2400197b202c9600f10b58d849486e604f91bf8400a16a662"
     }
   },

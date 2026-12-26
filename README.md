@@ -194,7 +194,7 @@ Place both clean Git checkouts alongside this repository. Access to their source
 | Directory relative to this repository | Required commit |
 |---|---|
 | `../quantsupport` | `cf113f7fb3a077482f9bd4e3616cb0431cce926f` |
-| `../quantsupport-python` | `4c3f0dfbd60634fb48c2dd19f7bb82d88a17aac0` |
+| `../quantsupport-python` | `b270290c36b34856fa15c81f3c981b32b8792442` |
 
 With the virtual environment above active, run
 
