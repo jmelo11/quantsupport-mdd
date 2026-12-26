@@ -97,4 +97,71 @@ At each build, reprice the calibration instruments, record residuals in market u
 \codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/math/solvers/vectornewton.rs}{src/math/solvers/vectornewton.rs}
 \division
 \reviewnote
+\nextpage
+\supertitle{Quantitative evidence}
+\section{Validation results}
+\textbf{9 of 9 comparisons passed.} Each test passes if $|\text{observed}-\text{reference}|$ is at most the stated absolute limit in the row's unit. Values are rounded for display only.
+\division
+\textbf{25-A\quad Reprice the input deposits}\par
+{\small On 6 Jan 2025 calibrate a USD SOFR curve to synthetic deposit rates of 3\%, 4\% and 5\%. Recover the simple deposit rate from each discount factor by dividing its reciprocal less one by ACT/360 accrual. Use 1, 90 and 181 calendar days.\par}
+\smallskip
+\begingroup\footnotesize\setlength{\tabcolsep}{3.3pt}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{@{}lYlrrrrl@{}}
+\toprule
+\textbf{ID} & \textbf{Test} & \textbf{Unit} & \textbf{Reference} & \textbf{Observed} & $|\Delta|$ & \textbf{Limit} & \textbf{Result} \\
+\midrule
+25-A1 & Anchor discount & factor & $1$ & $1$ & $0$ & $0$ & Pass \\
+25-A2 & Overnight & bp & $300$ & $300$ & $3.67\!\times\!10^{-10}$ & $10^{-6}$ & Pass \\
+25-A3 & Three months & bp & $400$ & $400$ & $3.41\!\times\!10^{-13}$ & $10^{-6}$ & Pass \\
+25-A4 & Six months & bp & $500$ & $500$ & $4.72\!\times\!10^{-11}$ & $10^{-6}$ & Pass \\
+\bottomrule
+\end{tabularx}\par\endgroup
+\division
+\textbf{25-B\quad Negative rates and pillar isolation}\par
+{\small Rebuild the curve at each six-month rate. Check the last node against one divided by one plus rate times 181/360. Increase the original six-month quote by 1 bp and test the three-month pillar for contamination.\par}
+\smallskip
+\begingroup\footnotesize\setlength{\tabcolsep}{3.3pt}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{@{}lYlrrrrl@{}}
+\toprule
+\textbf{ID} & \textbf{Test} & \textbf{Unit} & \textbf{Reference} & \textbf{Observed} & $|\Delta|$ & \textbf{Limit} & \textbf{Result} \\
+\midrule
+25-B1 & 6M rate -1\% & factor & $1.005053$ & $1.005053$ & $2.44\!\times\!10^{-15}$ & $10^{-11}$ & Pass \\
+25-B2 & 6M rate 0\% & factor & $1$ & $1$ & $2.22\!\times\!10^{-16}$ & $10^{-11}$ & Pass \\
+25-B3 & 6M rate 12\% & factor & $0.9430997$ & $0.9430997$ & $0$ & $10^{-11}$ & Pass \\
+25-B4 & Change for +1 bp & factor & $-4.784\!\times\!10^{-5}$ & $-4.784\!\times\!10^{-5}$ & $2.22\!\times\!10^{-16}$ & $10^{-11}$ & Pass \\
+25-B5 & Unshocked 3M discount & factor & $0.990099$ & $0.990099$ & $0$ & $10^{-11}$ & Pass \\
+\bottomrule
+\end{tabularx}\par\endgroup
+\division
+{\footnotesize\textit{Decision basis.} These synthetic cases test the stated implementation. Limits are proposed development criteria. A zero limit requires exact agreement. Full results are in \nolinkurl{evidence/validation.csv}.\par}
+\nextpage
+\supertitle{Review and follow-up}
+\section{Interpretation and independent checks}
+\textbf{25-A}\quad The quoted rates are the independent inputs. This test catches errors in accrual or discount conventions at the pillars. The target is a numerical residual in basis points.\par
+\textbf{25-B}\quad A negative deposit rate implies a discount factor above one. The locality test applies to independent deposits. A coupled multi-curve system can transmit shocks across curves.\par
+\division
+\textit{Worked example on page 2.} The example is recomputed separately from the pricing engine. Its rounding allowance reflects the precision of the published result.\par
+\begingroup\small\setlength{\tabcolsep}{5pt}\renewcommand{\arraystretch}{1.2}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrl@{}}
+\toprule Example & Published & Recomputed & $|\Delta|$ & Limit & Result \\ \midrule
+25 & 0.0300769 & 0.030076923 & $2.31\!\times\!10^{-8}$ & $5.1\!\times\!10^{-8}$ & Pass \\
+\bottomrule\end{tabular*}\par\endgroup
+\modelsection{Proposed external validation}
+\textbf{Not run.} The following review needs independent records. The proposed thresholds require approval before use.\par
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.22\linewidth}Y@{}}
+\toprule
+\textbf{Control} & \textbf{Review protocol} \\
+\midrule
+Sample & At each close, reprice all inputs independently. Withhold one liquid quote below two years, one from two to ten years and one above ten years for a separate rebuild. \\[3pt]
+Escalation & Flag in-sample rate errors over 0.01 bp or futures errors over 0.1 tick. Escalate held-out rates more than 2 bp beyond the independent bid and ask. \\[3pt]
+Response & Inspect quote units, instrument conventions, rank and conditioning of the calibration system. Rebuild dependent curves in order before resuming valuation. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\division
+\par\smallskip\hrule height .35pt\vspace{5pt}
+{\footnotesize\textit{Run.} 2026-12-26 UTC. Rust \texttt{32a57a7d1b} and Python bindings \href{https://github.com/jmelo11/quantsupport-python/tree/ed8c7afdadb36cda63a17c3557162fb9072a579e}{\texttt{ed8c7afdad}}.\par
+\textit{Test code.} \nolinkurl{validation/curves.py#curve_tests}\par}
 \end{document}

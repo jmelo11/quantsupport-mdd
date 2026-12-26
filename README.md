@@ -1,10 +1,26 @@
 # QuantSupport · Model development documents
 
-Version 0.2 · 26 December 2026 · Draft for independent validation
+Version 0.3 · 26 December 2026 · Draft for independent validation
 
 This repository contains 37 model development documents and one contract specification in English. Each PDF stands on its own. For products with alternative valuation methods, the product and the method together identify the document. The code links refer to [QuantSupport revision 32a57a7d](https://github.com/jmelo11/quantsupport/tree/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe).
 
 The inventory covers the 20 trade types in the reference implementation, scripted payments and shared methods for calibration, simulation and risk. The equity futures component records contract terms and computes the notional. CS-23 documents that limited functionality. An institution must obtain a separate pricing and margin methodology before using this product for valuation.
+
+## Validation results
+
+[Validation register (PDF)](evidence/Validation-register.pdf) · [Full results (CSV)](evidence/validation.csv) · [Run metadata and results (JSON)](evidence/validation.json)
+
+The run evaluated 313 comparisons in 76 test groups across all 38 documents. **309 passed and four failed.** The first page of the register identifies the exceptions. Page 2 describes ten test families, page 3 sets out the decision rule and page 4 maps each product and method to the tests performed. Pages 5–23 report every measurement. A blank category requires a review of applicability. Counts alone cannot establish adequacy.
+
+| Test | Observation | Follow-up |
+|---|---|---|
+| 04-A2 | The basis swap retained a positive USD 3,785.54 value when the Python position changed to `PayShort`. The expected value was negative USD 3,785.54. | Reconcile the pay and receive legs against the confirmation. Resolve how the position field determines the sign and retest both directions. |
+| 20-B3 | The native FX option matched the benchmark. The Python constructor failed to provide the required FX pair. | Set the pair, check currency ordering and compare the call and put with native prices. |
+| 26-B2 and 26-B3 | All three individual Hull–White fits passed. The final volatility schedule understated the one-year premium by USD 204.59 and the eighteen-month premium by USD 129.60 per million. | Review the schedule reconstruction. Reprice the full calibration basket against the proposed USD 10 per million limit. |
+
+Each row compares the observed result with its reference in the stated units. A comparison passes when the absolute difference is at most the proposed limit. Calculations use unrounded values. The CSV also records the signed difference (observed minus reference), inputs, interpretation and source function. Flags have exact expected values. Test 20-B3 records a failed valuation as a zero availability flag. Its price remains unavailable.
+
+The data are synthetic. Independent quotes, historical testing on observations excluded from calibration, live contract reconciliation and institutional approval remain outstanding. Each document specifies the proposed external sample and escalation procedure. Acceptance criteria in this release are development proposals.
 
 ## Document index
 
@@ -93,6 +109,8 @@ Each paper uses the same numbered outline. The PDF bookmarks navigate to individ
 | 2 | 5. Mathematical specification · 6. Worked example |
 | 3 | 7. Inputs and data quality controls · 8. Conventions · 9. Calculation procedure · 10. Sensitivities and interpretation |
 | 4 | 11. Limitations and mitigating controls · 12. Implementation tests · 13. Ongoing monitoring · 14. Implementation references |
+| 5 | 15. Validation results |
+| 6 | 16. Interpretation and independent checks · 17. Proposed external validation |
 
 The source revision on page 1 identifies the engine reviewed. Each paper defines the symbols and financial conventions it uses. Page 2 includes further reading for theoretical context. The tests and source paths on page 4 link to the specific version of the implementation. GitHub access to the underlying code may be required.
 
@@ -132,7 +150,7 @@ Preserve the market snapshot and isolate affected trades when an approved tolera
 
 ## Source and build
 
-The directory src/ contains the financial specification and examples in JSON. The shared LaTeX preamble and individual article sources are in latex/. The Python builder writes the individual article sources from the records. Make persistent content changes in the JSON before regenerating. Each PDF is typeset entirely by pdfLaTeX with Latin Modern text and mathematics. There is no combined PDF.
+The directory src/ contains the financial specification and examples in JSON. The shared LaTeX preamble and individual article sources are in latex/. The Python builder writes the individual article sources from the records. Make persistent content changes in the JSON before regenerating. Each PDF is typeset entirely by pdfLaTeX with Latin Modern text and mathematics. The validation register is a separate index of numerical results.
 
 A single paper can be built directly with a TeX Live installation that includes the recommended LaTeX packages, latex-extra, Latin Modern and latexmk. For example, from the repository root run
 
@@ -149,6 +167,7 @@ python3 -m venv .venv
 python3 -m pip install -r requirements.txt
 python3 tools/examples.py
 python3 tools/build.py
+python3 tools/register.py
 python3 tools/verify.py
 ~~~
 
@@ -160,21 +179,44 @@ python3 tools/build.py 06 32
 
 ## Evidence and reproduction
 
-The sorted test manifest contains 930 passing Rust library tests. The papers cite 75 distinct tests. One joint exposure test is relevant to both CVA and DVA. The example checker independently recalculates 39 results in 38 examples. The digital payoff example contains two results. Rounded approximations allow half a unit of the last displayed decimal plus a floating-point tolerance of 0.000000001.
+### Run the financial comparisons
 
-- [Rust test manifest](evidence/passed.txt)
-- [Pinned source files and test locations](evidence/references.json)
-- [Numerical comparison report](evidence/examples.txt)
+The validation code is in [validation/](validation/). The Python driver builds the pinned bindings in a temporary directory, runs the companion Rust program and compares outputs against reference calculations. Each result identifies the responsible Python function. The [native measurements](evidence/native.tsv) retain the Rust values used by the tests. The JSON report records source digests, exact revisions and tool versions.
 
-To regenerate the reference map, use a clean checkout of the exact Rust revision specified above. The example below assumes that the checkout is in the adjoining quantsupport directory.
+Place both clean Git checkouts alongside this repository. Access to their source and Cargo dependencies is required to rerun the tests. The recorded environment was Linux x86-64, CPython 3.12.14 and Rust 1.101.0.
+
+| Directory relative to this repository | Required commit |
+|---|---|
+| `../quantsupport` | `32a57a7d1b445c1809a982e68e9ef58b55e3a3fe` |
+| `../quantsupport-python` | `ed8c7afdadb36cda63a17c3557162fb9072a579e` |
+
+With the virtual environment above active, run
 
 ~~~bash
-mkdir -p build
-cargo test --manifest-path ../quantsupport/Cargo.toml --locked -p quantsupport --lib > build/rust.log 2>&1
-python3 tools/evidence.py --engine ../quantsupport --log build/rust.log
+python3 -m pip install -r validation/requirements.txt
+python3 -m unittest discover -s validation -p test_register.py
+python3 validation/run.py
+~~~
+
+Exit status 0 indicates that all comparisons passed. Exit status 3 means the run completed and preserved exceptions in the CSV and JSON files. This release returned 3 on both runs. The CSV and native measurements were identical across runs. Investigate other errors before using saved reports. The five unit tests above verify the decision rule and inventory checks separately.
+
+### Reproduce the supporting evidence
+
+The Rust test run passed all 930 library tests. The papers cite 75 distinct tests. One joint exposure test is relevant to both CVA and DVA. A separate calculation reproduced all 39 published results in the 38 worked examples. The digital payoff example contains two results. Rounded approximations allow half a unit of the last displayed decimal plus a floating-point tolerance of 0.000000001. These checks are excluded from the count of 313 comparisons.
+
+- [Rust test output](evidence/rust-test-run.txt) and [sorted manifest](evidence/passed.txt)
+- [Pinned source files and test locations](evidence/references.json)
+- [Worked example calculations](evidence/examples.txt)
+
+After a completed run, review the exceptions, update the analysis if needed and regenerate the papers.
+
+~~~bash
+cargo test --manifest-path ../quantsupport/Cargo.toml --locked -p quantsupport --lib > evidence/rust-test-run.txt 2>&1
+python3 tools/evidence.py --engine ../quantsupport --log evidence/rust-test-run.txt
 python3 tools/examples.py > evidence/examples.txt
 python3 tools/build.py
+python3 tools/register.py
 python3 tools/verify.py
 ~~~
 
-The verification script checks the inventory and the fourteen PDF bookmarks, matches the LaTeX sources to the financial specifications, renders all pages in color to confirm that the output is monochrome, and checks each source and test hyperlink against its expected target. Before updating the pinned revision, review the inventory, conventions, assumptions, worked examples and test coverage against the new implementation.
+The verifier checks source digests, recalculates pass and fail decisions from full-precision values and reconciles every CSV row with the JSON report. It checks the rounded measurements and decisions in the register and each standalone PDF. It also checks the 17 section bookmarks, the LaTeX source, the hyperlinks and the monochrome rendering. Successfully verifying a report means that it faithfully records its results. Open exceptions still require investigation.

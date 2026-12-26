@@ -8,3 +8,4 @@ latex/*.fls
 latex/*.fdb_latexmk
 latex/*.pdf
 latex/*.synctex.gz
+validation/native/target/

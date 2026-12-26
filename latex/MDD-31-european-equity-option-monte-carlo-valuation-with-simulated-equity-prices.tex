@@ -93,4 +93,72 @@ For a fixed strike, compare the sample mean with the implied forward and the est
 \codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/models/brownianmotion/brownianmotionmodel.rs}{src/models/brownianmotion/brownianmotionmodel.rs}
 \division
 \reviewnote
+\nextpage
+\supertitle{Quantitative evidence}
+\section{Validation results}
+\textbf{10 of 10 comparisons passed.} Each test passes if $|\text{observed}-\text{reference}|$ is at most the stated absolute limit in the row's unit. Values are rounded for display only.
+\division
+\textbf{31-A\quad Sampling error versus exact premiums}\par
+{\small Use one step from 24 Feb 2026 to 24 Feb 2027, USD 100 spot and strike, continuous ACT/365 financing 5\% and collateral 4\%, no dividends, ACT/360 volatility 20\%. Limit seed 42 prices to four exact standard errors from lognormal moments. Repeat calls with seeds 101 to 116 at both sizes and test the largest standardized error.\par}
+\smallskip
+\begingroup\footnotesize\setlength{\tabcolsep}{3.3pt}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{@{}lYlrrrrl@{}}
+\toprule
+\textbf{ID} & \textbf{Test} & \textbf{Unit} & \textbf{Reference} & \textbf{Observed} & $|\Delta|$ & \textbf{Limit} & \textbf{Result} \\
+\midrule
+31-A1 & Call, 4,096 paths & USD & $10.60808$ & $10.21796$ & $0.39$ & $0.9356$ & Pass \\
+31-A2 & Put, 4,096 paths & USD & $5.682009$ & $6.014883$ & $0.333$ & $0.5505$ & Pass \\
+31-A3 & Call, 65,536 paths & USD & $10.60808$ & $10.57953$ & $0.0285$ & $0.2339$ & Pass \\
+31-A4 & Put, 65,536 paths & USD & $5.682009$ & $5.708535$ & $0.0265$ & $0.1376$ & Pass \\
+31-A5 & Worst call error & std. err. & $0$ & $2.513647$ & $2.51$ & $4$ & Pass \\
+\bottomrule
+\end{tabularx}\par\endgroup
+\division
+\textbf{31-B\quad Payoff reconstruction and simulation grid}\par
+{\small Use 65,536 terminal prices. Compare mean spot with the carry forward within four lognormal standard errors. Average discounted positive payoffs and check parity on the same paths. Repeat the seed in a fresh market. A rejected six-month expiry outside the annual grid scores 1.\par}
+\smallskip
+\begingroup\footnotesize\setlength{\tabcolsep}{3.3pt}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{@{}lYlrrrrl@{}}
+\toprule
+\textbf{ID} & \textbf{Test} & \textbf{Unit} & \textbf{Reference} & \textbf{Observed} & $|\Delta|$ & \textbf{Limit} & \textbf{Result} \\
+\midrule
+31-B1 & Mean terminal spot & USD & $105.1271$ & $105.0698$ & $0.0573$ & $0.3342$ & Pass \\
+31-B2 & Rebuilt call & USD & $10.57953$ & $10.57953$ & $2.49\!\times\!10^{-14}$ & $10^{-11}$ & Pass \\
+31-B3 & Pathwise parity & USD & $4.870999$ & $4.870999$ & $5.51\!\times\!10^{-14}$ & $10^{-11}$ & Pass \\
+31-B4 & Repeated call & USD & $10.57953$ & $10.57953$ & $0$ & $0$ & Pass \\
+31-B5 & Off-grid expiry rejected & flag & $1$ & $1$ & $0$ & $0$ & Pass \\
+\bottomrule
+\end{tabularx}\par\endgroup
+\division
+{\footnotesize\textit{Decision basis.} These synthetic cases test the stated implementation. Limits are proposed development criteria. A zero limit requires exact agreement. Full results are in \nolinkurl{evidence/validation.csv}.\par}
+\nextpage
+\supertitle{Review and follow-up}
+\section{Interpretation and independent checks}
+\textbf{31-A}\quad Across 16 seeds, call root mean square error drops from USD 0.3003 to USD 0.0654. Theory predicts a fourfold reduction. The runs at the two sizes share draws for each seed.\par
+\textbf{31-B}\quad Payoff reconstruction separates valuation error from simulation error. A repeatable seed is useful for regression testing. The engine requires an actual observation at expiry.\par
+\division
+\textit{Worked example on page 2.} The example is recomputed separately from the pricing engine. Its rounding allowance reflects the precision of the published result.\par
+\begingroup\small\setlength{\tabcolsep}{5pt}\renewcommand{\arraystretch}{1.2}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrl@{}}
+\toprule Example & Published & Recomputed & $|\Delta|$ & Limit & Result \\ \midrule
+31 & 50.40 & 50.400000000 & $0$ & $10^{-9}$ & Pass \\
+\bottomrule\end{tabular*}\par\endgroup
+\modelsection{Proposed external validation}
+\textbf{Not run.} The following review needs independent records. The proposed thresholds require approval before use.\par
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.22\linewidth}Y@{}}
+\toprule
+\textbf{Control} & \textbf{Review protocol} \\
+\midrule
+Sample & Quarterly, compare fixed-strike calls and puts to independent analytical prices at 90\%, 100\% and 110\% of forward, one and two years. Use 24 seeds of 20,000 paths per case. \\[3pt]
+Escalation & Flag a mean price error above four standard errors across seeds and 1 bp of spot. Quadruple paths and investigate if standard error falls by less than 30\%. \\[3pt]
+Response & Verify expiry alignment, simulated forward and variance before increasing path count. Keep numerical uncertainty separate from errors in market inputs. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\division
+\par\smallskip\hrule height .35pt\vspace{5pt}
+{\footnotesize\textit{Run.} 2026-12-26 UTC. Rust \texttt{32a57a7d1b} and Python bindings \href{https://github.com/jmelo11/quantsupport-python/tree/ed8c7afdadb36cda63a17c3557162fb9072a579e}{\texttt{ed8c7afdad}}.\par
+\textit{Test code.} \nolinkurl{validation/markets.py#equity_monte_carlo}\par}
 \end{document}

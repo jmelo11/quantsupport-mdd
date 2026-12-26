@@ -97,4 +97,71 @@ At each cutoff, compare the par spread and value of a sample with independent ca
 \codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/cashflows/discountedcashflowpricer.rs}{src/pricers/cashflows/discountedcashflowpricer.rs}
 \division
 \reviewnote
+\nextpage
+\supertitle{Quantitative evidence}
+\section{Validation results}
+\textbf{8 of 9 comparisons passed. Review required for 04-A2.} Each test passes if $|\text{observed}-\text{reference}|$ is at most the stated absolute limit in the row's unit. Values are rounded for display only.
+\division
+\textbf{04-A\quad Cash flows and par repricing}\par
+{\small Value USD 1m on 24 Feb 2026 for 24 Feb 2027 to 24 Feb 2028. Pay SOFR plus 10 bp and receive 3M Term SOFR, both quarterly. Use ACT/360 coupons, flat continuous ACT/365 rates of 4\% for SOFR discounting and 4.5\% for Term SOFR. Project each coupon from discount ratios. Solve the par quote by linearity.\par}
+\smallskip
+\begingroup\footnotesize\setlength{\tabcolsep}{3.3pt}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{@{}lYlrrrrl@{}}
+\toprule
+\textbf{ID} & \textbf{Test} & \textbf{Unit} & \textbf{Reference} & \textbf{Observed} & $|\Delta|$ & \textbf{Limit} & \textbf{Result} \\
+\midrule
+04-A1 & Base value & USD & $3785.542$ & $3785.542$ & $1.98\!\times\!10^{-10}$ & $10^{-6}$ & Pass \\
+04-A2 & API side reversal & USD & $-3785.542$ & $3785.542$ & $7571.08$ & $10^{-6}$ & \textbf{FAIL} \\
+04-A3 & Reverse named legs & USD & $-3785.542$ & $-3785.542$ & $2.11\!\times\!10^{-10}$ & $10^{-6}$ & Pass \\
+04-A4 & Par spread & USD & $0$ & $2.201\!\times\!10^{-10}$ & $2.2\!\times\!10^{-10}$ & $10^{-6}$ & Pass \\
+04-A5 & Contract quote +1 bp & USD & $-95.01413$ & $-95.01413$ & $5.82\!\times\!10^{-11}$ & $10^{-6}$ & Pass \\
+\bottomrule
+\end{tabularx}\par\endgroup
+\division
+\textbf{04-B\quad Curve separation and stress}\par
+{\small Raise the Term SOFR projection rate to 8\%, then separately set both rates to 4\%. Compare against direct discounting. At base levels, rebuild each curve at plus and minus 0.01 bp. Compare central differences with the sum of automatic derivatives for each curve.\par}
+\smallskip
+\begingroup\footnotesize\setlength{\tabcolsep}{3.3pt}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{@{}lYlrrrrl@{}}
+\toprule
+\textbf{ID} & \textbf{Test} & \textbf{Unit} & \textbf{Reference} & \textbf{Observed} & $|\Delta|$ & \textbf{Limit} & \textbf{Result} \\
+\midrule
+04-B1 & Projection at 8\% & USD & $37101.6$ & $37101.6$ & $1.46\!\times\!10^{-11}$ & $10^{-6}$ & Pass \\
+04-B2 & Equal curves & USD & $-950.1413$ & $-950.1413$ & $0$ & $10^{-6}$ & Pass \\
+04-B3 & SOFR & USD/bp & $-95.26845$ & $-95.26845$ & $8.82\!\times\!10^{-9}$ & $10^{-5}$ & Pass \\
+04-B4 & 3M Term SOFR & USD/bp & $94.77287$ & $94.77287$ & $1.78\!\times\!10^{-9}$ & $10^{-5}$ & Pass \\
+\bottomrule
+\end{tabularx}\par\endgroup
+\division
+{\footnotesize\textit{Decision basis.} These synthetic cases test the stated implementation. Limits are proposed development criteria. A zero limit requires exact agreement. Full results are in \nolinkurl{evidence/validation.csv}.\par}
+\nextpage
+\supertitle{Review and follow-up}
+\section{Interpretation and independent checks}
+\textbf{04-A}\quad The Python API specifies reversal by Trade.side. PayShort leaves the named legs unchanged here. Reversing the legs and moving the spread reverses PV. Treat this as a booking risk and reconcile trade direction.\par
+\textbf{04-B}\quad The SOFR shock changes both the pay coupons and the discount factors. The Term SOFR shock changes only the received coupons.\par
+\division
+\textit{Worked example on page 2.} The example is recomputed separately from the pricing engine. Its rounding allowance reflects the precision of the published result.\par
+\begingroup\small\setlength{\tabcolsep}{5pt}\renewcommand{\arraystretch}{1.2}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrl@{}}
+\toprule Example & Published & Recomputed & $|\Delta|$ & Limit & Result \\ \midrule
+04 & 4950 & 4950.000000000 & $1.09\!\times\!10^{-11}$ & $10^{-9}$ & Pass \\
+\bottomrule\end{tabular*}\par\endgroup
+\modelsection{Proposed external validation}
+\textbf{Not run.} The following review needs independent records. The proposed thresholds require approval before use.\par
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.22\linewidth}Y@{}}
+\toprule
+\textbf{Control} & \textbf{Review protocol} \\
+\midrule
+Sample & Weekly, obtain a second valuation for ten swaps per index pair at each of one, five and ten years. Include both spread directions and use common discount factors. \\[3pt]
+Escalation & Flag any par spread discrepancy above 0.5 bp or an individual leg difference exceeding 1 bp of notional. \\[3pt]
+Response & Reconcile the two reset schedules and the spread leg. Rebuild projection curves individually before comparing their combined rate sensitivity. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\division
+\par\smallskip\hrule height .35pt\vspace{5pt}
+{\footnotesize\textit{Run.} 2026-12-26 UTC. Rust \texttt{32a57a7d1b} and Python bindings \href{https://github.com/jmelo11/quantsupport-python/tree/ed8c7afdadb36cda63a17c3557162fb9072a579e}{\texttt{ed8c7afdad}}.\par
+\textit{Test code.} \nolinkurl{validation/rates.py#swaps}\quad \nolinkurl{validation/rates.py#swap_risk}\par}
 \end{document}

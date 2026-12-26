@@ -1,0 +1,12 @@
+[package]
+name = "mdd-evidence"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+quantsupport = { path = "../../../quantsupport" }
+
+[profile.dev]
+opt-level = 1
+debug = false

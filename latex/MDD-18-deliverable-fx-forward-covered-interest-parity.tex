@@ -90,4 +90,70 @@ At each close, compare model forward rates with independent quotes for matching 
 \codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/instruments/fx/fxforward.rs}{src/instruments/fx/fxforward.rs}
 \division
 \reviewnote
+\nextpage
+\supertitle{Quantitative evidence}
+\section{Validation results}
+\textbf{8 of 8 comparisons passed.} Each test passes if $|\text{observed}-\text{reference}|$ is at most the stated absolute limit in the row's unit. Values are rounded for display only.
+\division
+\textbf{18-A\quad Covered interest parity}\par
+{\small Buy EUR 1m against USD on 24 Feb 2027 at 1.09. On 24 Feb 2026 spot is 1.10 USD per EUR. Discount EUR at 2\% and USD at 4\%, continuous ACT/365. Use the ratio of discount factors for the outright and discount both currency legs separately for PV.\par}
+\smallskip
+\begingroup\footnotesize\setlength{\tabcolsep}{3.3pt}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{@{}lYlrrrrl@{}}
+\toprule
+\textbf{ID} & \textbf{Test} & \textbf{Unit} & \textbf{Reference} & \textbf{Observed} & $|\Delta|$ & \textbf{Limit} & \textbf{Result} \\
+\midrule
+18-A1 & Fair outright & USD/EUR & $1.122221$ & $1.122221$ & $2.22\!\times\!10^{-16}$ & $10^{-11}$ & Pass \\
+18-A2 & Buyer & USD & $30958.05$ & $30958.05$ & $2.11\!\times\!10^{-10}$ & $10^{-7}$ & Pass \\
+18-A3 & Par contract & USD & $0$ & $2.133\!\times\!10^{-10}$ & $2.13\!\times\!10^{-10}$ & $10^{-7}$ & Pass \\
+18-A4 & Seller & USD & $-30958.05$ & $-30958.05$ & $2.11\!\times\!10^{-10}$ & $10^{-7}$ & Pass \\
+\bottomrule
+\end{tabularx}\par\endgroup
+\division
+\textbf{18-B\quad Spot, negative rates and missing terms}\par
+{\small Compare spot delta with the discounted EUR notional. Revalue at 0.88 USD per EUR or a USD rate of -1\%, changing one input at a time. Submit 0.01 points without a contractual outright or original dealing spot. A rejection scores 1.\par}
+\smallskip
+\begingroup\footnotesize\setlength{\tabcolsep}{3.3pt}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{@{}lYlrrrrl@{}}
+\toprule
+\textbf{ID} & \textbf{Test} & \textbf{Unit} & \textbf{Reference} & \textbf{Observed} & $|\Delta|$ & \textbf{Limit} & \textbf{Result} \\
+\midrule
+18-B1 & Spot delta & EUR & $980198.7$ & $980198.7$ & $1.16\!\times\!10^{-10}$ & $10^{-7}$ & Pass \\
+18-B2 & Spot down 20\% & USD & $-184685.7$ & $-184685.7$ & $1.16\!\times\!10^{-10}$ & $10^{-7}$ & Pass \\
+18-B3 & USD rate at -1\% & USD & $-22736.14$ & $-22736.14$ & $6.18\!\times\!10^{-11}$ & $10^{-7}$ & Pass \\
+18-B4 & Points alone rejected & flag & $1$ & $1$ & $0$ & $0$ & Pass \\
+\bottomrule
+\end{tabularx}\par\endgroup
+\division
+{\footnotesize\textit{Decision basis.} These synthetic cases test the stated implementation. Limits are proposed development criteria. A zero limit requires exact agreement. Full results are in \nolinkurl{evidence/validation.csv}.\par}
+\nextpage
+\supertitle{Review and follow-up}
+\section{Interpretation and independent checks}
+\textbf{18-A}\quad The par strike is computed independently. A zero value at par and reversed sale price check strike application, settlement direction and position size.\par
+\textbf{18-B}\quad Locked strike and market forward must remain distinct. The rate stress checks discount factors above one. The missing strike must block valuation.\par
+\division
+\textit{Worked example on page 2.} The example is recomputed separately from the pricing engine. Its rounding allowance reflects the precision of the published result.\par
+\begingroup\small\setlength{\tabcolsep}{5pt}\renewcommand{\arraystretch}{1.2}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrl@{}}
+\toprule Example & Published & Recomputed & $|\Delta|$ & Limit & Result \\ \midrule
+18 & 12400 & 12400.000000000 & $3.27\!\times\!10^{-11}$ & $10^{-9}$ & Pass \\
+\bottomrule\end{tabular*}\par\endgroup
+\modelsection{Proposed external validation}
+\textbf{Not run.} The following review needs independent records. The proposed thresholds require approval before use.\par
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.22\linewidth}Y@{}}
+\toprule
+\textbf{Control} & \textbf{Review protocol} \\
+\midrule
+Sample & Daily, sample independent one week, one month, three month and one year outright quotes for each liquid pair. Include two broken dates crossing a holiday in either currency. \\[3pt]
+Escalation & Measure the gap to the nearest quote boundary in market ticks. Escalate more than two ticks beyond the quoted range or any incorrect delivery date. \\[3pt]
+Response & Verify spot settlement and holiday calendars before comparing discount factor ratios. Recheck point scaling and collateral currency with the quote provider. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\division
+\par\smallskip\hrule height .35pt\vspace{5pt}
+{\footnotesize\textit{Run.} 2026-12-26 UTC. Rust \texttt{32a57a7d1b} and Python bindings \href{https://github.com/jmelo11/quantsupport-python/tree/ed8c7afdadb36cda63a17c3557162fb9072a579e}{\texttt{ed8c7afdad}}.\par
+\textit{Test code.} \nolinkurl{validation/markets.py#forwards}\par}
 \end{document}

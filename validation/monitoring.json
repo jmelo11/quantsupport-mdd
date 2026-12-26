@@ -1,0 +1,192 @@
+{
+  "01": [
+    "At each close, match new and maturing deposits to payment records. Independently discount 20 deposits per currency, ten up to three months and ten beyond.",
+    "Escalate any missed payment, wrong date or sign. Flag a present value gap above 0.1 bp of principal using identical discount factors.",
+    "Hold affected deposits. Reconcile the accrual start, maturity adjustment, principal direction and day count with the signed confirmation."
+  ],
+  "02": [
+    "Each week, obtain independent values for 30 swaps per currency, ten each below two years, from two to ten years and above ten years. Match collateral and valuation time.",
+    "Investigate any par rate gap above 0.5 bp or a leg value difference above 1 bp of notional after aligning curves.",
+    "Rebuild fixed and floating legs separately. Check reset dates, stubs, historical fixings and collateral terms before releasing the affected trades."
+  ],
+  "03": [
+    "Daily, reconstruct all coupons fixing that day from published overnight rates. Include the last 20 coupons spanning a holiday or month end in each currency.",
+    "Escalate a missing fixing after its publication deadline or a compounded coupon difference above 0.01 bp of principal before cash rounding.",
+    "Find the first daily growth factor that differs. Verify the observation shift, holiday weights and rate publication time against the contract."
+  ],
+  "04": [
+    "Weekly, obtain a second valuation for ten swaps per index pair at each of one, five and ten years. Include both spread directions and use common discount factors.",
+    "Flag any par spread discrepancy above 0.5 bp or an individual leg difference exceeding 1 bp of notional.",
+    "Reconcile the two reset schedules and the spread leg. Rebuild projection curves individually before comparing their combined rate sensitivity."
+  ],
+  "05": [
+    "At each close for 60 sessions, compare the nearest eight liquid expiries per product with official settlements. Retain the exchange tick size and underlying fixing dates.",
+    "Escalate a difference above two ticks for three consecutive sessions in one expiry, or a gap above five ticks at any close.",
+    "Check the quotation scale and accrual dates. Estimate the futures convexity adjustment independently before attributing a persistent gap to market data."
+  ],
+  "06": [
+    "Weekly, obtain dealer caplet and floorlet premiums at one, two and five years for strikes at the forward and 50 bp either side. Use only positive forwards and strikes.",
+    "Investigate quotes outside the bid and ask by more than 0.5 bp of notional, or matched pair parity residuals above 0.01 bp of notional.",
+    "Check whether the external quote is lognormal. Reconcile fixing dates, forward rates, accrual bases and payment discounting before using the smile."
+  ],
+  "07": [
+    "At each weekly close, compare independent dealer caps and floors at two, five and ten years with strikes at par and 50 bp either side. Exclude quotes used in stripping.",
+    "Escalate any premium outside the dealer range by more than 1 bp of notional, or a cap minus floor parity gap above 0.05 bp of notional.",
+    "Reprice one period at a time. Separate historical fixings from projected rates and check how the volatility strip maps to each option expiry."
+  ],
+  "08": [
+    "Weekly, use independent quadrature on payer and receiver swaptions outside calibration at one, five and ten year expiries crossed with two, five and ten year swap tenors.",
+    "Escalate a failed exercise root or a price gap above 0.5 bp of notional at matched curves and model parameters.",
+    "Isolate the exercise boundary and reconcile the principal exchanges and cash flow signs. Examine held-out market premiums separately for model bias."
+  ],
+  "09": [
+    "At month end, rebuild 30 dirty prices per currency from trustee schedules and independent yields. Include ten trades within two days of a coupon and ten irregular schedules.",
+    "Using matched settlement and yield conventions, flag price errors above 0.01 per 100 of face or accrued interest errors above 0.001 per 100.",
+    "Reconcile coupon entitlement, settlement, the accrued period and yield compounding. Verify the implied Z-spread against the corrected dirty price."
+  ],
+  "10": [
+    "Monthly, compare 24 bonds with an independent finite difference solver using the same parameters. Select eight each with one call, several discrete calls and call windows.",
+    "Escalate a difference above 0.05 per 100 of outstanding face or a shift above 0.02 per 100 when doubling the tree steps.",
+    "Align exercise and coupon priority. Split any call window around principal changes and reprice on finer grids before relying on the implied spread."
+  ],
+  "11": [
+    "Match every newly fixed coupon to its paying agent notice. Weekly, revalue ten notes per index on each side of the reset date using independent cash flow schedules.",
+    "Flag missing published resets, coupon gaps above one minor currency unit after rounding or present value gaps above 0.5 bp of face at matched rates.",
+    "Verify the historical fixing cutoff and margin basis. Separate the issue-date disbursement from the value of future receipts before comparing prices."
+  ],
+  "12": [
+    "Reserve the most recent 12 months of servicing data. Group performing loans by vintage and remaining term with at least 1,000 loans per cohort at the first observation.",
+    "Measure actual less projected monthly prepayment divided by eligible balance. Escalate absolute cohort bias above 20 bp for three consecutive months.",
+    "Reconcile scheduled repayments, defaults and refinancing exits. Refit CPR on earlier vintages and repeat the comparison on a new holdout period."
+  ],
+  "13": [
+    "Weekly, price ten liquid names in each of two credit rating bands for one, three and five years with a second implementation using identical accrual and recovery terms.",
+    "Flag a fair spread gap above 0.5 bp or an upfront value gap above 1 bp of notional. Account separately for different default timing conventions.",
+    "Compare protection and premium legs, then inspect the first covered interval. Quantify the bias from period-end loss payments against daily default integration."
+  ],
+  "14": [
+    "Quarterly, replay 20 independent market closes. At one, five and ten years compare normalized asset means to a separate martingale benchmark over 32 seeds of 25,000 paths.",
+    "Investigate any mean gap above four standard errors across seeds and 1 bp of the initial normalized asset value. Repeat with half the time step.",
+    "Separate sampling noise from discretization bias. Inspect drift, cross-asset correlations and the numeraire before using simulated exposures."
+  ],
+  "15": [
+    "Weekly, select the ten largest USD netting sets by exposure in each collateral category. Rebuild positive exposure and CVA from common paths and signed agreements in a second system.",
+    "Escalate any CVA gap above the larger of USD 500 and 1% of independent CVA, or a margin call date mismatch on any path.",
+    "Reconcile trade membership and collateral lags first. Isolate exposure, survival and recovery contributions. Shared paths do not test simulation quality."
+  ],
+  "16": [
+    "Each month, sample ten fixed versus floating swaps per currency pair under each collateral currency. Rebuild each leg from confirmations using common discount curves.",
+    "Escalate missing principal exchanges or a leg gap above 1 bp of its own notional after aligning rates and converting to the contractual currency.",
+    "Isolate principal exchanges before reviewing coupons. Verify the foreign index, exchange rate direction and discount curve under the collateral agreement."
+  ],
+  "17": [
+    "Weekly, collect independent basis quotes for two, five and ten years per liquid pair on five consecutive closes. Match collateral, reset terms and the quoted spread leg.",
+    "Escalate any spread outside the bid and ask by more than 1 bp, or a leg discrepancy above 1 bp of its notional at matched curves.",
+    "Check spread sign and the two projection curves separately. Reconcile each currency amount before converting to the reporting currency."
+  ],
+  "18": [
+    "Daily, sample independent one week, one month, three month and one year outright quotes for each liquid pair. Include two broken dates crossing a holiday in either currency.",
+    "Measure the gap to the nearest quote boundary in market ticks. Escalate more than two ticks beyond the quoted range or any incorrect delivery date.",
+    "Verify spot settlement and holiday calendars before comparing discount factor ratios. Recheck point scaling and collateral currency with the quote provider."
+  ],
+  "19": [
+    "Over 60 business days, reconcile every fixing with the designated publication and every settled amount with bank statements. Separate each currency and fixing source.",
+    "Escalate any fixing mismatch at published precision, an incorrect settlement date or a cash difference exceeding one minor settlement currency unit.",
+    "Confirm quote direction and contractual fixing source. Reconstruct the conversion to settlement currency before considering reporting currency effects."
+  ],
+  "20": [
+    "At weekly closes, obtain independent one, three and twelve month FX option premiums at the forward and both 25 delta wings. Match strike, expiry and delivery conventions.",
+    "Escalate a premium outside the quoted range by over 1 bp of domestic notional or matched put and call parity gaps over 0.05 bp of that notional.",
+    "Rebuild strikes under the dealer delta convention. Check premium currency, spot settlement and which discount factors correspond to expiry and delivery."
+  ],
+  "21": [
+    "Weekly, obtain independent one, three and six month forward quotes for ten dividend payers and ten nonpayers. Include contracts spanning the next ex-dividend date.",
+    "Flag forward gaps beyond the quoted range by more than 5 bp of spot, or more than 1 bp of spot for identical carry assumptions in a second calculation.",
+    "Check announced dividends, borrow costs and financing versus payment discounting. Restrict names with special borrowing costs until those inputs are supported."
+  ],
+  "22": [
+    "Daily, compare liquid European calls and puts on ten underlyings at three maturities and five strikes per maturity. Use an independent feed with synchronized spot and carry.",
+    "Escalate matched parity residuals above 1 bp of spot or premiums outside the quoted range by more than 2 bp of spot after aligning payment dates.",
+    "Separate errors in forward construction from smile errors. Confirm option style and corporate actions before using the affected deltas."
+  ],
+  "23": [
+    "At trade entry and each daily close, match all open series with broker statements and exchange files. Reconcile quantity, side, multiplier, price, notional and currency.",
+    "Escalate any series, sign or quantity mismatch, an input price off the exchange tick grid, or a notional gap above one minor currency unit after rounding.",
+    "Quarantine unreconciled records. Retain the broker statement and corrected terms. A separate pricing and margin model is required for valuation and risk."
+  ],
+  "24": [
+    "For every payoff revision, obtain an independent implementation of the signed terms. Replay 50,000 common paths and 20 boundary cases per trigger, including exact equality.",
+    "Escalate any incorrect payment date or branch under the exact rule, or smoothed mean bias above both three paired standard errors and 1 bp of the contractual payout.",
+    "Inspect trigger equality, event order and smoothing width. Halve the width and measure hedge dispersion before approving the revised payoff."
+  ],
+  "25": [
+    "At each close, reprice all inputs independently. Withhold one liquid quote below two years, one from two to ten years and one above ten years for a separate rebuild.",
+    "Flag in-sample rate errors over 0.01 bp or futures errors over 0.1 tick. Escalate held-out rates more than 2 bp beyond the independent bid and ask.",
+    "Inspect quote units, instrument conventions, rank and conditioning of the calibration system. Rebuild dependent curves in order before resuming valuation."
+  ],
+  "26": [
+    "At each weekly calibration, reprice every target under the final volatility schedule. Obtain independent at-the-money premiums at three intervening expiries per tenor.",
+    "Flag final fitted premium errors above 0.1 bp of notional. Escalate held-out premiums outside the quoted range by over 2 bp of notional for two consecutive weeks.",
+    "Compare the individual fits and final schedule. Review variance increments and mean reversion. Report persistent out-of-sample bias as model risk."
+  ],
+  "27": [
+    "After each release, use a second risk system on 30 smooth trades per asset class. Fully recalibrate for symmetric 0.1, 0.5 and 1 bp shocks to each material rate quote.",
+    "For USD reports, flag derivative gaps above the larger of USD 1 per bp and 0.5% of the independent result at two successive bump sizes.",
+    "Check quote scaling and the calibration derivative. For trades near exercise boundaries report both one-sided differences and isolate unstable hedge ratios."
+  ],
+  "28": [
+    "Weekly, obtain CDS spreads from a second provider for 20 liquid names across two rating bands. Check every node and reserve the three-year spread for a separate rebuild.",
+    "Reject increasing survival or probabilities outside zero to one. Escalate node spread gaps over 0.1 bp or held-out spreads over 5 bp outside the independent quote range.",
+    "Check recovery, seniority and contract dates. Inspect the first interval with a negative implied hazard. Withhold dependent values until the curve is reconciled."
+  ],
+  "29": [
+    "Daily, reserve five interior strikes at each of three liquid expiries per surface. Compare interpolated option prices with independently sourced premiums on matching contracts.",
+    "Flag a withheld premium more than 1 bp of notional beyond the quote range. Escalate negative butterfly values exceeding 0.01 bp of notional on equally spaced strikes.",
+    "Inspect strike conversion, smile coverage and the quoted volatility type. Exclude suspect cells and rerun the price convexity checks after repair."
+  ],
+  "30": [
+    "Weekly, independently roll ten archived market closes per currency to one day, one month and one year. Reconstruct discount ratios and the fixing set at each horizon.",
+    "Escalate a discount factor gap above 0.000001, a required fixing missing from the scenario or any change to the original snapshot.",
+    "Reconcile rolling conventions and publication cutoffs. Separate scenario construction errors from subsequent market moves. The roll is a conditional calculation."
+  ],
+  "31": [
+    "Quarterly, compare fixed-strike calls and puts to independent analytical prices at 90%, 100% and 110% of forward, one and two years. Use 24 seeds of 20,000 paths per case.",
+    "Flag a mean price error above four standard errors across seeds and 1 bp of spot. Quadruple paths and investigate if standard error falls by less than 30%.",
+    "Verify expiry alignment, simulated forward and variance before increasing path count. Keep numerical uncertainty separate from errors in market inputs."
+  ],
+  "32": [
+    "Weekly, use an independent bond option calculation at one, three and five year fixings and three strikes per fixing. Test annual rate volatilities of 0%, 1% and 3%.",
+    "Escalate a price gap above 0.1 bp of notional or a caplet minus floorlet parity residual above 0.01 bp of notional for matching standard terms.",
+    "Align fixing and payment dates, the two curve inputs and the bond volatility integral. Investigate any strike region with sustained model bias against dealer quotes."
+  ],
+  "33": [
+    "Each week, obtain dealer cap and floor premiums outside calibration at two, five and ten years and three strikes around par. Reprice each period independently on shared curves.",
+    "Flag an independent strip discrepancy above 0.1 bp of notional or a model premium outside the dealer range by more than 2 bp of notional for two weekly closes.",
+    "Locate the largest period contribution. Check fixed coupons, common volatility parameters and accrual factors. Report systematic strike bias separately."
+  ],
+  "34": [
+    "Monthly, reprice 20 callable bonds against an independent refined tree with matched events. Include ten call windows. Double time steps and state nodes in separate runs.",
+    "Escalate a price difference above 0.05 per 100 of face, or a move over 0.02 per 100 when expanding the state domain from eight to ten standard deviations.",
+    "Inspect state boundaries, transition variance and exercise timing. Recheck the OAS on a wider domain before relying on the reported spread."
+  ],
+  "35": [
+    "At month end, reconstruct DVA on the 20 largest USD liability sets in a second system using common paths, collateral records and a separately verified flat own spread.",
+    "Escalate sign reversals or an absolute gap above the larger of USD 500 and 1% of independent DVA. Reconcile each interval before aggregation.",
+    "Rebuild own default probabilities and negative exposure after margin. Review recovery and discounting separately. Shared simulations leave path bias untested."
+  ],
+  "36": [
+    "Monthly, replay the 20 largest USD funding requirements and 20 largest surpluses with independent treasury spreads, matched cash balances and collateral statements.",
+    "Flag a signed cost gap above the larger of USD 500 and 1% of independent cost, or any interval with an incorrect balance sign at matched funding rates.",
+    "Check funding curve precedence and collateral availability. Estimate the impact of applying separate treasury borrowing and lending rates in an independent calculation."
+  ],
+  "37": [
+    "Each week, reserve 27 liquid swaptions across three expiries, three tenors and three strikes. Use an independent pricer to compare cube premiums with a second dealer feed.",
+    "Flag a held-out premium over 2 bp of notional outside the quoted range. Investigate if more than 5% of absolute portfolio vega uses extrapolated quotes.",
+    "Identify the missing expiry, tenor or strike slice. Rebuild using consistent strike coordinates and volatility conventions before using the affected region."
+  ],
+  "38": [
+    "Reserve 12 months of loan performance. Monthly, group by vintage and coupon minus refinancing rate in 50 bp bands. Require at least 1,000 active loans per reported group.",
+    "Flag absolute monthly prepayment bias above 20 bp of eligible balance for three consecutive months, or a reversed response across three adjacent incentive bands.",
+    "Reconcile borrower offers, fees and seasoning. Refit the incentive slope and cap on earlier cohorts and verify the revision on a fresh holdout sample."
+  ]
+}

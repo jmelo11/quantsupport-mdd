@@ -90,4 +90,71 @@ Reproduce all input quotes after each market refresh and compare selected interi
 \codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/volatility/volatilitycube.rs}{src/volatility/volatilitycube.rs}
 \division
 \reviewnote
+\nextpage
+\supertitle{Quantitative evidence}
+\section{Validation results}
+\textbf{9 of 9 comparisons passed.} Each test passes if $|\text{observed}-\text{reference}|$ is at most the stated absolute limit in the row's unit. Values are rounded for display only.
+\division
+\textbf{37-A\quad Interpolation and upper boundaries}\par
+{\small On 1 Jan 2025 use Black volatility of 20\% at six months and 2\% strike. Add four volatility points at one year and six points at 4\% strike. The 1Y and 5Y swap tenors add 0 and 2 vol points. Check the centre and a 9M point at 2.5\% strike (2Y tenor for swaps).\par}
+\smallskip
+\begingroup\footnotesize\setlength{\tabcolsep}{3.3pt}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{@{}lYlrrrrl@{}}
+\toprule
+\textbf{ID} & \textbf{Test} & \textbf{Unit} & \textbf{Reference} & \textbf{Observed} & $|\Delta|$ & \textbf{Limit} & \textbf{Result} \\
+\midrule
+37-A1 & Lower corner & vol & $0.2$ & $0.2$ & $0$ & $10^{-12}$ & Pass \\
+37-A2 & Upper corner & vol & $0.32$ & $0.32$ & $0$ & $10^{-12}$ & Pass \\
+37-A3 & Cell midpoint & vol & $0.26$ & $0.26$ & $0$ & $10^{-12}$ & Pass \\
+37-A4 & Off-centre point & vol & $0.24$ & $0.24$ & $2.78\!\times\!10^{-17}$ & $10^{-12}$ & Pass \\
+\bottomrule
+\end{tabularx}\par\endgroup
+\division
+\textbf{37-B\quad Extrapolation and local quote risk}\par
+{\small Request strikes below the grid and a point beyond all upper bounds. Under Reject, one means the request was refused. Under Flat, compare out-of-range values with the boundary. Raise only the lower corner by one volatility point and recover its midpoint weight.\par}
+\smallskip
+\begingroup\footnotesize\setlength{\tabcolsep}{3.3pt}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{@{}lYlrrrrl@{}}
+\toprule
+\textbf{ID} & \textbf{Test} & \textbf{Unit} & \textbf{Reference} & \textbf{Observed} & $|\Delta|$ & \textbf{Limit} & \textbf{Result} \\
+\midrule
+37-B1 & Upper request rejected & flag & $1$ & $1$ & $0$ & $0$ & Pass \\
+37-B2 & Low strike rejected & flag & $1$ & $1$ & $0$ & $0$ & Pass \\
+37-B3 & Flat upper boundary & vol & $0.32$ & $0.32$ & $0$ & $10^{-12}$ & Pass \\
+37-B4 & Flat lower boundary & vol & $0.2$ & $0.2$ & $0$ & $10^{-12}$ & Pass \\
+37-B5 & Lower corner weight & weight & $0.125$ & $0.125$ & $2.66\!\times\!10^{-15}$ & $10^{-12}$ & Pass \\
+\bottomrule
+\end{tabularx}\par\endgroup
+\division
+{\footnotesize\textit{Decision basis.} These synthetic cases test the stated implementation. Limits are proposed development criteria. A zero limit requires exact agreement. Full results are in \nolinkurl{evidence/validation.csv}.\par}
+\nextpage
+\supertitle{Review and follow-up}
+\section{Interpretation and independent checks}
+\textbf{37-A}\quad The synthetic grid is affine. Linear interpolation along each coordinate should recover the weighted value exactly up to floating-point rounding.\par
+\textbf{37-B}\quad Flat extension is a boundary policy. Reproducing quoted volatility and interpolation weights does not establish absence of calendar or butterfly arbitrage.\par
+\division
+\textit{Worked example on page 2.} The example is recomputed separately from the pricing engine. Its rounding allowance reflects the precision of the published result.\par
+\begingroup\small\setlength{\tabcolsep}{5pt}\renewcommand{\arraystretch}{1.2}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrl@{}}
+\toprule Example & Published & Recomputed & $|\Delta|$ & Limit & Result \\ \midrule
+37 & 0.245035 & 0.245035000 & $0$ & $10^{-9}$ & Pass \\
+\bottomrule\end{tabular*}\par\endgroup
+\modelsection{Proposed external validation}
+\textbf{Not run.} The following review needs independent records. The proposed thresholds require approval before use.\par
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.22\linewidth}Y@{}}
+\toprule
+\textbf{Control} & \textbf{Review protocol} \\
+\midrule
+Sample & Each week, reserve 27 liquid swaptions across three expiries, three tenors and three strikes. Use an independent pricer to compare cube premiums with a second dealer feed. \\[3pt]
+Escalation & Flag a held-out premium over 2 bp of notional outside the quoted range. Investigate if more than 5\% of absolute portfolio vega uses extrapolated quotes. \\[3pt]
+Response & Identify the missing expiry, tenor or strike slice. Rebuild using consistent strike coordinates and volatility conventions before using the affected region. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\division
+\par\smallskip\hrule height .35pt\vspace{5pt}
+{\footnotesize\textit{Run.} 2026-12-26 UTC. Rust \texttt{32a57a7d1b} and Python bindings \href{https://github.com/jmelo11/quantsupport-python/tree/ed8c7afdadb36cda63a17c3557162fb9072a579e}{\texttt{ed8c7afdad}}.\par
+\textit{Test code.} \nolinkurl{validation/curves.py#volatility}\par}
 \end{document}

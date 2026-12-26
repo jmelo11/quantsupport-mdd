@@ -10,6 +10,7 @@ import fitz
 
 from evidence import BASE, ROOT, SHA, inventory
 from reading import READING
+from results import evidence_pages
 
 LATEX = ROOT / "latex"
 DOCS = ROOT / "docs"
@@ -34,7 +35,7 @@ SUBJECTS = {
 SPECIAL = {"&": r"\&", "%": r"\%", "#": r"\#", "_": r"\_", "{": r"\{", "}": r"\}",
            "−": r"\ensuremath{-}", "≤": r"\ensuremath{\le}", "≥": r"\ensuremath{\ge}",
            "×": r"\ensuremath{\times}", "≈": r"\ensuremath{\approx}", "→": r"\ensuremath{\to}",
-           "·": r"\textperiodcentered{}", "\u202f": r"\,", "\u00a0": "~", "€": r"\texteuro{}"}
+           "±": r"\ensuremath{\pm}", "·": r"\textperiodcentered{}", "\u202f": r"\,", "\u00a0": "~", "€": r"\texteuro{}"}
 
 
 def prose(value):
@@ -117,7 +118,7 @@ def document(record):
         r"\modelsection{Ongoing monitoring}", prose(record["monitor"]),
         r"\modelsection{Implementation references}",
         *(r"\codefile{" + BASE + path + "}{" + path + "}" for path in record["source"]),
-        r"\division", r"\reviewnote", r"\end{document}",
+        r"\division", r"\reviewnote", *evidence_pages(key,prose,table), r"\end{document}",
     ])
     return "\n".join(text) + "\n"
 
@@ -149,10 +150,10 @@ def compile_one(record):
     if warnings:
         raise RuntimeError(f"{stem}: {warnings[:6]}")
     with fitz.open(target) as pdf:
-        if len(pdf) != 4 or len(pdf.get_toc()) != 14:
+        if len(pdf) != 6 or len(pdf.get_toc()) != 17:
             raise RuntimeError(f"{stem}: review pagination and section headings")
     shutil.copyfile(target, DOCS / target.name)
-    print(f"{key}  {len(record['math'])+1} equations, four pages", flush=True)
+    print(f"{key}  {len(record['math'])+1} equations, six pages", flush=True)
 
 
 def main():

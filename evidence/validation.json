@@ -1,0 +1,4550 @@
+{
+  "run": {
+    "date": "2026-12-26",
+    "engine": "32a57a7d1b445c1809a982e68e9ef58b55e3a3fe",
+    "bindings": "ed8c7afdadb36cda63a17c3557162fb9072a579e",
+    "wheel": "quantsupport-0.1.25-cp312-cp312-manylinux_2_35_x86_64.whl",
+    "python": "3.12.14",
+    "platform": "Linux x86_64",
+    "numpy": "2.3.5",
+    "pandas": "2.2.3",
+    "rust": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+    "maturin": "maturin 1.17.1",
+    "files": {
+      "evidence/native.tsv": "b4308801a3b355a40f1083469c14cce097a1db5e1c836e8f9ff88999056317e5",
+      "validation/adjustments.py": "b31e6ba956b8a428a52e195edf7b919a5b3324772a6d581d3959ae2a2920003b",
+      "validation/bonds.py": "6d4ed2413f5c5c69d343a7ca17dd28b47fb8dd8153baea6f00fbc6af63dd5cb3",
+      "validation/classification.json": "9122c09216ef9763f4864341707e8668d64758fb7fda9faec78469e55a3e238f",
+      "validation/curves.py": "62c518b537bba974971ae2938907313f5eb1afd2d13ffb9ab749bdd86aacefc5",
+      "validation/markets.py": "898e64a137eb2472b1073c7ba023a41bc138bc805cc18a1c0a6e56b2e9ab7ec6",
+      "validation/native/Cargo.lock": "660d23304ad03f8190c2043ed610365e793ca1f3775ed787c6238f478204d37c",
+      "validation/native/Cargo.toml": "31b2fa1ed7c61f9648a85f8c22ff73074f24406918dd0c5e018fcbc1d9c84db2",
+      "validation/native/src/fx.rs": "3f443111506d853550d383ead9c9d142e41b3bde7950213868a6961a594d8bcf",
+      "validation/native/src/main.rs": "b2f7c68c08c1f2ef91743829091a20920540067a1d44603ff3d6837235da82a6",
+      "validation/native/src/overnight.rs": "9647d0d9cf8ed9982c0e49fc1128ad2125bb3faa98f99e2f5f310a8be49f46f7",
+      "validation/native_output.py": "a5b182e7a0432cde4cdeda69422456e907fca5e9cb6636602988e1c90892261c",
+      "validation/rates.py": "4ce33b923c9fc5c447adb94b7f3520ea62b462a05dff754610fdb94f35ee8a68",
+      "validation/requirements.txt": "b2d1225d953adf61fe5103161dff1e860f53bedd832649a519e95af804fb07fd",
+      "validation/run.py": "7784b39229bffd18ba739587f5165a969f5c61368689b534e989b98f2aa6f0ee",
+      "validation/test_register.py": "61a9c1206d4b02c2400197b202c9600f10b58d849486e604f91bf8400a16a662"
+    }
+  },
+  "models": {
+    "01": [
+      {
+        "id": "01-A",
+        "title": "Funding, par rate and settlement",
+        "setup": "Value USD 1m on 24 Feb 2026 at 5% simple ACT/360, due 24 Feb 2027. Discount at 4% continuous ACT/365. Deduct funding today, omit it if advanced one year earlier. Solve for the zero-value coupon by discounting.",
+        "interpretation": "The settled case retains two years of interest but only one year of discounting. Including the advance twice would understate PV by USD 1m.",
+        "source": "validation/rates.py#deposits",
+        "rows": [
+          {
+            "id": "01-A1",
+            "test": "Funded today",
+            "unit": "USD",
+            "reference": 9496.125998239382,
+            "observed": 9496.125998239557,
+            "signed_error": 1.7462298274040222e-10,
+            "absolute_error": 1.7462298274040222e-10,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Independent valuation and cash flows"
+          },
+          {
+            "id": "01-A2",
+            "test": "Deposit taker",
+            "unit": "USD",
+            "reference": -9496.125998239382,
+            "observed": -9496.125998239557,
+            "signed_error": -1.7462298274040222e-10,
+            "absolute_error": 1.7462298274040222e-10,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Contract terms and position direction"
+          },
+          {
+            "id": "01-A3",
+            "test": "Funded in 2025",
+            "unit": "USD",
+            "reference": 1058202.8128441556,
+            "observed": 1058202.8128441558,
+            "signed_error": 2.3283064365386963e-10,
+            "absolute_error": 2.3283064365386963e-10,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Contract terms and position direction"
+          },
+          {
+            "id": "01-A4",
+            "test": "At par coupon",
+            "unit": "USD",
+            "reference": 0.0,
+            "observed": -4.3655745685100555e-11,
+            "signed_error": -4.3655745685100555e-11,
+            "absolute_error": 4.3655745685100555e-11,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Parity, replication and identities"
+          }
+        ]
+      },
+      {
+        "id": "01-B",
+        "title": "Rate stress and discount sensitivity",
+        "setup": "Reprice at flat annual rates of -1% and 10%. Reference PV is the maturity receipt times the exponential discount factor less funding. Check the summed curve derivatives at 4% against central bumps of 0.01 bp.",
+        "interpretation": "The discount factor may exceed one at negative rates. Both funded and seasoned positions should lose value as rates increase.",
+        "source": "validation/rates.py#deposits",
+        "rows": [
+          {
+            "id": "01-B1",
+            "test": "Discount rate -1%",
+            "unit": "USD",
+            "reference": 61254.09916551784,
+            "observed": 61254.09916551813,
+            "signed_error": 2.9103830456733704e-10,
+            "absolute_error": 2.9103830456733704e-10,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          },
+          {
+            "id": "01-B2",
+            "test": "Discount rate 10%",
+            "unit": "USD",
+            "reference": -49292.35174416215,
+            "observed": -49292.35174416202,
+            "signed_error": 1.3096723705530167e-10,
+            "absolute_error": 1.3096723705530167e-10,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          },
+          {
+            "id": "01-B3",
+            "test": "Funded today",
+            "unit": "USD/bp",
+            "reference": -100.9496126058366,
+            "observed": -100.94961259982398,
+            "signed_error": 6.012626840856683e-09,
+            "absolute_error": 6.012626840856683e-09,
+            "limit": 1e-05,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          },
+          {
+            "id": "01-B4",
+            "test": "Funded in 2025",
+            "unit": "USD/bp",
+            "reference": -105.82028129138054,
+            "observed": -105.82028128441561,
+            "signed_error": 6.9649246370318e-09,
+            "absolute_error": 6.9649246370318e-09,
+            "limit": 1e-05,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          }
+        ]
+      }
+    ],
+    "02": [
+      {
+        "id": "02-A",
+        "title": "Cash flows and par repricing",
+        "setup": "Value USD 1m on 24 Feb 2026 for 24 Feb 2027 to 24 Feb 2028. Receive 5% fixed annually and pay 3M Term SOFR quarterly. Use ACT/360 coupons, flat continuous ACT/365 rates of 4% for SOFR discounting and 4.5% for Term SOFR. Project each coupon from discount ratios. Solve the par quote by linearity.",
+        "interpretation": "A 1 bp rise in the fixed coupon increases PV by the fixed annuity times 0.0001. Exchanging leg directions should reverse the entire PV.",
+        "source": "validation/rates.py#swaps",
+        "rows": [
+          {
+            "id": "02-A1",
+            "test": "Base value",
+            "unit": "USD",
+            "reference": 4388.09470058007,
+            "observed": 4388.09470058001,
+            "signed_error": -6.002665031701326e-11,
+            "absolute_error": 6.002665031701326e-11,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Independent valuation and cash flows"
+          },
+          {
+            "id": "02-A2",
+            "test": "API side reversal",
+            "unit": "USD",
+            "reference": -4388.09470058007,
+            "observed": -4388.09470058001,
+            "signed_error": 6.002665031701326e-11,
+            "absolute_error": 6.002665031701326e-11,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Contract terms and position direction"
+          },
+          {
+            "id": "02-A3",
+            "test": "Par coupon",
+            "unit": "USD",
+            "reference": 0.0,
+            "observed": -1.0368239600211382e-10,
+            "signed_error": -1.0368239600211382e-10,
+            "absolute_error": 1.0368239600211382e-10,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Parity, replication and identities"
+          },
+          {
+            "id": "02-A4",
+            "test": "Contract quote +1 bp",
+            "unit": "USD",
+            "reference": 93.5937406753219,
+            "observed": 93.59374067524914,
+            "signed_error": -7.275957614183426e-11,
+            "absolute_error": 7.275957614183426e-11,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          }
+        ]
+      },
+      {
+        "id": "02-B",
+        "title": "Curve separation and stress",
+        "setup": "Raise the Term SOFR projection rate to 8%, then separately set both rates to 4%. Compare against direct discounting. At base levels, rebuild each curve at plus and minus 0.01 bp. Compare central differences with the sum of automatic derivatives for each curve.",
+        "interpretation": "The discount shock changes the weights of both legs. A higher Term SOFR projection raises the floating payments owed by the receiver.",
+        "source": "validation/rates.py#swap_risk",
+        "rows": [
+          {
+            "id": "02-B1",
+            "test": "Projection at 8%",
+            "unit": "USD",
+            "reference": -28927.96728218574,
+            "observed": -28927.967282185615,
+            "signed_error": 1.2369127944111824e-10,
+            "absolute_error": 1.2369127944111824e-10,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          },
+          {
+            "id": "02-B2",
+            "test": "Equal curves",
+            "unit": "USD",
+            "reference": 9123.777571968414,
+            "observed": 9123.777571968554,
+            "signed_error": 1.4006218407303095e-10,
+            "absolute_error": 1.4006218407303095e-10,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Parity, replication and identities"
+          },
+          {
+            "id": "02-B3",
+            "test": "SOFR",
+            "unit": "USD/bp",
+            "reference": -2.4811489392959634,
+            "observed": -2.4811489408351197,
+            "signed_error": -1.5391563579214562e-09,
+            "absolute_error": 1.5391563579214562e-09,
+            "limit": 1e-05,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          },
+          {
+            "id": "02-B4",
+            "test": "3M Term SOFR",
+            "unit": "USD/bp",
+            "reference": -94.77287066210921,
+            "observed": -94.77287066352957,
+            "signed_error": -1.420360717929725e-09,
+            "absolute_error": 1.420360717929725e-09,
+            "limit": 1e-05,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          }
+        ]
+      }
+    ],
+    "03": [
+      {
+        "id": "03-A",
+        "title": "Weekend fixing and future observations",
+        "setup": "Value a USD 1m SOFR swap on Monday 5 Jan 2026 covering 2 to 7 Jan. Receive 4% ACT/360, paid on 9 Jan. Compound Friday's 3% fixing over three days with two projected days. Use flat 4% continuous ACT/365. Repeat with a 5% fixing and then leave only 2.5% on 31 Dec 2025. One denotes a dated missing-fixing error.",
+        "interpretation": "The weekend accrues at the published rate. Replacing it with a projection would remove the observed rate exposure and conceal a missing historical input.",
+        "source": "validation/rates.py#overnight",
+        "rows": [
+          {
+            "id": "03-A1",
+            "test": "Base value",
+            "unit": "USD",
+            "reference": 86.26083031127943,
+            "observed": 86.26083030728375,
+            "signed_error": -3.995680231128063e-09,
+            "absolute_error": 3.995680231128063e-09,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Independent valuation and cash flows"
+          },
+          {
+            "id": "03-A2",
+            "test": "Par rate",
+            "unit": "bp",
+            "reference": 337.86497087177736,
+            "observed": 337.864970874655,
+            "signed_error": 2.877641236409545e-09,
+            "absolute_error": 2.877641236409545e-09,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Contract terms and position direction"
+          },
+          {
+            "id": "03-A3",
+            "test": "Friday fixing at 5%",
+            "unit": "USD",
+            "reference": -80.36931067790928,
+            "observed": -80.3693106819037,
+            "signed_error": -3.99441546505841e-09,
+            "absolute_error": 3.99441546505841e-09,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          },
+          {
+            "id": "03-A4",
+            "test": "Missing fixing rejected",
+            "unit": "flag",
+            "reference": 1.0,
+            "observed": 1.0,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 0.0,
+            "result": "PASS",
+            "category": "Input validation and API integration"
+          }
+        ]
+      },
+      {
+        "id": "03-B",
+        "title": "Compounded overnight quote recovery",
+        "setup": "Bootstrap EUR curves on 24 Feb 2026 from a 2% overnight deposit and one ESTR swap. Effective 26 Feb 2026, annual ACT/360, no payment lag. Under single-curve projection, daily discount ratios telescope. Divide the start less end discount factor by the fixed annuity.",
+        "interpretation": "The two-year case rolls the last payment to Monday 28 Feb 2028. Negative quotes test accumulation below one. Rebuild the curve at 3.01% to measure transmission of a 1 bp shock.",
+        "source": "validation/rates.py#overnight",
+        "rows": [
+          {
+            "id": "03-B1",
+            "test": "1Y at -0.5%",
+            "unit": "bp",
+            "reference": -50.0,
+            "observed": -50.00000000000043,
+            "signed_error": -4.334310688136611e-13,
+            "absolute_error": 4.334310688136611e-13,
+            "limit": 1e-05,
+            "result": "PASS",
+            "category": "Calibration and repricing"
+          },
+          {
+            "id": "03-B2",
+            "test": "2Y at 3.0%",
+            "unit": "bp",
+            "reference": 300.0,
+            "observed": 299.99999999999983,
+            "signed_error": -1.7053025658242404e-13,
+            "absolute_error": 1.7053025658242404e-13,
+            "limit": 1e-05,
+            "result": "PASS",
+            "category": "Calibration and repricing"
+          },
+          {
+            "id": "03-B3",
+            "test": "2Y at 8.0%",
+            "unit": "bp",
+            "reference": 800.0,
+            "observed": 799.9999999999998,
+            "signed_error": -2.2737367544323206e-13,
+            "absolute_error": 2.2737367544323206e-13,
+            "limit": 1e-05,
+            "result": "PASS",
+            "category": "Calibration and repricing"
+          },
+          {
+            "id": "03-B4",
+            "test": "2Y quote +1 bp",
+            "unit": "bp",
+            "reference": 1.0,
+            "observed": 1.0000000000005838,
+            "signed_error": 5.837552663479073e-13,
+            "absolute_error": 5.837552663479073e-13,
+            "limit": 1e-05,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          }
+        ]
+      }
+    ],
+    "04": [
+      {
+        "id": "04-A",
+        "title": "Cash flows and par repricing",
+        "setup": "Value USD 1m on 24 Feb 2026 for 24 Feb 2027 to 24 Feb 2028. Pay SOFR plus 10 bp and receive 3M Term SOFR, both quarterly. Use ACT/360 coupons, flat continuous ACT/365 rates of 4% for SOFR discounting and 4.5% for Term SOFR. Project each coupon from discount ratios. Solve the par quote by linearity.",
+        "interpretation": "The Python API specifies reversal by Trade.side. PayShort leaves the named legs unchanged here. Reversing the legs and moving the spread reverses PV. Treat this as a booking risk and reconcile trade direction.",
+        "source": "validation/rates.py#swaps",
+        "rows": [
+          {
+            "id": "04-A1",
+            "test": "Base value",
+            "unit": "USD",
+            "reference": 3785.5415849032797,
+            "observed": 3785.541584903478,
+            "signed_error": 1.9826984498649836e-10,
+            "absolute_error": 1.9826984498649836e-10,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Independent valuation and cash flows"
+          },
+          {
+            "id": "04-A2",
+            "test": "API side reversal",
+            "unit": "USD",
+            "reference": -3785.5415849032797,
+            "observed": 3785.541584903478,
+            "signed_error": 7571.083169806758,
+            "absolute_error": 7571.083169806758,
+            "limit": 1e-06,
+            "result": "FAIL",
+            "category": "Contract terms and position direction"
+          },
+          {
+            "id": "04-A3",
+            "test": "Reverse named legs",
+            "unit": "USD",
+            "reference": -3785.5415849032797,
+            "observed": -3785.5415849034907,
+            "signed_error": -2.1100277081131935e-10,
+            "absolute_error": 2.1100277081131935e-10,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Contract terms and position direction"
+          },
+          {
+            "id": "04-A4",
+            "test": "Par spread",
+            "unit": "USD",
+            "reference": 0.0,
+            "observed": 2.2009771782904863e-10,
+            "signed_error": 2.2009771782904863e-10,
+            "absolute_error": 2.2009771782904863e-10,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Parity, replication and identities"
+          },
+          {
+            "id": "04-A5",
+            "test": "Contract quote +1 bp",
+            "unit": "USD",
+            "reference": -95.01412864850136,
+            "observed": -95.01412864855956,
+            "signed_error": -5.820766091346741e-11,
+            "absolute_error": 5.820766091346741e-11,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          }
+        ]
+      },
+      {
+        "id": "04-B",
+        "title": "Curve separation and stress",
+        "setup": "Raise the Term SOFR projection rate to 8%, then separately set both rates to 4%. Compare against direct discounting. At base levels, rebuild each curve at plus and minus 0.01 bp. Compare central differences with the sum of automatic derivatives for each curve.",
+        "interpretation": "The SOFR shock changes both the pay coupons and the discount factors. The Term SOFR shock changes only the received coupons.",
+        "source": "validation/rates.py#swap_risk",
+        "rows": [
+          {
+            "id": "04-B1",
+            "test": "Projection at 8%",
+            "unit": "USD",
+            "reference": 37101.60356766909,
+            "observed": 37101.6035676691,
+            "signed_error": 1.4551915228366852e-11,
+            "absolute_error": 1.4551915228366852e-11,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          },
+          {
+            "id": "04-B2",
+            "test": "Equal curves",
+            "unit": "USD",
+            "reference": -950.1412864850645,
+            "observed": -950.1412864850645,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Parity, replication and identities"
+          },
+          {
+            "id": "04-B3",
+            "test": "SOFR",
+            "unit": "USD/bp",
+            "reference": -95.26844992633414,
+            "observed": -95.2684499351506,
+            "signed_error": -8.816456897875469e-09,
+            "absolute_error": 8.816456897875469e-09,
+            "limit": 1e-05,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          },
+          {
+            "id": "04-B4",
+            "test": "3M Term SOFR",
+            "unit": "USD/bp",
+            "reference": 94.77287066174542,
+            "observed": 94.77287066352957,
+            "signed_error": 1.7841585986388964e-09,
+            "absolute_error": 1.7841585986388964e-09,
+            "limit": 1e-05,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          }
+        ]
+      }
+    ],
+    "05": [
+      {
+        "id": "05-A",
+        "title": "Quotation across rate regimes",
+        "setup": "Value on 24 Feb 2026 for 24 Feb to 24 May 2027. For 89 days, derive the ACT/360 SOFR forward from flat continuous ACT/365 rates, then subtract 100 times the forward from 100. Contract reference price is 96.",
+        "interpretation": "The model returns price points. A negative implied forward gives a quote above 100. This check excludes futures convexity and margin.",
+        "source": "validation/rates.py#futures",
+        "rows": [
+          {
+            "id": "05-A1",
+            "test": "Rate -0.5%",
+            "unit": "points",
+            "reference": 100.4928501878106,
+            "observed": 100.49285018781065,
+            "signed_error": 4.263256414560601e-14,
+            "absolute_error": 4.263256414560601e-14,
+            "limit": 1e-09,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          },
+          {
+            "id": "05-A2",
+            "test": "Rate 0.0%",
+            "unit": "points",
+            "reference": 100.0,
+            "observed": 100.0,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-09,
+            "result": "PASS",
+            "category": "Boundary and limiting cases"
+          },
+          {
+            "id": "05-A3",
+            "test": "Rate 4.0%",
+            "unit": "points",
+            "reference": 96.03549218476002,
+            "observed": 96.03549218476,
+            "signed_error": -1.4210854715202004e-14,
+            "absolute_error": 1.4210854715202004e-14,
+            "limit": 1e-09,
+            "result": "PASS",
+            "category": "Independent valuation and cash flows"
+          },
+          {
+            "id": "05-A4",
+            "test": "Rate 10.0%",
+            "unit": "points",
+            "reference": 90.01575525734047,
+            "observed": 90.01575525734053,
+            "signed_error": 5.684341886080802e-14,
+            "absolute_error": 5.684341886080802e-14,
+            "limit": 1e-09,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          }
+        ]
+      },
+      {
+        "id": "05-B",
+        "title": "Quote units and curve exposure",
+        "setup": "Use the 4% curve. Change the number of contracts and the original reference price separately. Rebuild under a 1 bp rate increase. Compare automatic curve risk to a central 0.01 bp bump per side.",
+        "interpretation": "The contract count and original execution price affect monetary profit and loss. They should leave the current market quotation unchanged.",
+        "source": "validation/rates.py#futures",
+        "rows": [
+          {
+            "id": "05-B1",
+            "test": "Ten contracts",
+            "unit": "points",
+            "reference": 96.03549218476002,
+            "observed": 96.03549218476,
+            "signed_error": -1.4210854715202004e-14,
+            "absolute_error": 1.4210854715202004e-14,
+            "limit": 1e-09,
+            "result": "PASS",
+            "category": "Contract terms and position direction"
+          },
+          {
+            "id": "05-B2",
+            "test": "Reference price 90",
+            "unit": "points",
+            "reference": 96.03549218476002,
+            "observed": 96.03549218476,
+            "signed_error": -1.4210854715202004e-14,
+            "absolute_error": 1.4210854715202004e-14,
+            "limit": 1e-09,
+            "result": "PASS",
+            "category": "Contract terms and position direction"
+          },
+          {
+            "id": "05-B3",
+            "test": "Zero rate +1 bp",
+            "unit": "points",
+            "reference": -0.00995980394657181,
+            "observed": -0.009959803946614443,
+            "signed_error": -4.263256414560601e-14,
+            "absolute_error": 4.263256414560601e-14,
+            "limit": 1e-09,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          },
+          {
+            "id": "05-B4",
+            "test": "SOFR",
+            "unit": "points/bp",
+            "reference": -0.009959682516580417,
+            "observed": -0.009959682519330494,
+            "signed_error": -2.750077943147744e-12,
+            "absolute_error": 2.750077943147744e-12,
+            "limit": 1e-09,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          }
+        ]
+      }
+    ],
+    "06": [
+      {
+        "id": "06-A",
+        "title": "Independent price and parity",
+        "setup": "Value USD 1m on 24 Feb 2026. Start 24 Feb 2027, one period to 24 May 2027. Use flat 4% continuous ACT/365 SOFR, 4% strike, ACT/360 coupon and model times. Price each forward option by Black with 25% lognormal volatility. Compare the net option value to floating coupons less fixed coupons.",
+        "interpretation": "A contractual ACT/365 override scales the payoff by 360/365. It leaves the SOFR projection convention and fixing horizon unchanged.",
+        "source": "validation/rates.py#rate_options",
+        "rows": [
+          {
+            "id": "06-A1",
+            "test": "Caplet",
+            "unit": "USD",
+            "reference": 897.070447951041,
+            "observed": 897.0704479510598,
+            "signed_error": 1.8758328224066645e-11,
+            "absolute_error": 1.8758328224066645e-11,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Independent valuation and cash flows"
+          },
+          {
+            "id": "06-A2",
+            "test": "Floorlet",
+            "unit": "USD",
+            "reference": 980.5562457590449,
+            "observed": 980.5562457590287,
+            "signed_error": -1.6257217794191092e-11,
+            "absolute_error": 1.6257217794191092e-11,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Independent valuation and cash flows"
+          },
+          {
+            "id": "06-A3",
+            "test": "Parity portfolio",
+            "unit": "USD",
+            "reference": -83.48579780792508,
+            "observed": -83.48579780796888,
+            "signed_error": -4.3797854232252575e-11,
+            "absolute_error": 4.3797854232252575e-11,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Parity, replication and identities"
+          },
+          {
+            "id": "06-A4",
+            "test": "ACT/365 coupon",
+            "unit": "USD",
+            "reference": 884.7818116777391,
+            "observed": 884.7818116777577,
+            "signed_error": 1.8530954548623413e-11,
+            "absolute_error": 1.8530954548623413e-11,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Contract terms and position direction"
+          }
+        ]
+      },
+      {
+        "id": "06-B",
+        "title": "Volatility limits and market risk",
+        "setup": "Check intrinsic floor value at zero volatility. For the upside payoff, triple volatility and separately lower the strike to 3%. At base, test automatic derivatives with central shifts of 0.000001 applied in parallel to SOFR nodes and then volatility quotes. A volatility point is 0.01.",
+        "interpretation": "A parallel shift tests aggregate vega. Separate node errors can offset, so this test alone cannot validate a smile interpolation rule.",
+        "source": "validation/rates.py#option_stress",
+        "rows": [
+          {
+            "id": "06-B1",
+            "test": "Zero volatility, floor",
+            "unit": "USD",
+            "reference": 83.48579780800368,
+            "observed": 83.4857978079694,
+            "signed_error": -3.427658157306723e-11,
+            "absolute_error": 3.427658157306723e-11,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Boundary and limiting cases"
+          },
+          {
+            "id": "06-B2",
+            "test": "Triple volatility",
+            "unit": "USD",
+            "reference": 2714.9072891507103,
+            "observed": 2714.907289150732,
+            "signed_error": 2.1827872842550278e-11,
+            "absolute_error": 2.1827872842550278e-11,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          },
+          {
+            "id": "06-B3",
+            "test": "Strike 3%",
+            "unit": "USD",
+            "reference": 2406.112818265148,
+            "observed": 2406.112818265178,
+            "signed_error": 3.001332515850663e-11,
+            "absolute_error": 3.001332515850663e-11,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          },
+          {
+            "id": "06-B4",
+            "test": "SOFR",
+            "unit": "USD/bp",
+            "reference": 12.446455094806199,
+            "observed": 12.446455103610328,
+            "signed_error": 8.804128981410031e-09,
+            "absolute_error": 8.804128981410031e-09,
+            "limit": 1e-05,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          },
+          {
+            "id": "06-B5",
+            "test": "Surface vega",
+            "unit": "USD/vol pt",
+            "reference": 37.30761576321129,
+            "observed": 37.30761576292132,
+            "signed_error": -2.899653850363393e-10,
+            "absolute_error": 2.899653850363393e-10,
+            "limit": 0.0001,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          }
+        ]
+      }
+    ],
+    "07": [
+      {
+        "id": "07-A",
+        "title": "Independent price and parity",
+        "setup": "Value USD 1m on 24 Feb 2026. Start 24 Feb 2027, four quarters to 24 Feb 2028. Use flat 4% continuous ACT/365 SOFR, 4% strike, ACT/360 coupon and model times. Price each forward option by Black with 25% lognormal volatility. Compare the net option value to floating coupons less fixed coupons.",
+        "interpretation": "A contractual ACT/365 override scales the payoff by 360/365. It leaves the SOFR projection convention and fixing horizon unchanged.",
+        "source": "validation/rates.py#rate_options",
+        "rows": [
+          {
+            "id": "07-A1",
+            "test": "Cap",
+            "unit": "USD",
+            "reference": 4246.931464922207,
+            "observed": 4246.931464922155,
+            "signed_error": -5.184119800105691e-11,
+            "absolute_error": 5.184119800105691e-11,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Independent valuation and cash flows"
+          },
+          {
+            "id": "07-A2",
+            "test": "Floor",
+            "unit": "USD",
+            "reference": 4579.490158637271,
+            "observed": 4579.490158637318,
+            "signed_error": 4.729372449219227e-11,
+            "absolute_error": 4.729372449219227e-11,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Independent valuation and cash flows"
+          },
+          {
+            "id": "07-A3",
+            "test": "Parity portfolio",
+            "unit": "USD",
+            "reference": -332.5586937147351,
+            "observed": -332.5586937151629,
+            "signed_error": -4.278035703464411e-10,
+            "absolute_error": 4.278035703464411e-10,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Parity, replication and identities"
+          },
+          {
+            "id": "07-A4",
+            "test": "ACT/365 coupon",
+            "unit": "USD",
+            "reference": 4188.7543215671085,
+            "observed": 4188.754321567058,
+            "signed_error": -5.093170329928398e-11,
+            "absolute_error": 5.093170329928398e-11,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Contract terms and position direction"
+          }
+        ]
+      },
+      {
+        "id": "07-B",
+        "title": "Volatility limits and market risk",
+        "setup": "Check intrinsic floor value at zero volatility. For the upside payoff, triple volatility and separately lower the strike to 3%. At base, test automatic derivatives with central shifts of 0.000001 applied in parallel to SOFR nodes and then volatility quotes. A volatility point is 0.01.",
+        "interpretation": "A parallel shift tests aggregate vega. Separate node errors can offset, so this test alone cannot validate a smile interpolation rule.",
+        "source": "validation/rates.py#option_stress",
+        "rows": [
+          {
+            "id": "07-B1",
+            "test": "Zero volatility, floor",
+            "unit": "USD",
+            "reference": 332.55869371506463,
+            "observed": 332.5586937151648,
+            "signed_error": 1.0015810403274372e-10,
+            "absolute_error": 1.0015810403274372e-10,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Boundary and limiting cases"
+          },
+          {
+            "id": "07-B2",
+            "test": "Triple volatility",
+            "unit": "USD",
+            "reference": 12688.324157303476,
+            "observed": 12688.32415730341,
+            "signed_error": -6.548361852765083e-11,
+            "absolute_error": 6.548361852765083e-11,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          },
+          {
+            "id": "07-B3",
+            "test": "Strike 3%",
+            "unit": "USD",
+            "reference": 10052.831900495978,
+            "observed": 10052.83190049589,
+            "signed_error": -8.731149137020111e-11,
+            "absolute_error": 8.731149137020111e-11,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          },
+          {
+            "id": "07-B4",
+            "test": "SOFR",
+            "unit": "USD/bp",
+            "reference": 51.00828726399414,
+            "observed": 51.00828728911067,
+            "signed_error": 2.5116527524460253e-08,
+            "absolute_error": 2.5116527524460253e-08,
+            "limit": 1e-05,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          },
+          {
+            "id": "07-B5",
+            "test": "Surface vega",
+            "unit": "USD/vol pt",
+            "reference": 175.06680888345727,
+            "observed": 175.06680889212606,
+            "signed_error": 8.668791906529805e-09,
+            "absolute_error": 8.668791906529805e-09,
+            "limit": 0.0001,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          }
+        ]
+      }
+    ],
+    "08": [
+      {
+        "id": "08-A",
+        "title": "Direct integration versus decomposition",
+        "setup": "On 24 Feb 2026 price a USD 1m 1Y into 1Y option at 4%, quarterly ACT/360. Use 4% continuous ACT/365 SOFR, mean reversion 0.1 and sigma 1%. Integrate the entire payoff under the expiry forward measure over ten standard deviations each side with 32,000 Simpson intervals.",
+        "interpretation": "Direct Gaussian integration avoids the critical rate solver. The grid change compares the payer integral with 16,000 intervals. Payer less receiver must replicate the forward swap.",
+        "source": "validation/rates.py#swaptions",
+        "rows": [
+          {
+            "id": "08-A1",
+            "test": "Payer",
+            "unit": "USD",
+            "reference": 3258.591169356783,
+            "observed": 3258.591256223278,
+            "signed_error": 8.686649471201235e-05,
+            "absolute_error": 8.686649471201235e-05,
+            "limit": 0.01,
+            "result": "PASS",
+            "category": "Independent valuation and cash flows"
+          },
+          {
+            "id": "08-A2",
+            "test": "Receiver",
+            "unit": "USD",
+            "reference": 3591.149863071807,
+            "observed": 3591.149949938264,
+            "signed_error": 8.686645696798223e-05,
+            "absolute_error": 8.686645696798223e-05,
+            "limit": 0.01,
+            "result": "PASS",
+            "category": "Independent valuation and cash flows"
+          },
+          {
+            "id": "08-A3",
+            "test": "Payer minus receiver",
+            "unit": "USD",
+            "reference": -332.55869371507515,
+            "observed": -332.558693714986,
+            "signed_error": 8.913048077374697e-11,
+            "absolute_error": 8.913048077374697e-11,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Parity, replication and identities"
+          },
+          {
+            "id": "08-A4",
+            "test": "Grid change",
+            "unit": "USD",
+            "reference": 0.0,
+            "observed": -0.0002107220325342496,
+            "signed_error": -0.0002107220325342496,
+            "absolute_error": 0.0002107220325342496,
+            "limit": 0.01,
+            "result": "PASS",
+            "category": "Convergence and sampling error"
+          }
+        ]
+      },
+      {
+        "id": "08-B",
+        "title": "Intrinsic values and model stress",
+        "setup": "At zero short-rate volatility, use the positive part of each signed forward swap value. Reprice the payer at 3% sigma against the Gaussian integral. Compare base automatic SOFR risk with a central 0.01 bp bump.",
+        "interpretation": "In the deterministic limit only one side exercises. The test uses a common discount and projection curve and fixed model parameters.",
+        "source": "validation/rates.py#swaptions",
+        "rows": [
+          {
+            "id": "08-B1",
+            "test": "Payer at zero sigma",
+            "unit": "USD",
+            "reference": 0.0,
+            "observed": 0.0,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Boundary and limiting cases"
+          },
+          {
+            "id": "08-B2",
+            "test": "Receiver at zero sigma",
+            "unit": "USD",
+            "reference": 332.55869371507515,
+            "observed": 332.5586937149697,
+            "signed_error": -1.0544454198679887e-10,
+            "absolute_error": 1.0544454198679887e-10,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Boundary and limiting cases"
+          },
+          {
+            "id": "08-B3",
+            "test": "Payer at 3% sigma",
+            "unit": "USD",
+            "reference": 10101.194444400988,
+            "observed": 10101.194938601706,
+            "signed_error": 0.000494200718094362,
+            "absolute_error": 0.000494200718094362,
+            "limit": 0.01,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          },
+          {
+            "id": "08-B4",
+            "test": "SOFR",
+            "unit": "USD/bp",
+            "reference": 45.37791074940287,
+            "observed": 45.37791075010929,
+            "signed_error": 7.06414482465334e-10,
+            "absolute_error": 7.06414482465334e-10,
+            "limit": 1e-05,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          }
+        ]
+      }
+    ],
+    "09": [
+      {
+        "id": "09-A",
+        "title": "Cash flows and spread inversion",
+        "setup": "On 24 Feb 2026 a two-year USD 100 bullet pays 5% annually on ACT/365. Discount USD 5 and 105 at a flat 4% continuous rate plus the Z-spread. Invert the analytical dirty price at 75 bp using the engine.",
+        "interpretation": "The round trip exercises the spread solver independently of the direct price. Settlement is on the issue date, so accrued interest is zero.",
+        "source": "validation/bonds.py#check_fixed",
+        "rows": [
+          {
+            "id": "09-A1",
+            "test": "Coupons over two years",
+            "unit": "USD",
+            "reference": 10.0,
+            "observed": 10.0,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-09,
+            "result": "PASS",
+            "category": "Contract terms and position direction"
+          },
+          {
+            "id": "09-A2",
+            "test": "Zero spread PV",
+            "unit": "USD",
+            "reference": 101.73116356635836,
+            "observed": 101.73116356635838,
+            "signed_error": 1.4210854715202004e-14,
+            "absolute_error": 1.4210854715202004e-14,
+            "limit": 1e-08,
+            "result": "PASS",
+            "category": "Independent valuation and cash flows"
+          },
+          {
+            "id": "09-A3",
+            "test": "75 bp spread PV",
+            "unit": "USD",
+            "reference": 100.25221048482744,
+            "observed": 100.25221048482742,
+            "signed_error": -2.842170943040401e-14,
+            "absolute_error": 2.842170943040401e-14,
+            "limit": 1e-08,
+            "result": "PASS",
+            "category": "Independent valuation and cash flows"
+          },
+          {
+            "id": "09-A4",
+            "test": "Implied spread",
+            "unit": "bp",
+            "reference": 75.0,
+            "observed": 75.00000000004542,
+            "signed_error": 4.5417891669785604e-11,
+            "absolute_error": 4.5417891669785604e-11,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Calibration and repricing"
+          }
+        ]
+      },
+      {
+        "id": "09-B",
+        "title": "Parallel shifts and local risk",
+        "setup": "Apply flat rates of -1% and 6% at zero spread. Differentiate the two discounted payments analytically, weighting each by its negative maturity and scaling by 0.0001. Compare to the sum of rate sensitivities and to spread risk.",
+        "interpretation": "Adding a continuous spread is equivalent to a parallel rate shift here. This equivalence requires the same time basis and no optionality.",
+        "source": "validation/bonds.py#check_fixed",
+        "rows": [
+          {
+            "id": "09-B1",
+            "test": "Negative rate PV",
+            "unit": "USD",
+            "reference": 112.1713915382302,
+            "observed": 112.1713915382302,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-08,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          },
+          {
+            "id": "09-B2",
+            "test": "200 bp upward shock PV",
+            "unit": "USD",
+            "reference": 97.83546852322277,
+            "observed": 97.83546852322277,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-08,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          },
+          {
+            "id": "09-B3",
+            "test": "Parallel curve risk",
+            "unit": "USD/bp",
+            "reference": -0.019865837993695516,
+            "observed": -0.019865837993695512,
+            "signed_error": 3.469446951953614e-18,
+            "absolute_error": 3.469446951953614e-18,
+            "limit": 1e-09,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          },
+          {
+            "id": "09-B4",
+            "test": "Spread risk",
+            "unit": "USD/bp",
+            "reference": -0.019865837993695516,
+            "observed": -0.019865837993695516,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-09,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          }
+        ]
+      }
+    ],
+    "10": [
+      {
+        "id": "10-A",
+        "title": "Single exercise and grid refinement",
+        "setup": "USD 100 issued 24 Feb 2026, annual coupons of 3 then 5, call at par just after year one. Flat 4% continuous ACT/365, zero OAS. Hull-White mean reversion 5% per year, volatility 1% per square root year. Subtract a European call on the final USD 105 from the straight bond.",
+        "interpretation": "The target is the closed-form Hull-White bond option. The limit is half a cent per 100. Exercise creates a kink. Errors can change sign under refinement, so each grid is checked against the exact price.",
+        "source": "validation/bonds.py#check_callable",
+        "rows": [
+          {
+            "id": "10-A1",
+            "test": "12 steps/year",
+            "unit": "USD",
+            "reference": 98.87304569270583,
+            "observed": 98.87196012355842,
+            "signed_error": -0.0010855691474063178,
+            "absolute_error": 0.0010855691474063178,
+            "limit": 0.005,
+            "result": "PASS",
+            "category": "Convergence and sampling error"
+          },
+          {
+            "id": "10-A2",
+            "test": "48 steps/year",
+            "unit": "USD",
+            "reference": 98.87304569270583,
+            "observed": 98.87228049997287,
+            "signed_error": -0.0007651927329561659,
+            "absolute_error": 0.0007651927329561659,
+            "limit": 0.005,
+            "result": "PASS",
+            "category": "Convergence and sampling error"
+          },
+          {
+            "id": "10-A3",
+            "test": "96 steps/year",
+            "unit": "USD",
+            "reference": 98.87304569270583,
+            "observed": 98.87347774915685,
+            "signed_error": 0.0004320564510180702,
+            "absolute_error": 0.0004320564510180702,
+            "limit": 0.005,
+            "result": "PASS",
+            "category": "Convergence and sampling error"
+          }
+        ]
+      },
+      {
+        "id": "10-B",
+        "title": "Volatility and call price stress",
+        "setup": "Use 48 steps per year. Change one input at a time. At zero volatility discount the first coupon plus the lower of the call price and the remaining bond value at exercise. Otherwise use the analytical option benchmark.",
+        "interpretation": "Higher volatility increases the issuer option value and reduces the holder price. This benchmark does not cover repeated exercise, continuous windows or floating coupons.",
+        "source": "validation/bonds.py#check_callable",
+        "rows": [
+          {
+            "id": "10-B1",
+            "test": "Zero volatility",
+            "unit": "USD",
+            "reference": 98.96131223268928,
+            "observed": 98.9613122326893,
+            "signed_error": 1.4210854715202004e-14,
+            "absolute_error": 1.4210854715202004e-14,
+            "limit": 1e-08,
+            "result": "PASS",
+            "category": "Boundary and limiting cases"
+          },
+          {
+            "id": "10-B2",
+            "test": "Volatility at 3%",
+            "unit": "USD",
+            "reference": 98.23480573160232,
+            "observed": 98.23726231454519,
+            "signed_error": 0.002456582942869545,
+            "absolute_error": 0.002456582942869545,
+            "limit": 0.005,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          },
+          {
+            "id": "10-B3",
+            "test": "Call price of 98",
+            "unit": "USD",
+            "reference": 97.03943938277675,
+            "observed": 97.03943973849822,
+            "signed_error": 3.557214682814447e-07,
+            "absolute_error": 3.557214682814447e-07,
+            "limit": 0.005,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          },
+          {
+            "id": "10-B4",
+            "test": "Call price of 104",
+            "unit": "USD",
+            "reference": 99.80940997735783,
+            "observed": 99.80940314469163,
+            "signed_error": -6.832666201717075e-06,
+            "absolute_error": 6.832666201717075e-06,
+            "limit": 0.005,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          }
+        ]
+      }
+    ],
+    "11": [
+      {
+        "id": "11-A",
+        "title": "Coupon projection and funding",
+        "setup": "EUR 100 issued on 24 Feb 2026 for two years. Annual EURIBOR 12M plus 100 bp, ACT/360. Flat continuous ACT/365 projection and discount rates are 4% and 3%. Project each coupon from the one-year growth factor. Deduct the issue-date advance from discounted receipts.",
+        "interpretation": "The net value includes the upfront advance. With zero margin and one shared 3% curve, the coupon and principal receipts exactly fund that advance.",
+        "source": "validation/bonds.py#check_floating",
+        "rows": [
+          {
+            "id": "11-A1",
+            "test": "First annual fixing",
+            "unit": "%",
+            "reference": 4.025172249112264,
+            "observed": 4.025172249112262,
+            "signed_error": -1.7763568394002505e-15,
+            "absolute_error": 1.7763568394002505e-15,
+            "limit": 1e-08,
+            "result": "PASS",
+            "category": "Contract terms and position direction"
+          },
+          {
+            "id": "11-A2",
+            "test": "First coupon",
+            "unit": "EUR",
+            "reference": 5.094966308127711,
+            "observed": 5.09496630812771,
+            "signed_error": -8.881784197001252e-16,
+            "absolute_error": 8.881784197001252e-16,
+            "limit": 1e-08,
+            "result": "PASS",
+            "category": "Contract terms and position direction"
+          },
+          {
+            "id": "11-A3",
+            "test": "Net PV at issue",
+            "unit": "EUR",
+            "reference": 3.9190992245288925,
+            "observed": 3.919099224528889,
+            "signed_error": -3.552713678800501e-15,
+            "absolute_error": 3.552713678800501e-15,
+            "limit": 1e-08,
+            "result": "PASS",
+            "category": "Independent valuation and cash flows"
+          },
+          {
+            "id": "11-A4",
+            "test": "Single curve at par",
+            "unit": "EUR",
+            "reference": 0.0,
+            "observed": -1.0658141036401503e-14,
+            "signed_error": -1.0658141036401503e-14,
+            "absolute_error": 1.0658141036401503e-14,
+            "limit": 1e-08,
+            "result": "PASS",
+            "category": "Parity, replication and identities"
+          }
+        ]
+      },
+      {
+        "id": "11-B",
+        "title": "Discount and index exposure",
+        "setup": "Raise the margin to 200 bp and lower it to -50 bp. Each change adds the discounted annual accruals times the change in margin and face value. Compare automatic differentiation to the analytical parallel derivative of each curve, holding the other curve fixed.",
+        "interpretation": "Discount risk acts on the full receipts, including principal. Index risk is positive because higher fixings increase both coupons.",
+        "source": "validation/bonds.py#check_floating",
+        "rows": [
+          {
+            "id": "11-B1",
+            "test": "200 bp margin PV",
+            "unit": "EUR",
+            "reference": 5.857867764816271,
+            "observed": 5.857867764816266,
+            "signed_error": -5.329070518200751e-15,
+            "absolute_error": 5.329070518200751e-15,
+            "limit": 1e-08,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          },
+          {
+            "id": "11-B2",
+            "test": "Negative margin PV",
+            "unit": "EUR",
+            "reference": 1.0109464140978246,
+            "observed": 1.0109464140978206,
+            "signed_error": -3.9968028886505635e-15,
+            "absolute_error": 3.9968028886505635e-15,
+            "limit": 1e-08,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          },
+          {
+            "id": "11-B3",
+            "test": "Projection risk",
+            "unit": "EUR/bp",
+            "reference": 0.019902488403909232,
+            "observed": 0.01990248840390923,
+            "signed_error": -3.469446951953614e-18,
+            "absolute_error": 3.469446951953614e-18,
+            "limit": 1e-09,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          },
+          {
+            "id": "11-B4",
+            "test": "Discount risk",
+            "unit": "EUR/bp",
+            "reference": -0.020289381115175514,
+            "observed": -0.02028938111517551,
+            "signed_error": 3.469446951953614e-18,
+            "absolute_error": 3.469446951953614e-18,
+            "limit": 1e-09,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          }
+        ]
+      }
+    ],
+    "12": [
+      {
+        "id": "12-A",
+        "title": "Expected principal and survival",
+        "setup": "EUR 100,000 loan dated 24 Feb 2026, 6% fixed ACT/365, no defaults, flat 3% continuous discounting. At 25% annual CPR, apply prepayment after the first of two equal annual instalments. For a two-year monthly bullet apply one minus the twelfth root of 0.75 to the remaining balance.",
+        "interpretation": "The second month's prepayment is calculated after the first balance reduction. All scheduled and unscheduled redemptions should recover the original principal.",
+        "source": "validation/bonds.py#check_exogenous",
+        "rows": [
+          {
+            "id": "12-A1",
+            "test": "Annual payment PV",
+            "unit": "EUR",
+            "reference": 103941.0505017915,
+            "observed": 103941.0505017915,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 0.005,
+            "result": "PASS",
+            "category": "Independent valuation and cash flows"
+          },
+          {
+            "id": "12-A2",
+            "test": "First monthly prepayment",
+            "unit": "EUR",
+            "reference": 2368.842422260675,
+            "observed": 2368.842422260675,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 0.005,
+            "result": "PASS",
+            "category": "Contract terms and position direction"
+          },
+          {
+            "id": "12-A3",
+            "test": "Second monthly prepayment",
+            "unit": "EUR",
+            "reference": 2312.728278045657,
+            "observed": 2312.7282780456567,
+            "signed_error": -4.547473508864641e-13,
+            "absolute_error": 4.547473508864641e-13,
+            "limit": 0.005,
+            "result": "PASS",
+            "category": "Contract terms and position direction"
+          },
+          {
+            "id": "12-A4",
+            "test": "Principal recovered",
+            "unit": "EUR",
+            "reference": 100000.0,
+            "observed": 99999.99999999997,
+            "signed_error": -2.9103830456733704e-11,
+            "absolute_error": 2.9103830456733704e-11,
+            "limit": 0.005,
+            "result": "PASS",
+            "category": "Parity, replication and identities"
+          }
+        ]
+      },
+      {
+        "id": "12-B",
+        "title": "Boundary rates and invalid inputs",
+        "setup": "Use annual payments. Reprice with no prepayment and with full prepayment at the first anniversary. Compare a dated 25% annual CPR to a constant rate. Supply 101% CPR and require a CPR input error (1 means rejected).",
+        "interpretation": "A full prepayment extinguishes year-two interest and principal. The bounds test and principal reconciliation do not validate CPR estimates against servicing records.",
+        "source": "validation/bonds.py#check_exogenous",
+        "rows": [
+          {
+            "id": "12-B1",
+            "test": "No prepayment PV",
+            "unit": "EUR",
+            "reference": 104298.99181700805,
+            "observed": 104298.99181700803,
+            "signed_error": -1.4551915228366852e-11,
+            "absolute_error": 1.4551915228366852e-11,
+            "limit": 0.005,
+            "result": "PASS",
+            "category": "Boundary and limiting cases"
+          },
+          {
+            "id": "12-B2",
+            "test": "Full prepayment PV",
+            "unit": "EUR",
+            "reference": 102867.22655614186,
+            "observed": 102867.22655614186,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 0.005,
+            "result": "PASS",
+            "category": "Boundary and limiting cases"
+          },
+          {
+            "id": "12-B3",
+            "test": "Dated CPR PV",
+            "unit": "EUR",
+            "reference": 103941.0505017915,
+            "observed": 103941.0505017915,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 0.005,
+            "result": "PASS",
+            "category": "Contract terms and position direction"
+          },
+          {
+            "id": "12-B4",
+            "test": "Invalid CPR rejected",
+            "unit": "flag",
+            "reference": 1.0,
+            "observed": 1.0,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 0.0,
+            "result": "PASS",
+            "category": "Input validation and API integration"
+          }
+        ]
+      }
+    ],
+    "13": [
+      {
+        "id": "13-A",
+        "title": "Premium and protection legs",
+        "setup": "USD 1 million CDS from 24 Feb 2026 for two years. Annual ACT/360 premium 100 bp, recovery 40%, continuous ACT/365 discount 4%. Solve for survival directly from 100 and 150 bp annual CDS quotes at one and two years. Discount each loss and charge half a premium on default.",
+        "interpretation": "Zero premium isolates the protection leg. The premium leg is the difference between that contract and the buyer PV. The seller signs both legs in reverse.",
+        "source": "validation/bonds.py#check_cds",
+        "rows": [
+          {
+            "id": "13-A1",
+            "test": "Protection leg",
+            "unit": "USD",
+            "reference": 28060.1966163693,
+            "observed": 28060.196616997597,
+            "signed_error": 6.282971298787743e-07,
+            "absolute_error": 6.282971298787743e-07,
+            "limit": 0.005,
+            "result": "PASS",
+            "category": "Independent valuation and cash flows"
+          },
+          {
+            "id": "13-A2",
+            "test": "Premium leg",
+            "unit": "USD",
+            "reference": 18706.797744246192,
+            "observed": 18706.79774422518,
+            "signed_error": -2.1012965589761734e-08,
+            "absolute_error": 2.1012965589761734e-08,
+            "limit": 0.005,
+            "result": "PASS",
+            "category": "Independent valuation and cash flows"
+          },
+          {
+            "id": "13-A3",
+            "test": "Protection buyer PV",
+            "unit": "USD",
+            "reference": 9353.398872123107,
+            "observed": 9353.398872772415,
+            "signed_error": 6.493082764791325e-07,
+            "absolute_error": 6.493082764791325e-07,
+            "limit": 0.005,
+            "result": "PASS",
+            "category": "Independent valuation and cash flows"
+          },
+          {
+            "id": "13-A4",
+            "test": "Protection seller PV",
+            "unit": "USD",
+            "reference": -9353.398872123107,
+            "observed": -9353.398872772415,
+            "signed_error": -6.493082764791325e-07,
+            "absolute_error": 6.493082764791325e-07,
+            "limit": 0.005,
+            "result": "PASS",
+            "category": "Contract terms and position direction"
+          }
+        ]
+      },
+      {
+        "id": "13-B",
+        "title": "Spread risk and forward start",
+        "setup": "Rebuild the credit curve after each individual 1 bp up and down quote shock. Compare half the PV difference with automatic differentiation per bp. Start coverage in year two to exclude first-year losses. Raise trade recovery to 60% while keeping calibration recovery at 40%.",
+        "interpretation": "Changing contractual recovery scales the loss leg without changing survival. The forward CDS uses unconditional survival to inception, so the first year's default probability is excluded.",
+        "source": "validation/bonds.py#check_cds",
+        "rows": [
+          {
+            "id": "13-B1",
+            "test": "Year 1 spread risk",
+            "unit": "USD/bp",
+            "reference": -0.7678536938865363,
+            "observed": -0.7678537094541018,
+            "signed_error": -1.556756545895155e-08,
+            "absolute_error": 1.556756545895155e-08,
+            "limit": 0.0001,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          },
+          {
+            "id": "13-B2",
+            "test": "Year 2 spread risk",
+            "unit": "USD/bp",
+            "reference": 186.28759337550036,
+            "observed": 186.2875921429042,
+            "signed_error": -1.2325961620263115e-06,
+            "absolute_error": 1.2325961620263115e-06,
+            "limit": 0.0001,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          },
+          {
+            "id": "13-B3",
+            "test": "Forward buyer PV",
+            "unit": "USD",
+            "reference": 9353.398872123087,
+            "observed": 9353.398871797228,
+            "signed_error": -3.2585921871941537e-07,
+            "absolute_error": 3.2585921871941537e-07,
+            "limit": 0.005,
+            "result": "PASS",
+            "category": "Contract terms and position direction"
+          },
+          {
+            "id": "13-B4",
+            "test": "60% trade recovery PV",
+            "unit": "USD",
+            "reference": 7.275957614183426e-12,
+            "observed": 4.3988424014429484e-07,
+            "signed_error": 4.3987696418668065e-07,
+            "absolute_error": 4.3987696418668065e-07,
+            "limit": 0.005,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          }
+        ]
+      }
+    ],
+    "14": [
+      {
+        "id": "14-A",
+        "title": "Bond identities and asset dynamics",
+        "setup": "Flat domestic and foreign rates are 4% and 2%. Check a five-year bond and a matured bond at state 0.03. Take one quarter-year log-Euler step from zero state. FX starts at 1.10 with 12% volatility and a +1 standard deviation shock. Equity starts at 100 with 20% volatility, 1% yield and a −1 shock.",
+        "interpretation": "Compare to the closed-form step with carry less half the variance. Drift correlation terms vanish at time zero. These cases isolate sign, carry and diffusion scaling.",
+        "source": "validation/adjustments.py#dynamics",
+        "rows": [
+          {
+            "id": "14-A1",
+            "test": "Initial five-year discount",
+            "unit": "factor",
+            "reference": 0.8187307530779818,
+            "observed": 0.8187307530779818,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-11,
+            "result": "PASS",
+            "category": "Parity, replication and identities"
+          },
+          {
+            "id": "14-A2",
+            "test": "Bond at maturity",
+            "unit": "factor",
+            "reference": 1.0,
+            "observed": 1.0,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-11,
+            "result": "PASS",
+            "category": "Parity, replication and identities"
+          },
+          {
+            "id": "14-A3",
+            "test": "FX up shock",
+            "unit": "USD/EUR",
+            "reference": 1.1717638524912195,
+            "observed": 1.1717638524912195,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-08,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          },
+          {
+            "id": "14-A4",
+            "test": "Equity down shock",
+            "unit": "USD",
+            "reference": 90.71023415558017,
+            "observed": 90.71023415558017,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-07,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          }
+        ]
+      },
+      {
+        "id": "14-B",
+        "title": "Time discretisation of variance",
+        "setup": "Integrate squared factor loading over three years. Mean reversion is 5% and volatility rises from 1% to 1.4% after one year. Sum squared Euler step responses to unit standard normal shocks. Require relative error below 2%, 0.2% and 0.02% as the grid is refined.",
+        "interpretation": "The left-endpoint rule understates increasing variance. Test the zero mean-reversion limit separately with a constant 1% volatility. This does not test sampling uncertainty.",
+        "source": "validation/adjustments.py#dynamics",
+        "rows": [
+          {
+            "id": "14-B1",
+            "test": "Zero reversion",
+            "unit": "variance",
+            "reference": 0.0003,
+            "observed": 0.00030000000000000003,
+            "signed_error": 5.421010862427522e-20,
+            "absolute_error": 5.421010862427522e-20,
+            "limit": 1e-11,
+            "result": "PASS",
+            "category": "Boundary and limiting cases"
+          },
+          {
+            "id": "14-B2",
+            "test": "Exact integral",
+            "unit": "variance",
+            "reference": 0.0005847591814963444,
+            "observed": 0.0005847591814963444,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-11,
+            "result": "PASS",
+            "category": "Independent valuation and cash flows"
+          },
+          {
+            "id": "14-B3",
+            "test": "12 steps",
+            "unit": "variance",
+            "reference": 0.0005847591814963444,
+            "observed": 0.0005774801476177622,
+            "signed_error": -7.279033878582241e-06,
+            "absolute_error": 7.279033878582241e-06,
+            "limit": 1.169518362992689e-05,
+            "result": "PASS",
+            "category": "Convergence and sampling error"
+          },
+          {
+            "id": "14-B4",
+            "test": "120 steps",
+            "unit": "variance",
+            "reference": 0.0005847591814963444,
+            "observed": 0.0005840285370815161,
+            "signed_error": -7.306444148283582e-07,
+            "absolute_error": 7.306444148283582e-07,
+            "limit": 1.1695183629926888e-06,
+            "result": "PASS",
+            "category": "Convergence and sampling error"
+          },
+          {
+            "id": "14-B5",
+            "test": "1200 steps",
+            "unit": "variance",
+            "reference": 0.0005847591814963444,
+            "observed": 0.0005846860896442777,
+            "signed_error": -7.309185206670794e-08,
+            "absolute_error": 7.309185206670794e-08,
+            "limit": 1.1695183629926889e-07,
+            "result": "PASS",
+            "category": "Convergence and sampling error"
+          }
+        ]
+      }
+    ],
+    "15": [
+      {
+        "id": "15-A",
+        "title": "Credit loss on a constant exposure",
+        "setup": "From 2 Jan 2025, take three 365-day steps. Hold positive exposure of USD 100,000, 40% counterparty recovery and 200 bp spread. Compare the path contribution with loss given default times exposure times the three-year default probability. Hazard equals spread divided by loss given default.",
+        "interpretation": "Changing the exposure sign removes this adjustment. Eight identical paths must each contribute one eighth of the full amount.",
+        "source": "validation/adjustments.py#credit",
+        "rows": [
+          {
+            "id": "15-A1",
+            "test": "Three-year base",
+            "unit": "USD",
+            "reference": 5709.754917842426,
+            "observed": 5709.754917842428,
+            "signed_error": 1.8189894035458565e-12,
+            "absolute_error": 1.8189894035458565e-12,
+            "limit": 1e-08,
+            "result": "PASS",
+            "category": "Independent valuation and cash flows"
+          },
+          {
+            "id": "15-A2",
+            "test": "Opposite exposure",
+            "unit": "USD",
+            "reference": 0.0,
+            "observed": 0.0,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 0.0,
+            "result": "PASS",
+            "category": "Contract terms and position direction"
+          },
+          {
+            "id": "15-A3",
+            "test": "No credit spread",
+            "unit": "USD",
+            "reference": 0.0,
+            "observed": 0.0,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 0.0,
+            "result": "PASS",
+            "category": "Boundary and limiting cases"
+          },
+          {
+            "id": "15-A4",
+            "test": "One of eight paths",
+            "unit": "USD",
+            "reference": 713.7193647303033,
+            "observed": 713.7193647303035,
+            "signed_error": 2.2737367544323206e-13,
+            "absolute_error": 2.2737367544323206e-13,
+            "limit": 1e-08,
+            "result": "PASS",
+            "category": "Parity, replication and identities"
+          }
+        ]
+      },
+      {
+        "id": "15-B",
+        "title": "Spread, recovery and discounting",
+        "setup": "Change one assumption at a time. Recompute survival after each spread or recovery shock. In the last case discount each annual loss at 0.97, 0.94 and 0.90, respectively. The 1 bp result is an absolute valuation change.",
+        "interpretation": "These are deterministic exposure tests. A flat spread shock does not establish bucketed CDS hedge accuracy or exposure quality under wrong-way risk.",
+        "source": "validation/adjustments.py#credit",
+        "rows": [
+          {
+            "id": "15-B1",
+            "test": "Spread 1,200 bp",
+            "unit": "USD",
+            "reference": 27071.301834358423,
+            "observed": 27071.301834358415,
+            "signed_error": -7.275957614183426e-12,
+            "absolute_error": 7.275957614183426e-12,
+            "limit": 1e-08,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          },
+          {
+            "id": "15-B2",
+            "test": "Recovery 15%",
+            "unit": "USD",
+            "reference": 5793.131290004055,
+            "observed": 5793.131290004045,
+            "signed_error": -1.000444171950221e-11,
+            "absolute_error": 1.000444171950221e-11,
+            "limit": 1e-08,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          },
+          {
+            "id": "15-B3",
+            "test": "Spread +1 bp",
+            "unit": "USD",
+            "reference": 27.1383373913568,
+            "observed": 27.138337391346795,
+            "signed_error": -1.000444171950221e-11,
+            "absolute_error": 1.000444171950221e-11,
+            "limit": 1e-08,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          },
+          {
+            "id": "15-B4",
+            "test": "Discounted profile",
+            "unit": "USD",
+            "reference": 5352.57368111469,
+            "observed": 5352.573681114693,
+            "signed_error": 2.7284841053187847e-12,
+            "absolute_error": 2.7284841053187847e-12,
+            "limit": 1e-08,
+            "result": "PASS",
+            "category": "Independent valuation and cash flows"
+          }
+        ]
+      }
+    ],
+    "16": [
+      {
+        "id": "16-A",
+        "title": "Independent two-leg reconstruction",
+        "setup": "Value on 24 Feb 2026. Pay USD 1.1m for EUR 1m at year one and reverse at year two. Use one ACT/360 coupon per leg. Receive USD fixed at 3.5% and pay EURIBOR 6M projected at 3% plus 20 bp. Project from annual discount ratios. Use continuous ACT/365 USD 4% and EUR 2% discounting with 1.10 USD per EUR.",
+        "interpretation": "Signed coupons isolate projection and accrual. Discount each exchange in its own currency before converting. An incorrect initial exchange can distort the value even when both coupons are correct.",
+        "source": "validation/markets.py#cross_currency",
+        "rows": [
+          {
+            "id": "16-A1",
+            "test": "USD coupon",
+            "unit": "USD",
+            "reference": 39034.722222222226,
+            "observed": 39034.722222222226,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-07,
+            "result": "PASS",
+            "category": "Contract terms and position direction"
+          },
+          {
+            "id": "16-A2",
+            "test": "EUR coupon",
+            "unit": "EUR",
+            "reference": -32482.311731294634,
+            "observed": -32482.311731294492,
+            "signed_error": 1.418811734765768e-10,
+            "absolute_error": 1.418811734765768e-10,
+            "limit": 1e-07,
+            "result": "PASS",
+            "category": "Contract terms and position direction"
+          },
+          {
+            "id": "16-A3",
+            "test": "Domestic receiver",
+            "unit": "USD",
+            "reference": -18386.182590135504,
+            "observed": -18386.182590135213,
+            "signed_error": 2.9103830456733704e-10,
+            "absolute_error": 2.9103830456733704e-10,
+            "limit": 1e-07,
+            "result": "PASS",
+            "category": "Independent valuation and cash flows"
+          },
+          {
+            "id": "16-A4",
+            "test": "Domestic payer",
+            "unit": "USD",
+            "reference": 18386.182590135504,
+            "observed": 18386.182590135213,
+            "signed_error": -2.9103830456733704e-10,
+            "absolute_error": 2.9103830456733704e-10,
+            "limit": 1e-07,
+            "result": "PASS",
+            "category": "Contract terms and position direction"
+          }
+        ]
+      },
+      {
+        "id": "16-B",
+        "title": "Coupon shocks and exchange rate stress",
+        "setup": "Raise each coupon margin separately by 1 bp, using the fixed coupon rate for a fixed leg. Compare the PV change with the signed discounted accrual. Check automatic spot delta against the EUR leg PV and cut spot by 20% to 0.88 with all curves fixed.",
+        "interpretation": "A positive foreign margin increases the payment. The spot shock is a translation test with static curves. It does not measure collateral basis movements or principal resets.",
+        "source": "validation/markets.py#cross_currency",
+        "rows": [
+          {
+            "id": "16-B1",
+            "test": "USD rate +1 bp",
+            "unit": "USD",
+            "reference": 102.95311474284284,
+            "observed": 102.95311474287882,
+            "signed_error": 3.5981884138891473e-11,
+            "absolute_error": 3.5981884138891473e-11,
+            "limit": 1e-07,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          },
+          {
+            "id": "16-B2",
+            "test": "EUR margin +1 bp",
+            "unit": "USD",
+            "reference": -107.15471106101603,
+            "observed": -107.15471106101904,
+            "signed_error": -3.0127011996228248e-12,
+            "absolute_error": 3.0127011996228248e-12,
+            "limit": 1e-07,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          },
+          {
+            "id": "16-B3",
+            "test": "Spot delta",
+            "unit": "EUR",
+            "reference": -11799.427916249377,
+            "observed": -11799.427916249166,
+            "signed_error": 2.1100277081131935e-10,
+            "absolute_error": 2.1100277081131935e-10,
+            "limit": 1e-07,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          },
+          {
+            "id": "16-B4",
+            "test": "Spot down 20%",
+            "unit": "USD",
+            "reference": -15790.308448560638,
+            "observed": -15790.308448560547,
+            "signed_error": 9.094947017729282e-11,
+            "absolute_error": 9.094947017729282e-11,
+            "limit": 1e-07,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          }
+        ]
+      }
+    ],
+    "17": [
+      {
+        "id": "17-A",
+        "title": "Independent two-leg reconstruction",
+        "setup": "Value on 24 Feb 2026. Pay USD 1.1m for EUR 1m at year one and reverse at year two. Use one ACT/360 coupon per leg. Receive USD Term SOFR 3M projected at 4.5% and pay EURIBOR 6M projected at 3% plus 20 bp. Project from annual discount ratios. Use continuous ACT/365 USD 4% and EUR 2% discounting with 1.10 USD per EUR.",
+        "interpretation": "Signed coupons isolate projection and accrual. Discount each exchange in its own currency before converting. An incorrect initial exchange can distort the value even when both coupons are correct.",
+        "source": "validation/markets.py#cross_currency",
+        "rows": [
+          {
+            "id": "17-A1",
+            "test": "USD coupon",
+            "unit": "USD",
+            "reference": 50630.645899588635,
+            "observed": 50630.645899588635,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-07,
+            "result": "PASS",
+            "category": "Contract terms and position direction"
+          },
+          {
+            "id": "17-A2",
+            "test": "EUR coupon",
+            "unit": "EUR",
+            "reference": -32482.311731294634,
+            "observed": -32482.311731294492,
+            "signed_error": 1.418811734765768e-10,
+            "absolute_error": 1.418811734765768e-10,
+            "limit": 1e-07,
+            "result": "PASS",
+            "category": "Contract terms and position direction"
+          },
+          {
+            "id": "17-A3",
+            "test": "Domestic receiver",
+            "unit": "USD",
+            "reference": -7681.795892106731,
+            "observed": -7681.795892106442,
+            "signed_error": 2.892193151637912e-10,
+            "absolute_error": 2.892193151637912e-10,
+            "limit": 1e-07,
+            "result": "PASS",
+            "category": "Independent valuation and cash flows"
+          },
+          {
+            "id": "17-A4",
+            "test": "Domestic payer",
+            "unit": "USD",
+            "reference": 7681.795892106731,
+            "observed": 7681.795892106442,
+            "signed_error": -2.892193151637912e-10,
+            "absolute_error": 2.892193151637912e-10,
+            "limit": 1e-07,
+            "result": "PASS",
+            "category": "Contract terms and position direction"
+          }
+        ]
+      },
+      {
+        "id": "17-B",
+        "title": "Coupon shocks and exchange rate stress",
+        "setup": "Raise each coupon margin separately by 1 bp, using the fixed coupon rate for a fixed leg. Compare the PV change with the signed discounted accrual. Check automatic spot delta against the EUR leg PV and cut spot by 20% to 0.88 with all curves fixed.",
+        "interpretation": "A positive foreign margin increases the payment. The spot shock is a translation test with static curves. It does not measure collateral basis movements or principal resets.",
+        "source": "validation/markets.py#cross_currency",
+        "rows": [
+          {
+            "id": "17-B1",
+            "test": "USD rate +1 bp",
+            "unit": "USD",
+            "reference": 102.95311474284284,
+            "observed": 102.95311474287882,
+            "signed_error": 3.5981884138891473e-11,
+            "absolute_error": 3.5981884138891473e-11,
+            "limit": 1e-07,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          },
+          {
+            "id": "17-B2",
+            "test": "EUR margin +1 bp",
+            "unit": "USD",
+            "reference": -107.15471106101603,
+            "observed": -107.15471106101904,
+            "signed_error": -3.0127011996228248e-12,
+            "absolute_error": 3.0127011996228248e-12,
+            "limit": 1e-07,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          },
+          {
+            "id": "17-B3",
+            "test": "Spot delta",
+            "unit": "EUR",
+            "reference": -11799.427916249377,
+            "observed": -11799.427916249166,
+            "signed_error": 2.1100277081131935e-10,
+            "absolute_error": 2.1100277081131935e-10,
+            "limit": 1e-07,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          },
+          {
+            "id": "17-B4",
+            "test": "Spot down 20%",
+            "unit": "USD",
+            "reference": -5085.921750531867,
+            "observed": -5085.921750531776,
+            "signed_error": 9.094947017729282e-11,
+            "absolute_error": 9.094947017729282e-11,
+            "limit": 1e-07,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          }
+        ]
+      }
+    ],
+    "18": [
+      {
+        "id": "18-A",
+        "title": "Covered interest parity",
+        "setup": "Buy EUR 1m against USD on 24 Feb 2027 at 1.09. On 24 Feb 2026 spot is 1.10 USD per EUR. Discount EUR at 2% and USD at 4%, continuous ACT/365. Use the ratio of discount factors for the outright and discount both currency legs separately for PV.",
+        "interpretation": "The par strike is computed independently. A zero value at par and reversed sale price check strike application, settlement direction and position size.",
+        "source": "validation/markets.py#forwards",
+        "rows": [
+          {
+            "id": "18-A1",
+            "test": "Fair outright",
+            "unit": "USD/EUR",
+            "reference": 1.1222214740294314,
+            "observed": 1.1222214740294316,
+            "signed_error": 2.220446049250313e-16,
+            "absolute_error": 2.220446049250313e-16,
+            "limit": 1e-11,
+            "result": "PASS",
+            "category": "Independent valuation and cash flows"
+          },
+          {
+            "id": "18-A2",
+            "test": "Buyer",
+            "unit": "USD",
+            "reference": 30958.051961398465,
+            "observed": 30958.051961398676,
+            "signed_error": 2.1100277081131935e-10,
+            "absolute_error": 2.1100277081131935e-10,
+            "limit": 1e-07,
+            "result": "PASS",
+            "category": "Independent valuation and cash flows"
+          },
+          {
+            "id": "18-A3",
+            "test": "Par contract",
+            "unit": "USD",
+            "reference": 0.0,
+            "observed": 2.1333811143272e-10,
+            "signed_error": 2.1333811143272e-10,
+            "absolute_error": 2.1333811143272e-10,
+            "limit": 1e-07,
+            "result": "PASS",
+            "category": "Parity, replication and identities"
+          },
+          {
+            "id": "18-A4",
+            "test": "Seller",
+            "unit": "USD",
+            "reference": -30958.051961398465,
+            "observed": -30958.051961398676,
+            "signed_error": -2.1100277081131935e-10,
+            "absolute_error": 2.1100277081131935e-10,
+            "limit": 1e-07,
+            "result": "PASS",
+            "category": "Contract terms and position direction"
+          }
+        ]
+      },
+      {
+        "id": "18-B",
+        "title": "Spot, negative rates and missing terms",
+        "setup": "Compare spot delta with the discounted EUR notional. Revalue at 0.88 USD per EUR or a USD rate of -1%, changing one input at a time. Submit 0.01 points without a contractual outright or original dealing spot. A rejection scores 1.",
+        "interpretation": "Locked strike and market forward must remain distinct. The rate stress checks discount factors above one. The missing strike must block valuation.",
+        "source": "validation/markets.py#forwards",
+        "rows": [
+          {
+            "id": "18-B1",
+            "test": "Spot delta",
+            "unit": "EUR",
+            "reference": 980198.6733067553,
+            "observed": 980198.6733067554,
+            "signed_error": 1.1641532182693481e-10,
+            "absolute_error": 1.1641532182693481e-10,
+            "limit": 1e-07,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          },
+          {
+            "id": "18-B2",
+            "test": "Spot down 20%",
+            "unit": "USD",
+            "reference": -184685.65616608778,
+            "observed": -184685.65616608766,
+            "signed_error": 1.1641532182693481e-10,
+            "absolute_error": 1.1641532182693481e-10,
+            "limit": 1e-07,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          },
+          {
+            "id": "18-B3",
+            "test": "USD rate at -1%",
+            "unit": "USD",
+            "reference": -22736.141484312135,
+            "observed": -22736.141484312197,
+            "signed_error": -6.184563972055912e-11,
+            "absolute_error": 6.184563972055912e-11,
+            "limit": 1e-07,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          },
+          {
+            "id": "18-B4",
+            "test": "Points alone rejected",
+            "unit": "flag",
+            "reference": 1.0,
+            "observed": 1.0,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 0.0,
+            "result": "PASS",
+            "category": "Input validation and API integration"
+          }
+        ]
+      }
+    ],
+    "19": [
+      {
+        "id": "19-A",
+        "title": "Fixing date versus settlement date",
+        "setup": "Buy EUR 1m at 1.09 with USD payment on 24 Feb 2027. On 24 Feb 2026 use 1.10 spot, a 1.14 fixing yesterday and continuous ACT/365 rates of 2% EUR and 4% USD. Project today at spot and the six-month fixing over 181 days by interest parity. Discount all payments for one year.",
+        "interpretation": "The fixing determines the cash amount while delivery determines discounting. Mixing these dates changes the six-month result even when the final payment date is correct.",
+        "source": "validation/markets.py#non_deliverable",
+        "rows": [
+          {
+            "id": "19-A1",
+            "test": "Observed yesterday",
+            "unit": "USD",
+            "reference": 48039.47195761599,
+            "observed": 48039.47195761599,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-07,
+            "result": "PASS",
+            "category": "Contract terms and position direction"
+          },
+          {
+            "id": "19-A2",
+            "test": "Fixing today",
+            "unit": "USD",
+            "reference": 9607.894391523241,
+            "observed": 9607.894391523241,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-07,
+            "result": "PASS",
+            "category": "Contract terms and position direction"
+          },
+          {
+            "id": "19-A3",
+            "test": "Six-month fixing",
+            "unit": "USD/EUR",
+            "reference": 1.1109638679411953,
+            "observed": 1.1109638679411948,
+            "signed_error": -4.440892098500626e-16,
+            "absolute_error": 4.440892098500626e-16,
+            "limit": 1e-11,
+            "result": "PASS",
+            "category": "Contract terms and position direction"
+          },
+          {
+            "id": "19-A4",
+            "test": "Six-month fixing PV",
+            "unit": "USD",
+            "reference": 20141.862921684307,
+            "observed": 20141.86292168388,
+            "signed_error": -4.256435204297304e-10,
+            "absolute_error": 4.256435204297304e-10,
+            "limit": 1e-07,
+            "result": "PASS",
+            "category": "Independent valuation and cash flows"
+          }
+        ]
+      },
+      {
+        "id": "19-B",
+        "title": "Settlement conversion and fixing risk",
+        "setup": "Switch settlement to EUR. Divide the USD payoff by its fixing, discount at 2% and translate at current spot. Inspect spot sensitivity after a USD payoff fixes. Omit settlement currency with a specified fixing date. A rejection scores 1.",
+        "interpretation": "A fixed USD amount has no EUR/USD exposure in USD reporting. The conversion tests distinguish the observed fixing from the reporting spot.",
+        "source": "validation/markets.py#non_deliverable",
+        "rows": [
+          {
+            "id": "19-B1",
+            "test": "Fixed EUR settlement",
+            "unit": "USD",
+            "reference": 47290.2868700626,
+            "observed": 47290.2868700626,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-07,
+            "result": "PASS",
+            "category": "Contract terms and position direction"
+          },
+          {
+            "id": "19-B2",
+            "test": "Future EUR settlement",
+            "unit": "USD",
+            "reference": 20345.964211743158,
+            "observed": 20345.96421174274,
+            "signed_error": -4.18367562815547e-10,
+            "absolute_error": 4.18367562815547e-10,
+            "limit": 1e-07,
+            "result": "PASS",
+            "category": "Contract terms and position direction"
+          },
+          {
+            "id": "19-B3",
+            "test": "USD delta after fixing",
+            "unit": "EUR",
+            "reference": 0.0,
+            "observed": 0.0,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-07,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          },
+          {
+            "id": "19-B4",
+            "test": "Partial terms rejected",
+            "unit": "flag",
+            "reference": 1.0,
+            "observed": 1.0,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 0.0,
+            "result": "PASS",
+            "category": "Input validation and API integration"
+          }
+        ]
+      }
+    ],
+    "20": [
+      {
+        "id": "20-A",
+        "title": "Native FX option valuation and risk",
+        "setup": "On 24 Feb 2026 price one-year EUR 1m options at spot and strike 1.10 USD per EUR, Black volatility 20% and continuous ACT/365 EUR and USD rates of 2% and 4%. Use ACT/360 for volatility. Compare Rust values and automatic derivatives with independent truncated lognormal moments and analytic Greeks.",
+        "interpretation": "Call minus put must reproduce the deliverable forward. Delta measures USD change per unit of spot. Vega is scaled to one volatility percentage point.",
+        "source": "validation/markets.py#fx_options",
+        "rows": [
+          {
+            "id": "20-A1",
+            "test": "Call",
+            "unit": "USD",
+            "reference": 96717.94402396819,
+            "observed": 96717.9440239685,
+            "signed_error": 3.2014213502407074e-10,
+            "absolute_error": 3.2014213502407074e-10,
+            "limit": 1e-07,
+            "result": "PASS",
+            "category": "Independent valuation and cash flows"
+          },
+          {
+            "id": "20-A2",
+            "test": "Put",
+            "unit": "USD",
+            "reference": 75367.78645409296,
+            "observed": 75367.78645409306,
+            "signed_error": 1.0186340659856796e-10,
+            "absolute_error": 1.0186340659856796e-10,
+            "limit": 1e-07,
+            "result": "PASS",
+            "category": "Independent valuation and cash flows"
+          },
+          {
+            "id": "20-A3",
+            "test": "Call minus put",
+            "unit": "USD",
+            "reference": 21350.157569875282,
+            "observed": 21350.157569875446,
+            "signed_error": 1.6370904631912708e-10,
+            "absolute_error": 1.6370904631912708e-10,
+            "limit": 1e-07,
+            "result": "PASS",
+            "category": "Parity, replication and identities"
+          },
+          {
+            "id": "20-A4",
+            "test": "Call delta",
+            "unit": "EUR",
+            "reference": 567791.4218219729,
+            "observed": 567791.4218219736,
+            "signed_error": 6.984919309616089e-10,
+            "absolute_error": 6.984919309616089e-10,
+            "limit": 1e-07,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          },
+          {
+            "id": "20-A5",
+            "test": "Call vega",
+            "unit": "USD/pt",
+            "reference": 4245.469648641909,
+            "observed": 4245.469648641909,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-07,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          }
+        ]
+      },
+      {
+        "id": "20-B",
+        "title": "Extreme markets and integration",
+        "setup": "Set volatility to zero for the call and compare with discounted intrinsic value. Reprice the put at 0.88 spot and 40% volatility. Separately require the Python API to reproduce the native base call within USD 0.0000001. Score 1 for a match.",
+        "interpretation": "The Python trade builder omits the FX pair. Pricing stops with a missing FX pair error before entering the native pricer. Block Python use pending repair and a successful price reconciliation.",
+        "source": "validation/markets.py#fx_options",
+        "rows": [
+          {
+            "id": "20-B1",
+            "test": "Zero volatility call",
+            "unit": "USD",
+            "reference": 21350.157569875282,
+            "observed": 21350.157569875435,
+            "signed_error": 1.5279510989785194e-10,
+            "absolute_error": 1.5279510989785194e-10,
+            "limit": 1e-07,
+            "result": "PASS",
+            "category": "Boundary and limiting cases"
+          },
+          {
+            "id": "20-B2",
+            "test": "Stressed put",
+            "unit": "USD",
+            "reference": 269063.04909460945,
+            "observed": 269063.0490946092,
+            "signed_error": -2.3283064365386963e-10,
+            "absolute_error": 2.3283064365386963e-10,
+            "limit": 1e-07,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          },
+          {
+            "id": "20-B3",
+            "test": "Python price available",
+            "unit": "flag",
+            "reference": 1.0,
+            "observed": 0.0,
+            "signed_error": -1.0,
+            "absolute_error": 1.0,
+            "limit": 0.0,
+            "result": "FAIL",
+            "category": "Input validation and API integration"
+          }
+        ]
+      }
+    ],
+    "21": [
+      {
+        "id": "21-A",
+        "title": "Cash and carry with separate curves",
+        "setup": "On 24 Feb 2026 use USD 100 spot and strike, no dividends and one year to delivery. Apply 5% continuous financing to spot. Discount the difference between the resulting forward and strike at the collateral rate of 4%. Both rates use ACT/365.",
+        "interpretation": "Separate financing and collateral rates distinguish carry from discounting. The ten-unit short reverses the buyer and scales the value.",
+        "source": "validation/markets.py#equity_forward",
+        "rows": [
+          {
+            "id": "21-A1",
+            "test": "Fair forward",
+            "unit": "USD",
+            "reference": 105.12710963760242,
+            "observed": 105.12710963760242,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-11,
+            "result": "PASS",
+            "category": "Independent valuation and cash flows"
+          },
+          {
+            "id": "21-A2",
+            "test": "One-unit buyer",
+            "unit": "USD",
+            "reference": 4.926072793184496,
+            "observed": 4.926072793184496,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-11,
+            "result": "PASS",
+            "category": "Independent valuation and cash flows"
+          },
+          {
+            "id": "21-A3",
+            "test": "Par value",
+            "unit": "USD",
+            "reference": 0.0,
+            "observed": 0.0,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-11,
+            "result": "PASS",
+            "category": "Parity, replication and identities"
+          },
+          {
+            "id": "21-A4",
+            "test": "Ten-unit seller",
+            "unit": "USD",
+            "reference": -49.26072793184496,
+            "observed": -49.26072793184496,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-11,
+            "result": "PASS",
+            "category": "Contract terms and position direction"
+          }
+        ]
+      },
+      {
+        "id": "21-B",
+        "title": "Differentiation and spot dependency",
+        "setup": "Sum pillar derivatives along each curve. For a one-year tenor, a unit financing-rate change has derivative equal to the discounted forward and the collateral derivative is minus PV. Reduce spot to USD 70, then omit it. A rejection scores 1.",
+        "interpretation": "Delta equals the financing growth factor times the collateral discount. The omission test guards against using stale or implicit spot observations.",
+        "source": "validation/markets.py#equity_forward",
+        "rows": [
+          {
+            "id": "21-B1",
+            "test": "Spot delta",
+            "unit": "units",
+            "reference": 1.010050167084168,
+            "observed": 1.0100501670841682,
+            "signed_error": 2.220446049250313e-16,
+            "absolute_error": 2.220446049250313e-16,
+            "limit": 1e-11,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          },
+          {
+            "id": "21-B2",
+            "test": "Financing +1 bp, linear",
+            "unit": "USD",
+            "reference": 0.010100501670841682,
+            "observed": 0.01010050167084168,
+            "signed_error": -1.734723475976807e-18,
+            "absolute_error": 1.734723475976807e-18,
+            "limit": 1e-11,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          },
+          {
+            "id": "21-B3",
+            "test": "Collateral +1 bp, linear",
+            "unit": "USD",
+            "reference": -0.0004926072793184496,
+            "observed": -0.0004926072793184497,
+            "signed_error": -1.0842021724855044e-19,
+            "absolute_error": 1.0842021724855044e-19,
+            "limit": 1e-11,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          },
+          {
+            "id": "21-B4",
+            "test": "Spot down 30%",
+            "unit": "USD",
+            "reference": -25.37543221934055,
+            "observed": -25.37543221934055,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-11,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          },
+          {
+            "id": "21-B5",
+            "test": "Missing spot rejected",
+            "unit": "flag",
+            "reference": 1.0,
+            "observed": 1.0,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 0.0,
+            "result": "PASS",
+            "category": "Input validation and API integration"
+          }
+        ]
+      }
+    ],
+    "22": [
+      {
+        "id": "22-A",
+        "title": "Independent Black benchmark and parity",
+        "setup": "Price one unit, 24 Feb 2026 to 24 Feb 2027, at USD 100 spot and strike, zero dividends, 5% continuous financing and 4% collateral discounting on ACT/365. Use ACT/360 for 20% Black volatility. Compute truncated lognormal moments with the Python normal CDF.",
+        "interpretation": "Parity tests the distinct financing and discounting curves. Analytic delta and vega test derivatives with strike held fixed. One volatility point is 0.01.",
+        "source": "validation/markets.py#equity_analytics",
+        "rows": [
+          {
+            "id": "22-A1",
+            "test": "Call",
+            "unit": "USD",
+            "reference": 10.608082107471857,
+            "observed": 10.608082107471843,
+            "signed_error": -1.4210854715202004e-14,
+            "absolute_error": 1.4210854715202004e-14,
+            "limit": 1e-11,
+            "result": "PASS",
+            "category": "Independent valuation and cash flows"
+          },
+          {
+            "id": "22-A2",
+            "test": "Put",
+            "unit": "USD",
+            "reference": 5.682009314287347,
+            "observed": 5.68200931428734,
+            "signed_error": -7.105427357601002e-15,
+            "absolute_error": 7.105427357601002e-15,
+            "limit": 1e-11,
+            "result": "PASS",
+            "category": "Independent valuation and cash flows"
+          },
+          {
+            "id": "22-A3",
+            "test": "Call minus put",
+            "unit": "USD",
+            "reference": 4.926072793184485,
+            "observed": 4.9260727931845025,
+            "signed_error": 1.7763568394002505e-14,
+            "absolute_error": 1.7763568394002505e-14,
+            "limit": 1e-11,
+            "result": "PASS",
+            "category": "Parity, replication and identities"
+          },
+          {
+            "id": "22-A4",
+            "test": "Call delta",
+            "unit": "units",
+            "reference": 0.6428419003608206,
+            "observed": 0.6428419003608208,
+            "signed_error": 2.220446049250313e-16,
+            "absolute_error": 2.220446049250313e-16,
+            "limit": 1e-11,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          },
+          {
+            "id": "22-A5",
+            "test": "Call vega",
+            "unit": "USD/pt",
+            "reference": 0.381771416963653,
+            "observed": 0.3817714169636529,
+            "signed_error": -1.1102230246251565e-16,
+            "absolute_error": 1.1102230246251565e-16,
+            "limit": 1e-11,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          }
+        ]
+      },
+      {
+        "id": "22-B",
+        "title": "Deterministic limit and market stress",
+        "setup": "Set all volatility quotes to zero and compare against forward intrinsic value, discounted at 4%. Then cut spot to USD 70 and raise volatility to 60%, retaining the strike and expiry of the base put.",
+        "interpretation": "With zero volatility, carry gives the call a positive value at spot equal to strike. The joint stress checks a large downside move at elevated volatility.",
+        "source": "validation/markets.py#equity_analytics",
+        "rows": [
+          {
+            "id": "22-B1",
+            "test": "Zero volatility call",
+            "unit": "USD",
+            "reference": 4.926072793184485,
+            "observed": 4.926072793184496,
+            "signed_error": 1.1546319456101628e-14,
+            "absolute_error": 1.1546319456101628e-14,
+            "limit": 1e-11,
+            "result": "PASS",
+            "category": "Boundary and limiting cases"
+          },
+          {
+            "id": "22-B2",
+            "test": "Zero volatility put",
+            "unit": "USD",
+            "reference": 0.0,
+            "observed": 0.0,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-11,
+            "result": "PASS",
+            "category": "Boundary and limiting cases"
+          },
+          {
+            "id": "22-B3",
+            "test": "Stressed put",
+            "unit": "USD",
+            "reference": 34.8840413785659,
+            "observed": 34.88404137856589,
+            "signed_error": -7.105427357601002e-15,
+            "absolute_error": 7.105427357601002e-15,
+            "limit": 1e-11,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          }
+        ]
+      }
+    ],
+    "23": [
+      {
+        "id": "23-A",
+        "title": "Gross notional reconciliation",
+        "setup": "Record three SPX contracts at 5,200 index points with USD 50 per point and expiry 180 days after 2 Jan 2025. Reconcile contracts times multiplier times price to the recorded gross amount.",
+        "interpretation": "Trade direction does not enter gross notional. In particular, the short amount is positive and cannot be interpreted as signed P&L.",
+        "source": "validation/adjustments.py#futures",
+        "rows": [
+          {
+            "id": "23-A1",
+            "test": "Long position",
+            "unit": "USD",
+            "reference": 780000.0,
+            "observed": 780000.0,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 0.0,
+            "result": "PASS",
+            "category": "Contract terms and position direction"
+          },
+          {
+            "id": "23-A2",
+            "test": "Short position",
+            "unit": "USD",
+            "reference": 780000.0,
+            "observed": 780000.0,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 0.0,
+            "result": "PASS",
+            "category": "Contract terms and position direction"
+          },
+          {
+            "id": "23-A3",
+            "test": "Zero contracts",
+            "unit": "USD",
+            "reference": 0.0,
+            "observed": 0.0,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 0.0,
+            "result": "PASS",
+            "category": "Boundary and limiting cases"
+          },
+          {
+            "id": "23-A4",
+            "test": "Quote at 5,201",
+            "unit": "USD",
+            "reference": 780150.0,
+            "observed": 780150.0,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 0.0,
+            "result": "PASS",
+            "category": "Contract terms and position direction"
+          }
+        ]
+      },
+      {
+        "id": "23-B",
+        "title": "Defaults and missing terms",
+        "setup": "Repeat the long position with no multiplier. In separate negative cases omit the expiry or futures price. A rejection is coded as one. A complete contract with an omitted multiplier must use one.",
+        "interpretation": "The builder enforces the presence of basic terms. These results cover record keeping only. Margining, settlement and fair value remain outside the implementation.",
+        "source": "validation/adjustments.py#futures",
+        "rows": [
+          {
+            "id": "23-B1",
+            "test": "Default multiplier",
+            "unit": "USD",
+            "reference": 15600.0,
+            "observed": 15600.0,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 0.0,
+            "result": "PASS",
+            "category": "Contract terms and position direction"
+          },
+          {
+            "id": "23-B2",
+            "test": "Missing expiry rejected",
+            "unit": "flag",
+            "reference": 1.0,
+            "observed": 1.0,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 0.0,
+            "result": "PASS",
+            "category": "Input validation and API integration"
+          },
+          {
+            "id": "23-B3",
+            "test": "Missing price rejected",
+            "unit": "flag",
+            "reference": 1.0,
+            "observed": 1.0,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 0.0,
+            "result": "PASS",
+            "category": "Input validation and API integration"
+          }
+        ]
+      }
+    ],
+    "24": [
+      {
+        "id": "24-A",
+        "title": "Fixed-width digital payment",
+        "setup": "On 24 Feb 2026 set deterministic levels around 100. Pay USD 1,000 in one year using the explicit smoothing function with width 1. Use continuous ACT/365 SOFR at 4% and LGM with zero volatility and mean reversion 0.05, two paths, seed 917. Discount the independent linear weights 0, 0.25, 0.5, 0.75 and 1.",
+        "interpretation": "At the trigger the smoothed payment is USD 500 before discounting. The contractual strict inequality would pay zero. Never use a smoothed value to determine settlement.",
+        "source": "validation/markets.py#scripted_digital",
+        "rows": [
+          {
+            "id": "24-A1",
+            "test": "Level 99",
+            "unit": "USD",
+            "reference": 0.0,
+            "observed": 0.0,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-11,
+            "result": "PASS",
+            "category": "Boundary and limiting cases"
+          },
+          {
+            "id": "24-A2",
+            "test": "Level 99.75",
+            "unit": "USD",
+            "reference": 240.1973597880808,
+            "observed": 240.1973597880808,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-11,
+            "result": "PASS",
+            "category": "Boundary and limiting cases"
+          },
+          {
+            "id": "24-A3",
+            "test": "Level 100",
+            "unit": "USD",
+            "reference": 480.3947195761616,
+            "observed": 480.3947195761616,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-11,
+            "result": "PASS",
+            "category": "Parity, replication and identities"
+          },
+          {
+            "id": "24-A4",
+            "test": "Level 100.25",
+            "unit": "USD",
+            "reference": 720.5920793642424,
+            "observed": 720.5920793642424,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-11,
+            "result": "PASS",
+            "category": "Boundary and limiting cases"
+          },
+          {
+            "id": "24-A5",
+            "test": "Level 101",
+            "unit": "USD",
+            "reference": 960.7894391523232,
+            "observed": 960.7894391523232,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-11,
+            "result": "PASS",
+            "category": "Boundary and limiting cases"
+          }
+        ]
+      },
+      {
+        "id": "24-B",
+        "title": "Automatic smoothing and invalid width",
+        "setup": "Evaluate the same digital using an ordinary greater-than conditional. The default width is 2% of the larger of the level and 100. The linear weight is one half plus the level difference divided by width, clipped to the unit interval. A rejected explicit width of zero scores 1.",
+        "interpretation": "The adaptive width reaches 2.01 at 100.5, slightly reducing the upper payment. These deterministic probes test the branch and discounting, leaving stochastic exercise rules and calibrated market dynamics outside their scope.",
+        "source": "validation/markets.py#scripted_digital",
+        "rows": [
+          {
+            "id": "24-B1",
+            "test": "Level 98",
+            "unit": "USD",
+            "reference": 0.0,
+            "observed": 0.0,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-11,
+            "result": "PASS",
+            "category": "Boundary and limiting cases"
+          },
+          {
+            "id": "24-B2",
+            "test": "Level 99.5",
+            "unit": "USD",
+            "reference": 240.1973597880808,
+            "observed": 240.1973597880808,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-11,
+            "result": "PASS",
+            "category": "Boundary and limiting cases"
+          },
+          {
+            "id": "24-B3",
+            "test": "Level 100",
+            "unit": "USD",
+            "reference": 480.3947195761616,
+            "observed": 480.3947195761616,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-11,
+            "result": "PASS",
+            "category": "Boundary and limiting cases"
+          },
+          {
+            "id": "24-B4",
+            "test": "Level 100.5",
+            "unit": "USD",
+            "reference": 719.3970676240031,
+            "observed": 719.3970676240032,
+            "signed_error": 1.1368683772161603e-13,
+            "absolute_error": 1.1368683772161603e-13,
+            "limit": 1e-11,
+            "result": "PASS",
+            "category": "Boundary and limiting cases"
+          },
+          {
+            "id": "24-B5",
+            "test": "Zero width rejected",
+            "unit": "flag",
+            "reference": 1.0,
+            "observed": 1.0,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 0.0,
+            "result": "PASS",
+            "category": "Input validation and API integration"
+          }
+        ]
+      }
+    ],
+    "25": [
+      {
+        "id": "25-A",
+        "title": "Reprice the input deposits",
+        "setup": "On 6 Jan 2025 calibrate a USD SOFR curve to synthetic deposit rates of 3%, 4% and 5%. Recover the simple deposit rate from each discount factor by dividing its reciprocal less one by ACT/360 accrual. Use 1, 90 and 181 calendar days.",
+        "interpretation": "The quoted rates are the independent inputs. This test catches errors in accrual or discount conventions at the pillars. The target is a numerical residual in basis points.",
+        "source": "validation/curves.py#curve_tests",
+        "rows": [
+          {
+            "id": "25-A1",
+            "test": "Anchor discount",
+            "unit": "factor",
+            "reference": 1.0,
+            "observed": 1.0,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 0.0,
+            "result": "PASS",
+            "category": "Parity, replication and identities"
+          },
+          {
+            "id": "25-A2",
+            "test": "Overnight",
+            "unit": "bp",
+            "reference": 300.0,
+            "observed": 300.00000000036664,
+            "signed_error": 3.666400516522117e-10,
+            "absolute_error": 3.666400516522117e-10,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Calibration and repricing"
+          },
+          {
+            "id": "25-A3",
+            "test": "Three months",
+            "unit": "bp",
+            "reference": 400.0,
+            "observed": 400.00000000000034,
+            "signed_error": 3.410605131648481e-13,
+            "absolute_error": 3.410605131648481e-13,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Calibration and repricing"
+          },
+          {
+            "id": "25-A4",
+            "test": "Six months",
+            "unit": "bp",
+            "reference": 500.0,
+            "observed": 500.00000000004724,
+            "signed_error": 4.723688107333146e-11,
+            "absolute_error": 4.723688107333146e-11,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Calibration and repricing"
+          }
+        ]
+      },
+      {
+        "id": "25-B",
+        "title": "Negative rates and pillar isolation",
+        "setup": "Rebuild the curve at each six-month rate. Check the last node against one divided by one plus rate times 181/360. Increase the original six-month quote by 1 bp and test the three-month pillar for contamination.",
+        "interpretation": "A negative deposit rate implies a discount factor above one. The locality test applies to independent deposits. A coupled multi-curve system can transmit shocks across curves.",
+        "source": "validation/curves.py#curve_tests",
+        "rows": [
+          {
+            "id": "25-B1",
+            "test": "6M rate -1%",
+            "unit": "factor",
+            "reference": 1.0050531840643233,
+            "observed": 1.0050531840643209,
+            "signed_error": -2.4424906541753444e-15,
+            "absolute_error": 2.4424906541753444e-15,
+            "limit": 1e-11,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          },
+          {
+            "id": "25-B2",
+            "test": "6M rate 0%",
+            "unit": "factor",
+            "reference": 1.0,
+            "observed": 0.9999999999999998,
+            "signed_error": -2.220446049250313e-16,
+            "absolute_error": 2.220446049250313e-16,
+            "limit": 1e-11,
+            "result": "PASS",
+            "category": "Boundary and limiting cases"
+          },
+          {
+            "id": "25-B3",
+            "test": "6M rate 12%",
+            "unit": "factor",
+            "reference": 0.9430996541967934,
+            "observed": 0.9430996541967934,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-11,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          },
+          {
+            "id": "25-B4",
+            "test": "Change for +1 bp",
+            "unit": "factor",
+            "reference": -4.783980017208922e-05,
+            "observed": -4.7839800172311264e-05,
+            "signed_error": -2.220446049250313e-16,
+            "absolute_error": 2.220446049250313e-16,
+            "limit": 1e-11,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          },
+          {
+            "id": "25-B5",
+            "test": "Unshocked 3M discount",
+            "unit": "factor",
+            "reference": 0.9900990099009901,
+            "observed": 0.9900990099009901,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-11,
+            "result": "PASS",
+            "category": "Parity, replication and identities"
+          }
+        ]
+      }
+    ],
+    "26": [
+      {
+        "id": "26-A",
+        "title": "Fit at each expiry",
+        "setup": "On 15 Jan 2026 price USD 1 million three-month SOFR caplets at a 4% strike. Use a flat continuous 4% ACT/365 curve and Black volatilities of 21%, 26% and 25%. Compute the discounted Black call separately and compare each constant-volatility Hull–White fit at mean reversion 0.10.",
+        "interpretation": "One cent per million is the numerical fit criterion. Each row uses only its own fitted short-rate volatility. The fits alone do not establish that the schedule reprices the basket.",
+        "source": "validation/adjustments.py#calibration",
+        "rows": [
+          {
+            "id": "26-A1",
+            "test": "6M caplet",
+            "unit": "USD",
+            "reference": 603.2923350000236,
+            "observed": 603.2923345248677,
+            "signed_error": -4.7515595724689774e-07,
+            "absolute_error": 4.7515595724689774e-07,
+            "limit": 0.01,
+            "result": "PASS",
+            "category": "Calibration and repricing"
+          },
+          {
+            "id": "26-A2",
+            "test": "1Y caplet",
+            "unit": "USD",
+            "reference": 996.3339915202835,
+            "observed": 996.3339912454799,
+            "signed_error": -2.748035967670148e-07,
+            "absolute_error": 2.748035967670148e-07,
+            "limit": 0.01,
+            "result": "PASS",
+            "category": "Calibration and repricing"
+          },
+          {
+            "id": "26-A3",
+            "test": "18M caplet",
+            "unit": "USD",
+            "reference": 1169.174429745722,
+            "observed": 1169.1744301656247,
+            "signed_error": 4.199027898721397e-07,
+            "absolute_error": 4.199027898721397e-07,
+            "limit": 0.01,
+            "result": "PASS",
+            "category": "Calibration and repricing"
+          }
+        ]
+      },
+      {
+        "id": "26-B",
+        "title": "Repricing with the final schedule",
+        "setup": "Keep the same dates, quotes and strike. Revalue each contract with integrated variance from the assembled schedule. Apply a proposed materiality limit of 0.1 bp of notional, or USD 10 per million, to each expiry.",
+        "interpretation": "The second volatility begins at the one-year reset. Earlier variance determines that price. Restrict exact-fit use pending joint calibration or a documented residual allowance and retest.",
+        "source": "validation/adjustments.py#calibration",
+        "rows": [
+          {
+            "id": "26-B1",
+            "test": "6M caplet",
+            "unit": "USD",
+            "reference": 603.2923350000236,
+            "observed": 603.2923345248677,
+            "signed_error": -4.7515595724689774e-07,
+            "absolute_error": 4.7515595724689774e-07,
+            "limit": 10.0,
+            "result": "PASS",
+            "category": "Calibration and repricing"
+          },
+          {
+            "id": "26-B2",
+            "test": "1Y caplet",
+            "unit": "USD",
+            "reference": 996.3339915202835,
+            "observed": 791.7422172720107,
+            "signed_error": -204.5917742482727,
+            "absolute_error": 204.5917742482727,
+            "limit": 10.0,
+            "result": "FAIL",
+            "category": "Calibration and repricing"
+          },
+          {
+            "id": "26-B3",
+            "test": "18M caplet",
+            "unit": "USD",
+            "reference": 1169.174429745722,
+            "observed": 1039.5712881937868,
+            "signed_error": -129.6031415519351,
+            "absolute_error": 129.6031415519351,
+            "limit": 10.0,
+            "result": "FAIL",
+            "category": "Calibration and repricing"
+          }
+        ]
+      }
+    ],
+    "27": [
+      {
+        "id": "27-A",
+        "title": "Rebuild and reprice the curve",
+        "setup": "USD 1 million deposit at 4.5% for 181 ACT/360 days from 6 Jan 2025. Calibrate to 3%, 4%, 5% for 1D, 3M and 6M deposits. Compare the 6M quote derivative per bp with the analytic discounted receipt derivative and symmetric revaluations after recalibration.",
+        "interpretation": "Three bump sizes probe truncation and cancellation. The overnight quote is unrelated to the terminal cash flow. Its derivative should be zero.",
+        "source": "validation/curves.py#differentiation",
+        "rows": [
+          {
+            "id": "27-A1",
+            "test": "Closed-form PV01",
+            "unit": "USD/bp",
+            "reference": -48.92457503154279,
+            "observed": -48.924575035856336,
+            "signed_error": -4.313548629397701e-09,
+            "absolute_error": 4.313548629397701e-09,
+            "limit": 1e-07,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          },
+          {
+            "id": "27-A2",
+            "test": "Overnight leakage",
+            "unit": "USD/bp",
+            "reference": 0.0,
+            "observed": 0.0,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-09,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          },
+          {
+            "id": "27-A3",
+            "test": "Central ±1 bp",
+            "unit": "USD/bp",
+            "reference": -48.92457514927992,
+            "observed": -48.924575035856336,
+            "signed_error": 1.1342358163801691e-07,
+            "absolute_error": 1.1342358163801691e-07,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          },
+          {
+            "id": "27-A4",
+            "test": "Central ±0.1 bp",
+            "unit": "USD/bp",
+            "reference": -48.924575032306166,
+            "observed": -48.924575035856336,
+            "signed_error": -3.5501699358064798e-09,
+            "absolute_error": 3.5501699358064798e-09,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          },
+          {
+            "id": "27-A5",
+            "test": "Central ±0.01 bp",
+            "unit": "USD/bp",
+            "reference": -48.924575025739614,
+            "observed": -48.924575035856336,
+            "signed_error": -1.0116721682607022e-08,
+            "absolute_error": 1.0116721682607022e-08,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          }
+        ]
+      },
+      {
+        "id": "27-B",
+        "title": "Implicit derivatives and singularity",
+        "setup": "Solve x squared equals q on the positive branch. At q = 4, the observable x cubed plus q times x reduces to twice q to the power 3/2. Compare the implicit Jacobian and Hessian with analytic derivatives. At x = q = 0 require rejection, coded as one.",
+        "interpretation": "The second-order check isolates calibration curvature from portfolio effects. A singular local system cannot support these derivatives.",
+        "source": "validation/curves.py#differentiation",
+        "rows": [
+          {
+            "id": "27-B1",
+            "test": "State gradient",
+            "unit": "scalar",
+            "reference": 0.25,
+            "observed": 0.25,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-12,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          },
+          {
+            "id": "27-B2",
+            "test": "State curvature",
+            "unit": "scalar",
+            "reference": -0.03125,
+            "observed": -0.03125,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-12,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          },
+          {
+            "id": "27-B3",
+            "test": "Value gradient",
+            "unit": "scalar",
+            "reference": 6.0,
+            "observed": 6.0,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-12,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          },
+          {
+            "id": "27-B4",
+            "test": "Value curvature",
+            "unit": "scalar",
+            "reference": 0.75,
+            "observed": 0.75,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-12,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          },
+          {
+            "id": "27-B5",
+            "test": "Singular state rejected",
+            "unit": "flag",
+            "reference": 1.0,
+            "observed": 1.0,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 0.0,
+            "result": "PASS",
+            "category": "Input validation and API integration"
+          }
+        ]
+      }
+    ],
+    "28": [
+      {
+        "id": "28-A",
+        "title": "Survival levels and interpolation",
+        "setup": "From 24 Feb 2026 use annual ACT/360 CDS quotes of 100 and 150 bp at one and two years. Recovery is 40%, flat continuous ACT/365 discount rate 4%. Solve the two par equations directly for survival. Infer engine values from zero-premium protection over each interval, dividing out discount and loss.",
+        "interpretation": "The 181-day value uses log-linear survival to 24 Aug 2026. Stress raises both spreads tenfold. The indirect observation also depends on the protection-leg calculation.",
+        "source": "validation/bonds.py#check_survival",
+        "rows": [
+          {
+            "id": "28-A1",
+            "test": "181-day survival",
+            "unit": "%",
+            "reference": 99.16551838617501,
+            "observed": 99.16551838609111,
+            "signed_error": -8.390088623855263e-11,
+            "absolute_error": 8.390088623855263e-11,
+            "limit": 1e-07,
+            "result": "PASS",
+            "category": "Market construction and scenarios"
+          },
+          {
+            "id": "28-A2",
+            "test": "One-year survival",
+            "unit": "%",
+            "reference": 98.32434293584299,
+            "observed": 98.32434293567525,
+            "signed_error": -1.6774492905824445e-10,
+            "absolute_error": 1.6774492905824445e-10,
+            "limit": 1e-07,
+            "result": "PASS",
+            "category": "Market construction and scenarios"
+          },
+          {
+            "id": "28-A3",
+            "test": "Two-year survival",
+            "unit": "%",
+            "reference": 95.00217684358094,
+            "observed": 95.00217684347434,
+            "signed_error": -1.0659562121873023e-10,
+            "absolute_error": 1.0659562121873023e-10,
+            "limit": 1e-07,
+            "result": "PASS",
+            "category": "Market construction and scenarios"
+          },
+          {
+            "id": "28-A4",
+            "test": "Stressed two-year survival",
+            "unit": "%",
+            "reference": 58.230787463310016,
+            "observed": 58.230787463191525,
+            "signed_error": -1.184901066153543e-10,
+            "absolute_error": 1.184901066153543e-10,
+            "limit": 1e-07,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          }
+        ]
+      },
+      {
+        "id": "28-B",
+        "title": "Par fit and infeasible inputs",
+        "setup": "Read back the par spread at each pillar. With both quotes zero, require survival of one through year two. Finally submit 500 bp at year one and 10 bp at year two. Require a credit calibration error (1 means rejected).",
+        "interpretation": "The inverted pair requires negative incremental default probability. A failed bootstrap must stop valuation. These residuals measure the fit to inputs. Predictive accuracy requires separate evidence.",
+        "source": "validation/bonds.py#check_survival",
+        "rows": [
+          {
+            "id": "28-B1",
+            "test": "One-year par spread",
+            "unit": "bp",
+            "reference": 100.0,
+            "observed": 100.00000001009538,
+            "signed_error": 1.0095376978824788e-08,
+            "absolute_error": 1.0095376978824788e-08,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Calibration and repricing"
+          },
+          {
+            "id": "28-B2",
+            "test": "Two-year par spread",
+            "unit": "bp",
+            "reference": 150.0,
+            "observed": 150.0000000035272,
+            "signed_error": 3.527190983731998e-09,
+            "absolute_error": 3.527190983731998e-09,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Calibration and repricing"
+          },
+          {
+            "id": "28-B3",
+            "test": "Zero spread survival",
+            "unit": "%",
+            "reference": 100.0,
+            "observed": 99.99999999979721,
+            "signed_error": -2.027888967859326e-10,
+            "absolute_error": 2.027888967859326e-10,
+            "limit": 1e-07,
+            "result": "PASS",
+            "category": "Boundary and limiting cases"
+          },
+          {
+            "id": "28-B4",
+            "test": "Infeasible strip rejected",
+            "unit": "flag",
+            "reference": 1.0,
+            "observed": 1.0,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 0.0,
+            "result": "PASS",
+            "category": "Input validation and API integration"
+          }
+        ]
+      }
+    ],
+    "29": [
+      {
+        "id": "29-A",
+        "title": "Interpolation and upper boundaries",
+        "setup": "On 1 Jan 2025 use Black volatility of 20% at six months and 2% strike. Add four volatility points at one year and six points at 4% strike. Check the centre and a 9M point at 2.5% strike (2Y tenor for swaps).",
+        "interpretation": "The synthetic grid is affine. Linear interpolation along each coordinate should recover the weighted value exactly up to floating-point rounding.",
+        "source": "validation/curves.py#volatility",
+        "rows": [
+          {
+            "id": "29-A1",
+            "test": "Lower corner",
+            "unit": "vol",
+            "reference": 0.2,
+            "observed": 0.2,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-12,
+            "result": "PASS",
+            "category": "Market construction and scenarios"
+          },
+          {
+            "id": "29-A2",
+            "test": "Upper corner",
+            "unit": "vol",
+            "reference": 0.3,
+            "observed": 0.30000000000000004,
+            "signed_error": 5.551115123125783e-17,
+            "absolute_error": 5.551115123125783e-17,
+            "limit": 1e-12,
+            "result": "PASS",
+            "category": "Market construction and scenarios"
+          },
+          {
+            "id": "29-A3",
+            "test": "Cell midpoint",
+            "unit": "vol",
+            "reference": 0.25,
+            "observed": 0.25,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-12,
+            "result": "PASS",
+            "category": "Market construction and scenarios"
+          },
+          {
+            "id": "29-A4",
+            "test": "Off-centre point",
+            "unit": "vol",
+            "reference": 0.235,
+            "observed": 0.23500000000000001,
+            "signed_error": 2.7755575615628914e-17,
+            "absolute_error": 2.7755575615628914e-17,
+            "limit": 1e-12,
+            "result": "PASS",
+            "category": "Market construction and scenarios"
+          }
+        ]
+      },
+      {
+        "id": "29-B",
+        "title": "Extrapolation and local quote risk",
+        "setup": "Request strikes below the grid and a point beyond all upper bounds. Under Reject, one means the request was refused. Under Flat, compare out-of-range values with the boundary. Raise only the lower corner by one volatility point and recover its midpoint weight.",
+        "interpretation": "Flat extension is a boundary policy. Reproducing quoted volatility and interpolation weights does not establish absence of calendar or butterfly arbitrage.",
+        "source": "validation/curves.py#volatility",
+        "rows": [
+          {
+            "id": "29-B1",
+            "test": "Upper request rejected",
+            "unit": "flag",
+            "reference": 1.0,
+            "observed": 1.0,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 0.0,
+            "result": "PASS",
+            "category": "Input validation and API integration"
+          },
+          {
+            "id": "29-B2",
+            "test": "Low strike rejected",
+            "unit": "flag",
+            "reference": 1.0,
+            "observed": 1.0,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 0.0,
+            "result": "PASS",
+            "category": "Input validation and API integration"
+          },
+          {
+            "id": "29-B3",
+            "test": "Flat upper boundary",
+            "unit": "vol",
+            "reference": 0.3,
+            "observed": 0.30000000000000004,
+            "signed_error": 5.551115123125783e-17,
+            "absolute_error": 5.551115123125783e-17,
+            "limit": 1e-12,
+            "result": "PASS",
+            "category": "Boundary and limiting cases"
+          },
+          {
+            "id": "29-B4",
+            "test": "Flat lower boundary",
+            "unit": "vol",
+            "reference": 0.2,
+            "observed": 0.2,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-12,
+            "result": "PASS",
+            "category": "Boundary and limiting cases"
+          },
+          {
+            "id": "29-B5",
+            "test": "Lower corner weight",
+            "unit": "weight",
+            "reference": 0.25,
+            "observed": 0.2500000000000002,
+            "signed_error": 2.220446049250313e-16,
+            "absolute_error": 2.220446049250313e-16,
+            "limit": 1e-12,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          }
+        ]
+      }
+    ],
+    "30": [
+      {
+        "id": "30-A",
+        "title": "Horizon discount factors",
+        "setup": "Roll a flat 4% continuously compounded ACT/365 SOFR curve from 5 Jan to 6 Jul 2026. Compare discounts at the horizon and rolled nodes with the exponential of minus rate times remaining calendar days divided by 365.",
+        "interpretation": "The horizon factor must be one. Three and ten years include leap days. An incorrect use of the original date changes every maturity.",
+        "source": "validation/curves.py#horizon",
+        "rows": [
+          {
+            "id": "30-A1",
+            "test": "Horizon",
+            "unit": "factor",
+            "reference": 1.0,
+            "observed": 1.0,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-10,
+            "result": "PASS",
+            "category": "Market construction and scenarios"
+          },
+          {
+            "id": "30-A2",
+            "test": "One year",
+            "unit": "factor",
+            "reference": 0.9607894391523232,
+            "observed": 0.9607894391523234,
+            "signed_error": 2.220446049250313e-16,
+            "absolute_error": 2.220446049250313e-16,
+            "limit": 1e-10,
+            "result": "PASS",
+            "category": "Market construction and scenarios"
+          },
+          {
+            "id": "30-A3",
+            "test": "Three years",
+            "unit": "factor",
+            "reference": 0.8868232452826247,
+            "observed": 0.8868232452826248,
+            "signed_error": 1.1102230246251565e-16,
+            "absolute_error": 1.1102230246251565e-16,
+            "limit": 1e-10,
+            "result": "PASS",
+            "category": "Market construction and scenarios"
+          },
+          {
+            "id": "30-A4",
+            "test": "Ten years",
+            "unit": "factor",
+            "reference": 0.6700997030651691,
+            "observed": 0.6700997030651691,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-10,
+            "result": "PASS",
+            "category": "Market construction and scenarios"
+          }
+        ]
+      },
+      {
+        "id": "30-B",
+        "title": "Fixing projection and scenario scope",
+        "setup": "Generate the SOFR fixing for 6 Jan 2026 from the next business day discount ratio using ACT/360. Apply a temporary +100 bp shock before the roll. Require the original quote to be restored and a backward date to be rejected (one).",
+        "interpretation": "This checks the date boundary and preservation of the source market. A projected fixing is a scenario value and must remain distinct from an observed publication.",
+        "source": "validation/curves.py#horizon",
+        "rows": [
+          {
+            "id": "30-B1",
+            "test": "Projected fixing",
+            "unit": "rate",
+            "reference": 0.03945421662991808,
+            "observed": 0.03945421662992388,
+            "signed_error": 5.793976409762536e-15,
+            "absolute_error": 5.793976409762536e-15,
+            "limit": 1e-10,
+            "result": "PASS",
+            "category": "Market construction and scenarios"
+          },
+          {
+            "id": "30-B2",
+            "test": "Shocked 3Y discount",
+            "unit": "factor",
+            "reference": 0.8605900792981378,
+            "observed": 0.8605900792981378,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-10,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          },
+          {
+            "id": "30-B3",
+            "test": "Restored 3Y zero",
+            "unit": "rate",
+            "reference": 0.04,
+            "observed": 0.04,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 0.0,
+            "result": "PASS",
+            "category": "Market construction and scenarios"
+          },
+          {
+            "id": "30-B4",
+            "test": "Backward roll rejected",
+            "unit": "flag",
+            "reference": 1.0,
+            "observed": 1.0,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 0.0,
+            "result": "PASS",
+            "category": "Input validation and API integration"
+          }
+        ]
+      }
+    ],
+    "31": [
+      {
+        "id": "31-A",
+        "title": "Sampling error versus exact premiums",
+        "setup": "Use one step from 24 Feb 2026 to 24 Feb 2027, USD 100 spot and strike, continuous ACT/365 financing 5% and collateral 4%, no dividends, ACT/360 volatility 20%. Limit seed 42 prices to four exact standard errors from lognormal moments. Repeat calls with seeds 101 to 116 at both sizes and test the largest standardized error.",
+        "interpretation": "Across 16 seeds, call root mean square error drops from USD 0.3003 to USD 0.0654. Theory predicts a fourfold reduction. The runs at the two sizes share draws for each seed.",
+        "source": "validation/markets.py#equity_monte_carlo",
+        "rows": [
+          {
+            "id": "31-A1",
+            "test": "Call, 4,096 paths",
+            "unit": "USD",
+            "reference": 10.608082107471857,
+            "observed": 10.217963070593118,
+            "signed_error": -0.3901190368787386,
+            "absolute_error": 0.3901190368787386,
+            "limit": 0.935644633132395,
+            "result": "PASS",
+            "category": "Convergence and sampling error"
+          },
+          {
+            "id": "31-A2",
+            "test": "Put, 4,096 paths",
+            "unit": "USD",
+            "reference": 5.682009314287347,
+            "observed": 6.014882935010354,
+            "signed_error": 0.3328736207230065,
+            "absolute_error": 0.3328736207230065,
+            "limit": 0.5505396791666385,
+            "result": "PASS",
+            "category": "Convergence and sampling error"
+          },
+          {
+            "id": "31-A3",
+            "test": "Call, 65,536 paths",
+            "unit": "USD",
+            "reference": 10.608082107471857,
+            "observed": 10.579534238151998,
+            "signed_error": -0.02854786931985842,
+            "absolute_error": 0.02854786931985842,
+            "limit": 0.23391115828309875,
+            "result": "PASS",
+            "category": "Convergence and sampling error"
+          },
+          {
+            "id": "31-A4",
+            "test": "Put, 65,536 paths",
+            "unit": "USD",
+            "reference": 5.682009314287347,
+            "observed": 5.708535324657527,
+            "signed_error": 0.026526010370179876,
+            "absolute_error": 0.026526010370179876,
+            "limit": 0.13763491979165962,
+            "result": "PASS",
+            "category": "Convergence and sampling error"
+          },
+          {
+            "id": "31-A5",
+            "test": "Worst call error",
+            "unit": "std. err.",
+            "reference": 0.0,
+            "observed": 2.5136469254751286,
+            "signed_error": 2.5136469254751286,
+            "absolute_error": 2.5136469254751286,
+            "limit": 4.0,
+            "result": "PASS",
+            "category": "Convergence and sampling error"
+          }
+        ]
+      },
+      {
+        "id": "31-B",
+        "title": "Payoff reconstruction and simulation grid",
+        "setup": "Use 65,536 terminal prices. Compare mean spot with the carry forward within four lognormal standard errors. Average discounted positive payoffs and check parity on the same paths. Repeat the seed in a fresh market. A rejected six-month expiry outside the annual grid scores 1.",
+        "interpretation": "Payoff reconstruction separates valuation error from simulation error. A repeatable seed is useful for regression testing. The engine requires an actual observation at expiry.",
+        "source": "validation/markets.py#equity_monte_carlo",
+        "rows": [
+          {
+            "id": "31-B1",
+            "test": "Mean terminal spot",
+            "unit": "USD",
+            "reference": 105.12710963760242,
+            "observed": 105.06978815024452,
+            "signed_error": -0.05732148735789622,
+            "absolute_error": 0.05732148735789622,
+            "limit": 0.33417816682226537,
+            "result": "PASS",
+            "category": "Convergence and sampling error"
+          },
+          {
+            "id": "31-B2",
+            "test": "Rebuilt call",
+            "unit": "USD",
+            "reference": 10.579534238152023,
+            "observed": 10.579534238151998,
+            "signed_error": -2.4868995751603507e-14,
+            "absolute_error": 2.4868995751603507e-14,
+            "limit": 1e-11,
+            "result": "PASS",
+            "category": "Parity, replication and identities"
+          },
+          {
+            "id": "31-B3",
+            "test": "Pathwise parity",
+            "unit": "USD",
+            "reference": 4.870998913494526,
+            "observed": 4.870998913494471,
+            "signed_error": -5.5067062021407764e-14,
+            "absolute_error": 5.5067062021407764e-14,
+            "limit": 1e-11,
+            "result": "PASS",
+            "category": "Parity, replication and identities"
+          },
+          {
+            "id": "31-B4",
+            "test": "Repeated call",
+            "unit": "USD",
+            "reference": 10.579534238151998,
+            "observed": 10.579534238151998,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 0.0,
+            "result": "PASS",
+            "category": "Parity, replication and identities"
+          },
+          {
+            "id": "31-B5",
+            "test": "Off-grid expiry rejected",
+            "unit": "flag",
+            "reference": 1.0,
+            "observed": 1.0,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 0.0,
+            "result": "PASS",
+            "category": "Input validation and API integration"
+          }
+        ]
+      }
+    ],
+    "32": [
+      {
+        "id": "32-A",
+        "title": "Independent price and parity",
+        "setup": "Value USD 1m on 24 Feb 2026. Start 24 Feb 2027, one period to 24 May 2027. Use flat 4% continuous ACT/365 SOFR, 4% strike, ACT/360 coupon and model times. Price each bond option with 0.1 annual mean reversion and 1% short-rate volatility. Compare the net option value to floating coupons less fixed coupons.",
+        "interpretation": "A contractual ACT/365 override scales the payoff by 360/365. It leaves the SOFR projection convention and fixing horizon unchanged.",
+        "source": "validation/rates.py#rate_options",
+        "rows": [
+          {
+            "id": "32-A1",
+            "test": "Caplet",
+            "unit": "USD",
+            "reference": 855.5567139691966,
+            "observed": 855.5567139692529,
+            "signed_error": 5.6274984672199935e-11,
+            "absolute_error": 5.6274984672199935e-11,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Independent valuation and cash flows"
+          },
+          {
+            "id": "32-A2",
+            "test": "Floorlet",
+            "unit": "USD",
+            "reference": 939.0425117770662,
+            "observed": 939.0425117771905,
+            "signed_error": 1.2425971362972632e-10,
+            "absolute_error": 1.2425971362972632e-10,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Independent valuation and cash flows"
+          },
+          {
+            "id": "32-A3",
+            "test": "Parity portfolio",
+            "unit": "USD",
+            "reference": -83.48579780792508,
+            "observed": -83.48579780793762,
+            "signed_error": -1.2533973858808167e-11,
+            "absolute_error": 1.2533973858808167e-11,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Parity, replication and identities"
+          },
+          {
+            "id": "32-A4",
+            "test": "ACT/365 coupon",
+            "unit": "USD",
+            "reference": 843.8367589833172,
+            "observed": 843.8367589833728,
+            "signed_error": 5.559286364587024e-11,
+            "absolute_error": 5.559286364587024e-11,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Contract terms and position direction"
+          }
+        ]
+      },
+      {
+        "id": "32-B",
+        "title": "Volatility limits and market risk",
+        "setup": "Check intrinsic floor value at zero volatility. For the upside payoff, triple volatility and separately lower the strike to 3%. At base, test automatic derivatives with central shifts of 0.000001 applied in parallel to both SOFR nodes.",
+        "interpretation": "Volatility is a fixed parameter. Curve risk excludes parameter recalibration. Triple volatility tests bond option dispersion.",
+        "source": "validation/rates.py#option_stress",
+        "rows": [
+          {
+            "id": "32-B1",
+            "test": "Zero volatility, floor",
+            "unit": "USD",
+            "reference": 83.48579780800368,
+            "observed": 83.4857978079694,
+            "signed_error": -3.427658157306723e-11,
+            "absolute_error": 3.427658157306723e-11,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Boundary and limiting cases"
+          },
+          {
+            "id": "32-B2",
+            "test": "Triple volatility",
+            "unit": "USD",
+            "reference": 2648.501767813449,
+            "observed": 2648.5017678133822,
+            "signed_error": -6.684786058031023e-11,
+            "absolute_error": 6.684786058031023e-11,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          },
+          {
+            "id": "32-B3",
+            "test": "Strike 3%",
+            "unit": "USD",
+            "reference": 2452.0255661136803,
+            "observed": 2452.025566113755,
+            "signed_error": 7.457856554538012e-11,
+            "absolute_error": 7.457856554538012e-11,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          },
+          {
+            "id": "32-B4",
+            "test": "SOFR",
+            "unit": "USD/bp",
+            "reference": 11.271168996734106,
+            "observed": 11.271169003211911,
+            "signed_error": 6.477804959104105e-09,
+            "absolute_error": 6.477804959104105e-09,
+            "limit": 1e-05,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          }
+        ]
+      }
+    ],
+    "33": [
+      {
+        "id": "33-A",
+        "title": "Independent price and parity",
+        "setup": "Value USD 1m on 24 Feb 2026. Start 24 Feb 2027, four quarters to 24 Feb 2028. Use flat 4% continuous ACT/365 SOFR, 4% strike, ACT/360 coupon and model times. Price each bond option with 0.1 annual mean reversion and 1% short-rate volatility. Compare the net option value to floating coupons less fixed coupons.",
+        "interpretation": "A contractual ACT/365 override scales the payoff by 360/365. It leaves the SOFR projection convention and fixing horizon unchanged.",
+        "source": "validation/rates.py#rate_options",
+        "rows": [
+          {
+            "id": "33-A1",
+            "test": "Cap",
+            "unit": "USD",
+            "reference": 3974.8866514315305,
+            "observed": 3974.886651431356,
+            "signed_error": -1.7462298274040222e-10,
+            "absolute_error": 1.7462298274040222e-10,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Independent valuation and cash flows"
+          },
+          {
+            "id": "33-A2",
+            "test": "Floor",
+            "unit": "USD",
+            "reference": 4307.445345146155,
+            "observed": 4307.4453451463105,
+            "signed_error": 1.5552359400317073e-10,
+            "absolute_error": 1.5552359400317073e-10,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Independent valuation and cash flows"
+          },
+          {
+            "id": "33-A3",
+            "test": "Parity portfolio",
+            "unit": "USD",
+            "reference": -332.5586937147351,
+            "observed": -332.55869371495464,
+            "signed_error": -2.1952928364044055e-10,
+            "absolute_error": 2.1952928364044055e-10,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Parity, replication and identities"
+          },
+          {
+            "id": "33-A4",
+            "test": "ACT/365 coupon",
+            "unit": "USD",
+            "reference": 3920.436149357126,
+            "observed": 3920.436149356954,
+            "signed_error": -1.7189449863508344e-10,
+            "absolute_error": 1.7189449863508344e-10,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Contract terms and position direction"
+          }
+        ]
+      },
+      {
+        "id": "33-B",
+        "title": "Volatility limits and market risk",
+        "setup": "Check intrinsic floor value at zero volatility. For the upside payoff, triple volatility and separately lower the strike to 3%. At base, test automatic derivatives with central shifts of 0.000001 applied in parallel to both SOFR nodes.",
+        "interpretation": "Volatility is a fixed parameter. Curve risk excludes parameter recalibration. Triple volatility tests bond option dispersion.",
+        "source": "validation/rates.py#option_stress",
+        "rows": [
+          {
+            "id": "33-B1",
+            "test": "Zero volatility, floor",
+            "unit": "USD",
+            "reference": 332.55869371506463,
+            "observed": 332.5586937151648,
+            "signed_error": 1.0015810403274372e-10,
+            "absolute_error": 1.0015810403274372e-10,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Boundary and limiting cases"
+          },
+          {
+            "id": "33-B2",
+            "test": "Triple volatility",
+            "unit": "USD",
+            "reference": 12251.46301047203,
+            "observed": 12251.463010471874,
+            "signed_error": -1.5643308870494366e-10,
+            "absolute_error": 1.5643308870494366e-10,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          },
+          {
+            "id": "33-B3",
+            "test": "Strike 3%",
+            "unit": "USD",
+            "reference": 10247.554945494008,
+            "observed": 10247.554945494374,
+            "signed_error": 3.6561687011271715e-10,
+            "absolute_error": 3.6561687011271715e-10,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          },
+          {
+            "id": "33-B4",
+            "test": "SOFR",
+            "unit": "USD/bp",
+            "reference": 45.50304401129779,
+            "observed": 45.50304400753841,
+            "signed_error": -3.759375033496326e-09,
+            "absolute_error": 3.759375033496326e-09,
+            "limit": 1e-05,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          }
+        ]
+      }
+    ],
+    "34": [
+      {
+        "id": "34-A",
+        "title": "Single exercise and grid refinement",
+        "setup": "USD 100 issued 24 Feb 2026, annual coupons of 3 then 5, call at par just after year one. Flat 4% continuous ACT/365, zero OAS. Hull-White mean reversion 5% per year, volatility 1% per square root year. Subtract a European call on the final USD 105 from the straight bond.",
+        "interpretation": "The target is the closed-form Hull-White bond option. The limit is half a cent per 100. The state grid covers ten standard deviations on each side. Both time and state resolution change.",
+        "source": "validation/bonds.py#check_callable",
+        "rows": [
+          {
+            "id": "34-A1",
+            "test": "12 steps/year, 128 nodes",
+            "unit": "USD",
+            "reference": 98.87304569270583,
+            "observed": 98.87191456664436,
+            "signed_error": -0.0011311260614661478,
+            "absolute_error": 0.0011311260614661478,
+            "limit": 0.005,
+            "result": "PASS",
+            "category": "Convergence and sampling error"
+          },
+          {
+            "id": "34-A2",
+            "test": "48 steps/year, 256 nodes",
+            "unit": "USD",
+            "reference": 98.87304569270583,
+            "observed": 98.87248502350974,
+            "signed_error": -0.0005606691960906574,
+            "absolute_error": 0.0005606691960906574,
+            "limit": 0.005,
+            "result": "PASS",
+            "category": "Convergence and sampling error"
+          },
+          {
+            "id": "34-A3",
+            "test": "96 steps/year, 512 nodes",
+            "unit": "USD",
+            "reference": 98.87304569270583,
+            "observed": 98.8728633306202,
+            "signed_error": -0.00018236208562427692,
+            "absolute_error": 0.00018236208562427692,
+            "limit": 0.005,
+            "result": "PASS",
+            "category": "Convergence and sampling error"
+          }
+        ]
+      },
+      {
+        "id": "34-B",
+        "title": "Volatility and call price stress",
+        "setup": "Use 48 steps per year and 256 state nodes. Change one input at a time. At zero volatility discount the first coupon plus the lower of the call price and the remaining bond value at exercise. Otherwise use the analytical option benchmark.",
+        "interpretation": "Higher volatility increases the issuer option value and reduces the holder price. This benchmark does not cover repeated exercise, continuous windows or floating coupons.",
+        "source": "validation/bonds.py#check_callable",
+        "rows": [
+          {
+            "id": "34-B1",
+            "test": "Zero volatility",
+            "unit": "USD",
+            "reference": 98.96131223268928,
+            "observed": 98.96131223268934,
+            "signed_error": 5.684341886080802e-14,
+            "absolute_error": 5.684341886080802e-14,
+            "limit": 1e-08,
+            "result": "PASS",
+            "category": "Boundary and limiting cases"
+          },
+          {
+            "id": "34-B2",
+            "test": "Volatility at 3%",
+            "unit": "USD",
+            "reference": 98.23480573160232,
+            "observed": 98.23295485232862,
+            "signed_error": -0.0018508792737037538,
+            "absolute_error": 0.0018508792737037538,
+            "limit": 0.005,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          },
+          {
+            "id": "34-B3",
+            "test": "Call price of 98",
+            "unit": "USD",
+            "reference": 97.03943938277675,
+            "observed": 97.03942885075068,
+            "signed_error": -1.0532026067266997e-05,
+            "absolute_error": 1.0532026067266997e-05,
+            "limit": 0.005,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          },
+          {
+            "id": "34-B4",
+            "test": "Call price of 104",
+            "unit": "USD",
+            "reference": 99.80940997735783,
+            "observed": 99.80943061776331,
+            "signed_error": 2.064040548077628e-05,
+            "absolute_error": 2.064040548077628e-05,
+            "limit": 0.005,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          }
+        ]
+      }
+    ],
+    "35": [
+      {
+        "id": "35-A",
+        "title": "Credit loss on a constant exposure",
+        "setup": "From 2 Jan 2025, take three 365-day steps. Hold negative exposure of USD 100,000, 40% own recovery and 200 bp spread. Compare the path contribution with loss given default times exposure times the three-year default probability. Hazard equals spread divided by loss given default.",
+        "interpretation": "Changing the exposure sign removes this adjustment. Eight identical paths must each contribute one eighth of the full amount.",
+        "source": "validation/adjustments.py#credit",
+        "rows": [
+          {
+            "id": "35-A1",
+            "test": "Three-year base",
+            "unit": "USD",
+            "reference": 5709.754917842426,
+            "observed": 5709.754917842428,
+            "signed_error": 1.8189894035458565e-12,
+            "absolute_error": 1.8189894035458565e-12,
+            "limit": 1e-08,
+            "result": "PASS",
+            "category": "Independent valuation and cash flows"
+          },
+          {
+            "id": "35-A2",
+            "test": "Opposite exposure",
+            "unit": "USD",
+            "reference": 0.0,
+            "observed": 0.0,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 0.0,
+            "result": "PASS",
+            "category": "Contract terms and position direction"
+          },
+          {
+            "id": "35-A3",
+            "test": "No credit spread",
+            "unit": "USD",
+            "reference": 0.0,
+            "observed": 0.0,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 0.0,
+            "result": "PASS",
+            "category": "Boundary and limiting cases"
+          },
+          {
+            "id": "35-A4",
+            "test": "One of eight paths",
+            "unit": "USD",
+            "reference": 713.7193647303033,
+            "observed": 713.7193647303035,
+            "signed_error": 2.2737367544323206e-13,
+            "absolute_error": 2.2737367544323206e-13,
+            "limit": 1e-08,
+            "result": "PASS",
+            "category": "Parity, replication and identities"
+          }
+        ]
+      },
+      {
+        "id": "35-B",
+        "title": "Spread, recovery and discounting",
+        "setup": "Change one assumption at a time. Recompute survival after each spread or recovery shock. In the last case discount each annual loss at 0.97, 0.94 and 0.90, respectively. The 1 bp result is an absolute valuation change.",
+        "interpretation": "These are deterministic exposure tests. A flat spread shock does not establish bucketed CDS hedge accuracy or exposure quality under wrong-way risk.",
+        "source": "validation/adjustments.py#credit",
+        "rows": [
+          {
+            "id": "35-B1",
+            "test": "Spread 1,200 bp",
+            "unit": "USD",
+            "reference": 27071.301834358423,
+            "observed": 27071.301834358415,
+            "signed_error": -7.275957614183426e-12,
+            "absolute_error": 7.275957614183426e-12,
+            "limit": 1e-08,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          },
+          {
+            "id": "35-B2",
+            "test": "Recovery 15%",
+            "unit": "USD",
+            "reference": 5793.131290004055,
+            "observed": 5793.131290004045,
+            "signed_error": -1.000444171950221e-11,
+            "absolute_error": 1.000444171950221e-11,
+            "limit": 1e-08,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          },
+          {
+            "id": "35-B3",
+            "test": "Spread +1 bp",
+            "unit": "USD",
+            "reference": 27.1383373913568,
+            "observed": 27.138337391346795,
+            "signed_error": -1.000444171950221e-11,
+            "absolute_error": 1.000444171950221e-11,
+            "limit": 1e-08,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          },
+          {
+            "id": "35-B4",
+            "test": "Discounted profile",
+            "unit": "USD",
+            "reference": 5352.57368111469,
+            "observed": 5352.573681114693,
+            "signed_error": 2.7284841053187847e-12,
+            "absolute_error": 2.7284841053187847e-12,
+            "limit": 1e-08,
+            "result": "PASS",
+            "category": "Independent valuation and cash flows"
+          }
+        ]
+      }
+    ],
+    "36": [
+      {
+        "id": "36-A",
+        "title": "Signed funding cost",
+        "setup": "Use USD 100,000 at three 365-day intervals from 2 Jan 2025. With a 50 bp annual funding spread, the integral is amount times spread times three. Reverse the sign, set the spread to zero and raise it to 400 bp separately.",
+        "interpretation": "Negative exposure is a funding benefit in the symmetric signed convention. The result is not transferable to a policy which floors benefits at zero.",
+        "source": "validation/adjustments.py#funding",
+        "rows": [
+          {
+            "id": "36-A1",
+            "test": "Funding requirement",
+            "unit": "USD",
+            "reference": 1500.0,
+            "observed": 1500.0,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-08,
+            "result": "PASS",
+            "category": "Independent valuation and cash flows"
+          },
+          {
+            "id": "36-A2",
+            "test": "Funding surplus",
+            "unit": "USD",
+            "reference": -1500.0,
+            "observed": -1500.0,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-08,
+            "result": "PASS",
+            "category": "Contract terms and position direction"
+          },
+          {
+            "id": "36-A3",
+            "test": "Zero spread",
+            "unit": "USD",
+            "reference": 0.0,
+            "observed": 0.0,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-08,
+            "result": "PASS",
+            "category": "Boundary and limiting cases"
+          },
+          {
+            "id": "36-A4",
+            "test": "400 bp spread",
+            "unit": "USD",
+            "reference": 12000.0,
+            "observed": 12000.0,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-08,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          }
+        ]
+      },
+      {
+        "id": "36-B",
+        "title": "Funding profile and spread risk",
+        "setup": "For the last two rows take end-of-year balances of USD 100,000, −50,000 and 25,000. Multiply by spreads of 50, 100 and 120 bp. Apply annual discount factors of 0.97, 0.94 and 0.90 only in the final row.",
+        "interpretation": "The offset in years one and two vanishes after discounting. This detects a lost sign or an incorrect spread date.",
+        "source": "validation/adjustments.py#funding",
+        "rows": [
+          {
+            "id": "36-B1",
+            "test": "One of eight paths",
+            "unit": "USD",
+            "reference": 187.5,
+            "observed": 187.5,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-08,
+            "result": "PASS",
+            "category": "Parity, replication and identities"
+          },
+          {
+            "id": "36-B2",
+            "test": "Flat spread +1 bp",
+            "unit": "USD",
+            "reference": 30.0,
+            "observed": 30.000000000000227,
+            "signed_error": 2.2737367544323206e-13,
+            "absolute_error": 2.2737367544323206e-13,
+            "limit": 1e-08,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          },
+          {
+            "id": "36-B3",
+            "test": "Undiscounted profile",
+            "unit": "USD",
+            "reference": 300.0,
+            "observed": 300.0,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-08,
+            "result": "PASS",
+            "category": "Independent valuation and cash flows"
+          },
+          {
+            "id": "36-B4",
+            "test": "Discounted profile",
+            "unit": "USD",
+            "reference": 285.0,
+            "observed": 285.0,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-08,
+            "result": "PASS",
+            "category": "Independent valuation and cash flows"
+          }
+        ]
+      }
+    ],
+    "37": [
+      {
+        "id": "37-A",
+        "title": "Interpolation and upper boundaries",
+        "setup": "On 1 Jan 2025 use Black volatility of 20% at six months and 2% strike. Add four volatility points at one year and six points at 4% strike. The 1Y and 5Y swap tenors add 0 and 2 vol points. Check the centre and a 9M point at 2.5% strike (2Y tenor for swaps).",
+        "interpretation": "The synthetic grid is affine. Linear interpolation along each coordinate should recover the weighted value exactly up to floating-point rounding.",
+        "source": "validation/curves.py#volatility",
+        "rows": [
+          {
+            "id": "37-A1",
+            "test": "Lower corner",
+            "unit": "vol",
+            "reference": 0.2,
+            "observed": 0.2,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-12,
+            "result": "PASS",
+            "category": "Market construction and scenarios"
+          },
+          {
+            "id": "37-A2",
+            "test": "Upper corner",
+            "unit": "vol",
+            "reference": 0.32,
+            "observed": 0.32,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-12,
+            "result": "PASS",
+            "category": "Market construction and scenarios"
+          },
+          {
+            "id": "37-A3",
+            "test": "Cell midpoint",
+            "unit": "vol",
+            "reference": 0.26,
+            "observed": 0.26,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-12,
+            "result": "PASS",
+            "category": "Market construction and scenarios"
+          },
+          {
+            "id": "37-A4",
+            "test": "Off-centre point",
+            "unit": "vol",
+            "reference": 0.24,
+            "observed": 0.24000000000000002,
+            "signed_error": 2.7755575615628914e-17,
+            "absolute_error": 2.7755575615628914e-17,
+            "limit": 1e-12,
+            "result": "PASS",
+            "category": "Market construction and scenarios"
+          }
+        ]
+      },
+      {
+        "id": "37-B",
+        "title": "Extrapolation and local quote risk",
+        "setup": "Request strikes below the grid and a point beyond all upper bounds. Under Reject, one means the request was refused. Under Flat, compare out-of-range values with the boundary. Raise only the lower corner by one volatility point and recover its midpoint weight.",
+        "interpretation": "Flat extension is a boundary policy. Reproducing quoted volatility and interpolation weights does not establish absence of calendar or butterfly arbitrage.",
+        "source": "validation/curves.py#volatility",
+        "rows": [
+          {
+            "id": "37-B1",
+            "test": "Upper request rejected",
+            "unit": "flag",
+            "reference": 1.0,
+            "observed": 1.0,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 0.0,
+            "result": "PASS",
+            "category": "Input validation and API integration"
+          },
+          {
+            "id": "37-B2",
+            "test": "Low strike rejected",
+            "unit": "flag",
+            "reference": 1.0,
+            "observed": 1.0,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 0.0,
+            "result": "PASS",
+            "category": "Input validation and API integration"
+          },
+          {
+            "id": "37-B3",
+            "test": "Flat upper boundary",
+            "unit": "vol",
+            "reference": 0.32,
+            "observed": 0.32,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-12,
+            "result": "PASS",
+            "category": "Boundary and limiting cases"
+          },
+          {
+            "id": "37-B4",
+            "test": "Flat lower boundary",
+            "unit": "vol",
+            "reference": 0.2,
+            "observed": 0.2,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-12,
+            "result": "PASS",
+            "category": "Boundary and limiting cases"
+          },
+          {
+            "id": "37-B5",
+            "test": "Lower corner weight",
+            "unit": "weight",
+            "reference": 0.125,
+            "observed": 0.12499999999999734,
+            "signed_error": -2.6645352591003757e-15,
+            "absolute_error": 2.6645352591003757e-15,
+            "limit": 1e-12,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          }
+        ]
+      }
+    ],
+    "38": [
+      {
+        "id": "38-A",
+        "title": "Incentive floor and cap",
+        "setup": "EUR 100,000 from 24 Feb 2026, 6% ACT/365. Two equal annual instalments, no defaults. Convert the continuous EURIBOR 12M curve to a simple ACT/360 rate. Apply 2% CPR plus four times the positive coupon gap, capped at 40%. Apply after first-year scheduled principal.",
+        "interpretation": "A benchmark above the coupon removes the incentive. A sufficiently negative benchmark activates the cap. Behavioural validation requires observed borrower decisions.",
+        "source": "validation/bonds.py#check_refinancing",
+        "rows": [
+          {
+            "id": "38-A1",
+            "test": "Benchmark curve -5%",
+            "unit": "EUR",
+            "reference": 20582.52427184466,
+            "observed": 20582.524271844657,
+            "signed_error": -3.637978807091713e-12,
+            "absolute_error": 3.637978807091713e-12,
+            "limit": 0.005,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          },
+          {
+            "id": "38-A2",
+            "test": "Benchmark curve 0%",
+            "unit": "EUR",
+            "reference": 13378.640776699029,
+            "observed": 13378.640776699027,
+            "signed_error": -1.8189894035458565e-12,
+            "absolute_error": 1.8189894035458565e-12,
+            "limit": 0.005,
+            "result": "PASS",
+            "category": "Boundary and limiting cases"
+          },
+          {
+            "id": "38-A3",
+            "test": "Benchmark curve 4%",
+            "unit": "EUR",
+            "reference": 5093.820225128156,
+            "observed": 5093.820225128156,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 0.005,
+            "result": "PASS",
+            "category": "Market and parameter stress"
+          },
+          {
+            "id": "38-A4",
+            "test": "Benchmark curve 8%",
+            "unit": "EUR",
+            "reference": 1029.126213592233,
+            "observed": 1029.1262135922336,
+            "signed_error": 6.821210263296962e-13,
+            "absolute_error": 6.821210263296962e-13,
+            "limit": 0.005,
+            "result": "PASS",
+            "category": "Boundary and limiting cases"
+          }
+        ]
+      },
+      {
+        "id": "38-B",
+        "title": "Value and benchmark sensitivity",
+        "setup": "At a flat 3% continuous discount rate, discount the first instalment and prepayment, then 106% of remaining principal at year two. Compare the aggregate benchmark derivative at 4% to a central 0.1 bp bump each way. Repeat the derivative check on both flat portions of the CPR function.",
+        "interpretation": "Away from the cap and floor, a higher benchmark delays prepayment and increases lender value for this above-market loan. Derivatives at the two kinks are not tested.",
+        "source": "validation/bonds.py#check_refinancing",
+        "rows": [
+          {
+            "id": "38-B1",
+            "test": "PV at 4% benchmark",
+            "unit": "EUR",
+            "reference": 104157.25692099408,
+            "observed": 104157.25692099408,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 0.005,
+            "result": "PASS",
+            "category": "Independent valuation and cash flows"
+          },
+          {
+            "id": "38-B2",
+            "test": "Interior derivative",
+            "unit": "EUR/bp",
+            "reference": 0.5879132224072235,
+            "observed": 0.5879132224269591,
+            "signed_error": 1.9735546530341708e-11,
+            "absolute_error": 1.9735546530341708e-11,
+            "limit": 1e-06,
+            "result": "PASS",
+            "category": "Sensitivities and hedge units"
+          },
+          {
+            "id": "38-B3",
+            "test": "At 40% CPR cap",
+            "unit": "EUR/bp",
+            "reference": 0.0,
+            "observed": 0.0,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-08,
+            "result": "PASS",
+            "category": "Boundary and limiting cases"
+          },
+          {
+            "id": "38-B4",
+            "test": "At 2% CPR floor",
+            "unit": "EUR/bp",
+            "reference": 0.0,
+            "observed": 0.0,
+            "signed_error": 0.0,
+            "absolute_error": 0.0,
+            "limit": 1e-08,
+            "result": "PASS",
+            "category": "Boundary and limiting cases"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -97,4 +97,69 @@ After changes in parameters or call dates, double the effective step count and c
 \codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/fixedincome/bondevents.rs}{src/pricers/fixedincome/bondevents.rs}
 \division
 \reviewnote
+\nextpage
+\supertitle{Quantitative evidence}
+\section{Validation results}
+\textbf{7 of 7 comparisons passed.} Each test passes if $|\text{observed}-\text{reference}|$ is at most the stated absolute limit in the row's unit. Values are rounded for display only.
+\division
+\textbf{10-A\quad Single exercise and grid refinement}\par
+{\small USD 100 issued 24 Feb 2026, annual coupons of 3 then 5, call at par just after year one. Flat 4\% continuous ACT/365, zero OAS. Hull-White mean reversion 5\% per year, volatility 1\% per square root year. Subtract a European call on the final USD 105 from the straight bond.\par}
+\smallskip
+\begingroup\footnotesize\setlength{\tabcolsep}{3.3pt}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{@{}lYlrrrrl@{}}
+\toprule
+\textbf{ID} & \textbf{Test} & \textbf{Unit} & \textbf{Reference} & \textbf{Observed} & $|\Delta|$ & \textbf{Limit} & \textbf{Result} \\
+\midrule
+10-A1 & 12 steps/year & USD & $98.87305$ & $98.87196$ & $0.00109$ & $0.005$ & Pass \\
+10-A2 & 48 steps/year & USD & $98.87305$ & $98.87228$ & $0.000765$ & $0.005$ & Pass \\
+10-A3 & 96 steps/year & USD & $98.87305$ & $98.87348$ & $0.000432$ & $0.005$ & Pass \\
+\bottomrule
+\end{tabularx}\par\endgroup
+\division
+\textbf{10-B\quad Volatility and call price stress}\par
+{\small Use 48 steps per year. Change one input at a time. At zero volatility discount the first coupon plus the lower of the call price and the remaining bond value at exercise. Otherwise use the analytical option benchmark.\par}
+\smallskip
+\begingroup\footnotesize\setlength{\tabcolsep}{3.3pt}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{@{}lYlrrrrl@{}}
+\toprule
+\textbf{ID} & \textbf{Test} & \textbf{Unit} & \textbf{Reference} & \textbf{Observed} & $|\Delta|$ & \textbf{Limit} & \textbf{Result} \\
+\midrule
+10-B1 & Zero volatility & USD & $98.96131$ & $98.96131$ & $1.42\!\times\!10^{-14}$ & $10^{-8}$ & Pass \\
+10-B2 & Volatility at 3\% & USD & $98.23481$ & $98.23726$ & $0.00246$ & $0.005$ & Pass \\
+10-B3 & Call price of 98 & USD & $97.03944$ & $97.03944$ & $3.56\!\times\!10^{-7}$ & $0.005$ & Pass \\
+10-B4 & Call price of 104 & USD & $99.80941$ & $99.8094$ & $6.83\!\times\!10^{-6}$ & $0.005$ & Pass \\
+\bottomrule
+\end{tabularx}\par\endgroup
+\division
+{\footnotesize\textit{Decision basis.} These synthetic cases test the stated implementation. Limits are proposed development criteria. A zero limit requires exact agreement. Full results are in \nolinkurl{evidence/validation.csv}.\par}
+\nextpage
+\supertitle{Review and follow-up}
+\section{Interpretation and independent checks}
+\textbf{10-A}\quad The target is the closed-form Hull-White bond option. The limit is half a cent per 100. Exercise creates a kink. Errors can change sign under refinement, so each grid is checked against the exact price.\par
+\textbf{10-B}\quad Higher volatility increases the issuer option value and reduces the holder price. This benchmark does not cover repeated exercise, continuous windows or floating coupons.\par
+\division
+\textit{Worked example on page 2.} The example is recomputed separately from the pricing engine. Its rounding allowance reflects the precision of the published result.\par
+\begingroup\small\setlength{\tabcolsep}{5pt}\renewcommand{\arraystretch}{1.2}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrl@{}}
+\toprule Example & Published & Recomputed & $|\Delta|$ & Limit & Result \\ \midrule
+10 & 103 & 103.000000000 & $0$ & $10^{-9}$ & Pass \\
+\bottomrule\end{tabular*}\par\endgroup
+\modelsection{Proposed external validation}
+\textbf{Not run.} The following review needs independent records. The proposed thresholds require approval before use.\par
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.22\linewidth}Y@{}}
+\toprule
+\textbf{Control} & \textbf{Review protocol} \\
+\midrule
+Sample & Monthly, compare 24 bonds with an independent finite difference solver using the same parameters. Select eight each with one call, several discrete calls and call windows. \\[3pt]
+Escalation & Escalate a difference above 0.05 per 100 of outstanding face or a shift above 0.02 per 100 when doubling the tree steps. \\[3pt]
+Response & Align exercise and coupon priority. Split any call window around principal changes and reprice on finer grids before relying on the implied spread. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\division
+\par\smallskip\hrule height .35pt\vspace{5pt}
+{\footnotesize\textit{Run.} 2026-12-26 UTC. Rust \texttt{32a57a7d1b} and Python bindings \href{https://github.com/jmelo11/quantsupport-python/tree/ed8c7afdadb36cda63a17c3557162fb9072a579e}{\texttt{ed8c7afdad}}.\par
+\textit{Test code.} \nolinkurl{validation/bonds.py#check_callable}\par}
 \end{document}
