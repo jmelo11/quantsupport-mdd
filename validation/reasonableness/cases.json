@@ -1,0 +1,534 @@
+{
+  "test_cash.CreditCalibrationTests.test_all_zero_spreads_are_feasible": {
+    "models": [
+      "13",
+      "28"
+    ],
+    "finding": "",
+    "baseline": "PASS",
+    "scenario": "Annual CDS premiums at 0 bp for both 1Y and 2Y",
+    "criterion": "Absolute 2Y PV at most USD 0.01 per million"
+  },
+  "test_cash.CreditCalibrationTests.test_currency_matches_calibration_quotes": {
+    "models": [
+      "28"
+    ],
+    "finding": "CR3",
+    "baseline": "FAIL",
+    "scenario": "EUR CDS spreads supplied to a USD credit curve",
+    "criterion": "Reject the currency mismatch before pricing"
+  },
+  "test_cash.CreditCalibrationTests.test_entity_matches_calibration_quotes": {
+    "models": [
+      "28"
+    ],
+    "finding": "CR3",
+    "baseline": "FAIL",
+    "scenario": "Entity B spreads supplied to the curve for entity A",
+    "criterion": "Reject quotes for a different reference entity"
+  },
+  "test_cash.CreditCalibrationTests.test_frozen_and_recalibrated_discount_risk_are_distinct": {
+    "models": [
+      "27",
+      "28"
+    ],
+    "finding": "",
+    "baseline": "PASS",
+    "scenario": "Annual CDS, parallel discount shift of 1 bp",
+    "criterion": "USD per million within 1e-5 of -0.482986 frozen and 0 recalibrated"
+  },
+  "test_cash.CreditCalibrationTests.test_infeasible_positive_spread_rejected": {
+    "models": [
+      "28"
+    ],
+    "finding": "",
+    "baseline": "PASS",
+    "scenario": "Annual CDS, 100 bp at 1Y and 1 bp at 2Y",
+    "criterion": "Reject spreads requiring a negative second-year hazard rate"
+  },
+  "test_cash.CreditCalibrationTests.test_infeasible_zero_spread_rejected": {
+    "models": [
+      "28"
+    ],
+    "finding": "CR1",
+    "baseline": "FAIL",
+    "scenario": "Annual CDS, 100 bp at 1Y and 0 bp at 2Y",
+    "criterion": "Reject a zero 2Y premium with first-year default risk"
+  },
+  "test_cash.CreditCalibrationTests.test_linear_reprices_quarterly_cds": {
+    "models": [
+      "13",
+      "28"
+    ],
+    "finding": "CR2",
+    "baseline": "FAIL",
+    "scenario": "Linear survival, quarterly CDS at 500 and 1,000 bp",
+    "criterion": "Absolute 2Y PV at most USD 0.01 per million"
+  },
+  "test_cash.CreditCalibrationTests.test_loglinear_reprices_quarterly_cds": {
+    "models": [
+      "13",
+      "28"
+    ],
+    "finding": "",
+    "baseline": "PASS",
+    "scenario": "Log-linear survival, quarterly CDS at 500 and 1,000 bp",
+    "criterion": "2Y PV within USD 0.01 of zero per million and par 10% within 1e-8"
+  },
+  "test_cash.CreditCalibrationTests.test_negative_recovery_rejected": {
+    "models": [
+      "28"
+    ],
+    "finding": "CR4",
+    "baseline": "FAIL",
+    "scenario": "CDS curve with -20% recovery",
+    "criterion": "Reject negative recovery before pricing"
+  },
+  "test_cash.CreditCalibrationTests.test_zero_rates_cannot_replace_cds_quotes": {
+    "models": [
+      "28"
+    ],
+    "finding": "CR3",
+    "baseline": "FAIL",
+    "scenario": "Term SOFR zero rates supplied as CDS spreads",
+    "criterion": "Reject quotes with the wrong instrument type"
+  },
+  "test_cash.FixedIncomeTests.test_bullet_loan_prepayment_conserves_principal": {
+    "models": [
+      "12"
+    ],
+    "finding": "",
+    "baseline": "PASS",
+    "scenario": "2Y bullet loan, 6% coupon, 100% annual CPR",
+    "criterion": "First-year principal and interest PV within USD 0.01 of 1,018,436.806"
+  },
+  "test_cash.FixedIncomeTests.test_nineteen_year_simple_yield": {
+    "models": [
+      "09"
+    ],
+    "finding": "",
+    "baseline": "PASS",
+    "scenario": "19Y bond, zero rates, simple yield",
+    "criterion": "PV within USD 0.01 of 1,963,888.889, yield within 1e-10 of zero, duration positive"
+  },
+  "test_cash.FixedIncomeTests.test_twenty_year_continuous_yield": {
+    "models": [
+      "09"
+    ],
+    "finding": "",
+    "baseline": "PASS",
+    "scenario": "20Y bond, zero rates, continuous yield",
+    "criterion": "PV within USD 0.01 of 2,014,583.333, yield within 1e-10 of zero, duration positive"
+  },
+  "test_cash.FixedIncomeTests.test_twenty_year_simple_yield": {
+    "models": [
+      "09"
+    ],
+    "finding": "FI1",
+    "baseline": "FAIL",
+    "scenario": "20Y bond, zero rates, simple yield",
+    "criterion": "PV within USD 0.01 of 2,014,583.333, yield within 1e-10 of zero, duration positive"
+  },
+  "test_dates_curves.CalendarTests.test_brazil_exchange_holiday_list_without_weekends": {
+    "models": [
+      "21"
+    ],
+    "finding": "DT3",
+    "baseline": "FAIL",
+    "scenario": "Brazil exchange, 1-5 Jan 2026, weekends excluded",
+    "criterion": "Only 1 January appears on the holiday list"
+  },
+  "test_dates_curves.CalendarTests.test_brazil_holiday_list_with_weekends": {
+    "models": [
+      "03"
+    ],
+    "finding": "DT3",
+    "baseline": "FAIL",
+    "scenario": "Brazil settlement, 1-5 Jan 2026, weekends included",
+    "criterion": "Holiday list contains exactly 1, 3 and 4 January"
+  },
+  "test_dates_curves.CalendarTests.test_business252_control": {
+    "models": [
+      "03"
+    ],
+    "finding": "",
+    "baseline": "PASS",
+    "scenario": "Brazil Business/252 from 1 to 6 Jan 2026",
+    "criterion": "Count exactly two business days, excluding 6 January"
+  },
+  "test_dates_curves.CalendarTests.test_business_day_lists_follow_market_overrides": {
+    "models": [
+      "03",
+      "19"
+    ],
+    "finding": "DT4",
+    "baseline": "FAIL",
+    "scenario": "Close 4 Mar 2026 and reopen Saturday 7 Mar",
+    "criterion": "List only 5, 6 and 7 March and match each daily status"
+  },
+  "test_dates_curves.CalendarTests.test_federal_reserve_2026": {
+    "models": [
+      "03"
+    ],
+    "finding": "DT2",
+    "baseline": "FAIL",
+    "scenario": "Federal Reserve Bank weekday closures in 2026",
+    "criterion": "Match all ten published dates and keep 3 July open"
+  },
+  "test_dates_curves.CalendarTests.test_nyse_2026": {
+    "models": [
+      "21"
+    ],
+    "finding": "DT2",
+    "baseline": "FAIL",
+    "scenario": "NYSE weekday closures in 2026",
+    "criterion": "Match all ten published dates including 3 April and 3 July"
+  },
+  "test_dates_curves.CalendarTests.test_sofr_new_year_control": {
+    "models": [
+      "03"
+    ],
+    "finding": "",
+    "baseline": "PASS",
+    "scenario": "SOFR following adjustment for 1 Jan 2026",
+    "criterion": "Move to Friday 2 January 2026"
+  },
+  "test_dates_curves.ScheduleTests.test_act_act_leap_year_control": {
+    "models": [
+      "09"
+    ],
+    "finding": "",
+    "baseline": "PASS",
+    "scenario": "Actual/Actual, 31 Dec 2023 to 1 Mar 2024",
+    "criterion": "Year fraction equals 1/365 + 60/366 to 14 decimal places"
+  },
+  "test_dates_curves.ScheduleTests.test_cds2015_quarterly_anchor": {
+    "models": [
+      "13"
+    ],
+    "finding": "DT1",
+    "baseline": "FAIL",
+    "scenario": "CDS 2015 schedule for every start date in 2026",
+    "criterion": "Accrual starts on the latest quarterly 20th on or before that date"
+  },
+  "test_dates_curves.ScheduleTests.test_cds_on_roll_control": {
+    "models": [
+      "13"
+    ],
+    "finding": "",
+    "baseline": "PASS",
+    "scenario": "CDS 2015 starting 20 Mar 2026",
+    "criterion": "Schedule contains only 20 March, June, September and December"
+  },
+  "test_dates_curves.ScheduleTests.test_cds_quarterly_anchor": {
+    "models": [
+      "13"
+    ],
+    "finding": "DT1",
+    "baseline": "FAIL",
+    "scenario": "CDS schedule for every start date in 2026",
+    "criterion": "Accrual starts on the latest quarterly 20th on or before that date"
+  },
+  "test_dates_curves.ScheduleTests.test_monthly_period_frequency_round_trip": {
+    "models": [
+      "02",
+      "04"
+    ],
+    "finding": "DT5",
+    "baseline": "FAIL",
+    "scenario": "Annual to monthly payments, including 3M and 4M",
+    "criterion": "Recover all six original frequencies from their tenors"
+  },
+  "test_dates_curves.ZeroCurveTests.test_loglinear_interpolation_cannot_return_nan": {
+    "models": [
+      "25"
+    ],
+    "finding": "YC2",
+    "baseline": "FAIL",
+    "scenario": "Log-linear zero rates from -1% to 1%",
+    "criterion": "Reject the inputs or return a finite rate at 0.5 years"
+  },
+  "test_dates_curves.ZeroCurveTests.test_negative_rates_under_linear_interpolation": {
+    "models": [
+      "25"
+    ],
+    "finding": "",
+    "baseline": "PASS",
+    "scenario": "Linear zero rates from -1% to 1%",
+    "criterion": "Midpoint zero rate equals 0% exactly"
+  },
+  "test_dates_curves.ZeroCurveTests.test_no_periodic_discount_from_nonperiodic_frequency": {
+    "models": [
+      "25"
+    ],
+    "finding": "YC1",
+    "baseline": "FAIL",
+    "scenario": "Compounded curve with Once, NoFrequency or OtherFrequency",
+    "criterion": "Reject all three before returning a discount factor"
+  },
+  "test_dates_curves.ZeroCurveTests.test_periodic_discount_control": {
+    "models": [
+      "25"
+    ],
+    "finding": "",
+    "baseline": "PASS",
+    "scenario": "5% zero rate compounded quarterly for 1Y",
+    "criterion": "Discount factor 1.0125 to power -4 and forward 5% to 14 decimals"
+  },
+  "test_dates_curves.ZeroCurveTests.test_valid_loglinear_zero_rates": {
+    "models": [
+      "25"
+    ],
+    "finding": "",
+    "baseline": "PASS",
+    "scenario": "Log-linear zero rates from 1% to 4%",
+    "criterion": "Midpoint rate equals 2% to 14 decimal places"
+  },
+  "test_dates_curves.ZeroCurveTests.test_zero_on_loglinear_grid_cannot_corrupt_positive_pillar": {
+    "models": [
+      "25"
+    ],
+    "finding": "YC2",
+    "baseline": "FAIL",
+    "scenario": "Log-linear zero rates from 0% to 1%",
+    "criterion": "Reject the inputs or preserve the 1Y rate of 1% to 14 decimals"
+  },
+  "test_fx.CurrencyPaths.test_consistent_crosses_give_one_forward_price": {
+    "models": [
+      "18"
+    ],
+    "finding": "",
+    "baseline": "PASS",
+    "scenario": "100 valuations via equal GBP and CHF crosses",
+    "criterion": "One PV to 8 decimals, within USD 1e-7 of 30,958.05196140"
+  },
+  "test_fx.CurrencyPaths.test_consistent_crosses_give_one_hedge": {
+    "models": [
+      "18",
+      "27"
+    ],
+    "finding": "FX1",
+    "baseline": "FAIL",
+    "scenario": "100 valuations via equal GBP and CHF crosses",
+    "criterion": "One nonempty spot hedge to 6 decimals for exposures above 1e-8"
+  },
+  "test_fx.CurrencyPaths.test_differing_crosses_cannot_randomize_forward_pv": {
+    "models": [
+      "18"
+    ],
+    "finding": "FX1",
+    "baseline": "FAIL",
+    "scenario": "GBP and CHF imply EUR/USD spot of 1.100 and 1.101",
+    "criterion": "One forward PV to 8 decimals over 100 valuations"
+  },
+  "test_fx.CurrencyPaths.test_differing_historical_crosses_cannot_randomize_ndf_pv": {
+    "models": [
+      "19"
+    ],
+    "finding": "FX1",
+    "baseline": "FAIL",
+    "scenario": "GBP and CHF imply EUR/USD fixings of 1.100 and 1.101",
+    "criterion": "One NDF PV to 8 decimals over 100 valuations"
+  },
+  "test_fx.CurrencyPaths.test_direct_fixing_takes_precedence_over_crosses": {
+    "models": [
+      "19"
+    ],
+    "finding": "",
+    "baseline": "PASS",
+    "scenario": "100 NDF valuations, direct fixing 1.10 vs crosses",
+    "criterion": "One PV to 8 decimals, within USD 1e-7 of 9,607.89439152"
+  },
+  "test_fx.CurrencyPaths.test_direct_spot_takes_precedence_over_crosses": {
+    "models": [
+      "18"
+    ],
+    "finding": "",
+    "baseline": "PASS",
+    "scenario": "100 forward valuations, direct spot 1.10 vs crosses",
+    "criterion": "One PV to 8 decimals, within USD 1e-7 of 30,958.05196140"
+  },
+  "test_fx.MarketInputValidation.test_equity_call_delta_matches_spot_bump": {
+    "models": [
+      "22",
+      "27"
+    ],
+    "finding": "",
+    "baseline": "PASS",
+    "scenario": "Equity call at spot and strike 100, spot bump 0.001",
+    "criterion": "Delta within 1e-7 of the central price difference per spot unit"
+  },
+  "test_fx.MarketInputValidation.test_nonfinite_fx_spot_must_be_rejected": {
+    "models": [
+      "18"
+    ],
+    "finding": "FX2",
+    "baseline": "FAIL",
+    "scenario": "Deliverable forward with NaN EUR/USD spot",
+    "criterion": "Reject the spot before returning PV or risk"
+  },
+  "test_fx.MarketInputValidation.test_positive_eur_fixing_gives_finite_ndf_price_and_risk": {
+    "models": [
+      "19"
+    ],
+    "finding": "",
+    "baseline": "PASS",
+    "scenario": "EUR settlement with EUR/USD fixing 1.10",
+    "criterion": "PV within USD 1e-7 of 9,801.98673307 and all sensitivities finite"
+  },
+  "test_fx.MarketInputValidation.test_same_currency_pair_is_rejected_by_index": {
+    "models": [
+      "18",
+      "19"
+    ],
+    "finding": "",
+    "baseline": "PASS",
+    "scenario": "FX index with USD as both currencies",
+    "criterion": "Reject creation of the USD/USD index"
+  },
+  "test_fx.MarketInputValidation.test_same_currency_pair_must_be_rejected_by_forward": {
+    "models": [
+      "18"
+    ],
+    "finding": "FX3",
+    "baseline": "FAIL",
+    "scenario": "Deliverable forward with USD as both currencies",
+    "criterion": "Reject USD/USD before returning PV or risk"
+  },
+  "test_fx.MarketInputValidation.test_zero_equity_spot_cannot_return_nan_delta": {
+    "models": [
+      "22"
+    ],
+    "finding": "EQ1",
+    "baseline": "FAIL",
+    "scenario": "Equity call with zero spot and strike 100",
+    "criterion": "Reject zero spot or return exactly zero PV and zero delta"
+  },
+  "test_fx.MarketInputValidation.test_zero_fx_fixing_must_be_rejected_before_ndf_division": {
+    "models": [
+      "19"
+    ],
+    "finding": "FX2",
+    "baseline": "FAIL",
+    "scenario": "EUR settlement with zero EUR/USD fixing",
+    "criterion": "Reject the fixing before returning NDF value or risk"
+  },
+  "test_rates.BlackInputTests.test_negative_forward_must_be_rejected": {
+    "models": [
+      "06"
+    ],
+    "finding": "RT1",
+    "baseline": "FAIL",
+    "scenario": "Unshifted Black caplet on a flat -1% curve",
+    "criterion": "Reject the negative forward before valuation"
+  },
+  "test_rates.BlackInputTests.test_positive_forward_has_finite_price_and_risks": {
+    "models": [
+      "06"
+    ],
+    "finding": "",
+    "baseline": "PASS",
+    "scenario": "Unshifted Black caplet on a flat 4% curve",
+    "criterion": "Price and every reported sensitivity must be finite"
+  },
+  "test_rates.BlackInputTests.test_zero_forward_is_rejected_or_has_finite_risks": {
+    "models": [
+      "06"
+    ],
+    "finding": "RT1",
+    "baseline": "FAIL",
+    "scenario": "Unshifted Black caplet with zero forward",
+    "criterion": "Reject or return PV within USD 1e-5 of zero and finite sensitivities"
+  },
+  "test_rates.RatesTests.test_deterministic_swaption_two_curves": {
+    "models": [
+      "08"
+    ],
+    "finding": "RT3",
+    "baseline": "FAIL",
+    "scenario": "Zero volatility, project at 5% and discount at 4%",
+    "criterion": "Payer less receiver equals USD 9,712.886031 within USD 1e-5"
+  },
+  "test_rates.RatesTests.test_lagged_caplet_near_zero_volatility": {
+    "models": [
+      "32"
+    ],
+    "finding": "RT2",
+    "baseline": "FAIL",
+    "scenario": "89-day caplet, two-day payment lag, volatility 1e-8",
+    "criterion": "PV within USD 1e-5 of the deterministic USD 2,268.247450"
+  },
+  "test_rates.RatesTests.test_lagged_caplet_zero_volatility": {
+    "models": [
+      "32"
+    ],
+    "finding": "",
+    "baseline": "PASS",
+    "scenario": "89-day caplet, two-day payment lag, zero volatility",
+    "criterion": "PV within USD 1e-5 of the deterministic USD 2,268.247450"
+  },
+  "test_rates.RatesTests.test_missing_current_fixing_rejected": {
+    "models": [
+      "02"
+    ],
+    "finding": "",
+    "baseline": "PASS",
+    "scenario": "Seasoned swap missing the current coupon fixing",
+    "criterion": "Reject and identify 2026-01-15 as the missing fixing date"
+  },
+  "test_rates.RatesTests.test_only_unsettled_coupons_need_fixings_for_value": {
+    "models": [
+      "02"
+    ],
+    "finding": "RT4",
+    "baseline": "FAIL",
+    "scenario": "Seasoned swap with only the 4.1% current fixing",
+    "criterion": "Remaining coupons give PV within USD 1e-5 of -161.376406"
+  },
+  "test_rates.RatesTests.test_payer_minus_receiver_identical_curves": {
+    "models": [
+      "08"
+    ],
+    "finding": "",
+    "baseline": "PASS",
+    "scenario": "1% volatility, project and discount at 4%",
+    "criterion": "Payer less receiver equals USD 235.596496 within USD 1e-5"
+  },
+  "test_rates.RatesTests.test_payer_minus_receiver_two_curves": {
+    "models": [
+      "08"
+    ],
+    "finding": "RT3",
+    "baseline": "FAIL",
+    "scenario": "1% volatility, project at 5% and discount at 4%",
+    "criterion": "Payer less receiver equals USD 9,712.886031 within USD 1e-5"
+  },
+  "test_rates.RatesTests.test_settled_fixings_do_not_affect_value": {
+    "models": [
+      "02"
+    ],
+    "finding": "",
+    "baseline": "PASS",
+    "scenario": "Change settled swap fixings from 1% to 9%",
+    "criterion": "PVs agree within USD 1e-5 and match USD -161.376406 to that limit"
+  },
+  "test_rates.RatesTests.test_standard_caplet_near_zero_volatility": {
+    "models": [
+      "32"
+    ],
+    "finding": "",
+    "baseline": "PASS",
+    "scenario": "89-day caplet paid at accrual end, volatility 1e-8",
+    "criterion": "PV within USD 1e-5 of the deterministic USD 2,268.744654"
+  },
+  "test_rates.RatesTests.test_underlying_swap_two_curves": {
+    "models": [
+      "02",
+      "08"
+    ],
+    "finding": "",
+    "baseline": "PASS",
+    "scenario": "Swap underlying the option, projection 5%, discount 4%",
+    "criterion": "Payer PV within USD 1e-5 of 9,712.886031"
+  }
+}

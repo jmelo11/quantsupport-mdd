@@ -16,13 +16,15 @@ from math import isfinite
 from pathlib import Path
 from zipfile import ZipFile
 
+import regressions
+
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 OUTPUT = ROOT / "evidence"
 ENGINE = ROOT.parent / "quantsupport"
 BINDING = ROOT.parent / "quantsupport-python"
-ENGINE_SHA = "32a57a7d1b445c1809a982e68e9ef58b55e3a3fe"
-BINDING_SHA = "ed8c7afdadb36cda63a17c3557162fb9072a579e"
+ENGINE_SHA = "cf113f7fb3a077482f9bd4e3616cb0431cce926f"
+BINDING_SHA = "4c3f0dfbd60634fb48c2dd19f7bb82d88a17aac0"
 MODULES = ("rates", "bonds", "markets", "adjustments", "curves")
 
 
@@ -40,7 +42,11 @@ def require_revision(folder, target):
 def hashes():
     paths = [
         *HERE.glob("*.py"),
+        *HERE.glob("reasonableness/*.py"),
+        HERE / "reasonableness/cases.json",
+        OUTPUT / "reasonableness.csv",
         HERE / "classification.json",
+        HERE / "baseline.csv",
         HERE / "requirements.txt",
         *HERE.glob("native/src/*.rs"),
         HERE / "native/Cargo.toml",
@@ -207,7 +213,8 @@ def main():
         wheel = build_interfaces(Path(work))
         for module in MODULES:
             import_module(module).run(register.add)
-        return register.export(
+        regression_code = regressions.run(OUTPUT, register.by_model)
+        report_code = register.export(
             {
                 "date": datetime.now(UTC).date().isoformat(),
                 "engine": ENGINE_SHA,
@@ -222,6 +229,7 @@ def main():
                 "files": hashes(),
             }
         )
+        return regression_code or report_code
 
 
 if __name__ == "__main__":

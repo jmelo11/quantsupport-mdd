@@ -8,8 +8,9 @@ from hashlib import sha256
 from math import isfinite
 
 import fitz
-from register import EXCEPTIONS, register_source
-from results import GROUPS, RUN, numeric, observations
+from inventory import inventory_csv
+from register import BATCHES, EXCEPTIONS, RETESTS, register_source
+from results import BASELINE, GROUPS, REGRESSIONS, RUN, numeric, observations, regressions
 
 from build import (
     BASE,
@@ -60,6 +61,8 @@ def verify_results(page, rows):
 
 def verify_run(records):
     """Independently verify file provenance, exported observations and the test register."""
+    inventory_text = (ROOT / "evidence/test-inventory.csv").read_text(encoding="utf-8-sig")
+    assert inventory_text == inventory_csv()
     for name, digest in RUN["files"].items():
         assert sha256((ROOT / name).read_bytes()).hexdigest() == digest, name
     classes = json.loads((ROOT / "validation/classification.json").read_text())
@@ -96,16 +99,45 @@ def verify_run(records):
                 assert ledger.pop(test_id) == {k: str(v) for k, v in expected.items()}, test_id
     assert not ledger
     assert (LATEX / "Validation-register.tex").read_text() == register_source()
+    catalogue = json.loads((ROOT / "validation/reasonableness/cases.json").read_text())
+    assert len(REGRESSIONS) == len(catalogue) == 58
+    assert {row["source"] for row in REGRESSIONS} == catalogue.keys()
+    for number, row in enumerate(REGRESSIONS, 1):
+        definition = catalogue[row["source"]]
+        for field in ("criterion", "scenario", "finding", "baseline"):
+            assert row[field] == definition[field]
+        assert row["models"].split() == definition["models"]
+        assert row["id"] == f"R{number:02}" and row["result"] in ("PASS", "FAIL")
     with fitz.open(ROOT / "evidence/Validation-register.pdf") as register:
-        assert len(register) == 23 and len(register.get_toc()) == 42
+        assert len(register) == 23 + len(BATCHES) and len(register.get_toc()) == 42 + len(BATCHES)
         for page in register:
             check_page(page)
-        verify_results(register[0], EXCEPTIONS)
+        verify_history(register[0], RETESTS, [])
+        for i, cases in enumerate(BATCHES):
+            verify_history(register[23 + i], [], cases)
         for i, key in enumerate(GROUPS):
             verify_results(register[4 + i // 2], observations(key))
     print(
         f"Verified {len(exported)} comparisons including {len(EXCEPTIONS)} exceptions across CSV, JSON, source and PDF."
     )
+
+
+def verify_history(page, rows, cases):
+    text = re.sub(r"\s+", "", page.get_text()).replace("−", "-")
+    for row in rows:
+        prior = BASELINE.get(row["id"])
+        old = prior["result"] if prior else "New"
+        prior_value = numeric(prior["observed"]) if prior else ""
+        numbers = (prior_value + numeric(row["observed"])).replace(r"\!\times\!", "×")
+        expected = re.sub(r"[\${}^]", "", numbers) + old + row["result"]
+        assert re.search(re.escape(row["id"]) + r".{0,95}?" + re.escape(expected), text), (
+            row["id"],
+            expected,
+        )
+    for case in cases:
+        row_text = text.rsplit(case["id"], 1)[-1]
+        decision = case["baseline"] + case["result"]
+        assert case["id"] in text and decision in re.split(r"R[0-9]{2}", row_text)[0], case["id"]
 
 
 def verify(record):
@@ -123,14 +155,15 @@ def verify(record):
     assert tex.count(r"\begin{equation*}") == 1
     assert len(record["steps"]) == 3 and len(record["checks"]) == 2
     with fitz.open(DOCS / (stem + ".pdf")) as pdf:
-        assert len(pdf) == 6 and pdf.metadata["producer"].startswith("pdfTeX")
+        assert len(pdf) == 7 and pdf.metadata["producer"].startswith("pdfTeX")
         assert all(t in pdf.metadata["title"] for t in TITLES[key][:2])
         outline = pdf.get_toc()
-        assert [x[2] for x in outline] == [1] * 4 + [2] * 2 + [3] * 4 + [4] * 4 + [5, 6, 6]
-        assert [x[1].split()[0] for x in outline] == [str(i) for i in range(1, 18)]
+        assert [x[2] for x in outline] == [1] * 4 + [2] * 2 + [3] * 4 + [4] * 4 + [5, 6, 6, 7]
+        assert [x[1].split()[0] for x in outline] == [str(i) for i in range(1, 19)]
         for page in pdf:
             check_page(page)
         verify_results(pdf[4], observations(key))
+        verify_history(pdf[6], observations(key), regressions(key))
         assert "Not run." in pdf[5].get_text()
         fonts = [font[3] for font in pdf[1].get_fonts()]
         assert any("LMMath" in font for font in fonts) or any("LMMI" in font for font in fonts), (
@@ -162,7 +195,7 @@ def main():
             raise AssertionError(f"Document {record['id']} needs review: {error}") from error
     count = sum(len(row["math"]) + 1 for row in records)
     print(
-        f"{len(records)} separate papers, {len(records) * 6} pages, {count} displays, "
+        f"{len(records)} separate papers, {len(records) * 7} pages, {count} displays, "
         f"{len(REFERENCES)} distinct unit-test references verified."
     )
 

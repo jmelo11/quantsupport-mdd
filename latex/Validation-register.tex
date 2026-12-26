@@ -1,6 +1,6 @@
 \documentclass[12pt,a4paper]{article}
 \input{preamble}
-\newcommand{\docnumber}{0.3}
+\newcommand{\docnumber}{0.4}
 \newcommand{\doctype}{Validation register}
 \newcommand{\shorttitle}{Model validation tests}
 \hypersetup{pdftitle={QuantSupport | Validation tests and measured results}}
@@ -8,31 +8,27 @@
 \pdfbookmark[1]{Review outcome}{review}
 \paperheading{Model validation tests}{Test inventory and measured results}
 \section*{Review outcome}
-\textbf{309 of 313 comparisons passed.} 4 exceptions affect 3 documents. The scope covers 37 model documents and one equity futures contract specification. All market scenarios are synthetic.
+\textbf{315 of 315 numerical checks and 58 of 58 regression tests passed.} The scope covers 37 model papers and one contract specification. All cases use synthetic data.
 \division
-\textbf{Open exceptions}\par\smallskip
-\begingroup\footnotesize\setlength{\tabcolsep}{3.3pt}
-\renewcommand{\arraystretch}{1.25}
-\begin{tabularx}{\linewidth}{@{}lYlrrrrl@{}}
-\toprule
-\textbf{ID} & \textbf{Test} & \textbf{Unit} & \textbf{Reference} & \textbf{Observed} & $|\Delta|$ & \textbf{Limit} & \textbf{Result} \\
-\midrule
-04-A2 & API side reversal & USD & $-3785.542$ & $3785.542$ & $7571.08$ & $10^{-6}$ & \textbf{FAIL} \\
-20-B3 & Python price available & flag & $1$ & $0$ & $1$ & $0$ & \textbf{FAIL} \\
-26-B2 & 1Y caplet & USD & $996.334$ & $791.7422$ & $204.592$ & $10$ & \textbf{FAIL} \\
-26-B3 & 18M caplet & USD & $1169.174$ & $1039.571$ & $129.603$ & $10$ & \textbf{FAIL} \\
-\bottomrule
-\end{tabularx}\par\endgroup
-\textit{Flag.} One means the Python interface delivered the expected native price. Zero records an unsuccessful valuation.
+\textbf{Retest of prior exceptions}\par\smallskip
+\begingroup\footnotesize\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\linewidth}{@{}lYlrrll@{}}
+\toprule ID & Test & Unit & Prior value & Current value & Prior & Now \\ \midrule
+04-A2 & API side reversal & USD & $3785.542$ & $-3785.542$ & FAIL & PASS \\
+20-B3 & Python price available & flag & $0$ & $1$ & FAIL & PASS \\
+26-B2 & 1Y caplet & USD & $791.7422$ & $996.334$ & FAIL & PASS \\
+26-B3 & 18M caplet & USD & $1039.571$ & $1169.174$ & FAIL & PASS \\
+\bottomrule\end{tabularx}\par\endgroup
+\textit{Prior build.} Rust \texttt{32a57a7d} and Python \texttt{ed8c7afd}. A flag of one confirms that the Python call premium matched the Rust price.
 \division
-\textbf{04-A2\quad Basis swap direction}\par
-Changing the Python position to \texttt{PayShort} preserves the original cash flow direction. Interchanging the named legs and moving the spread reverses the value. Reconcile confirmations by leg and resolve the interface contract before relying on position reversal.
+\textbf{Direction and interface checks}\par
+04-A2 reverses a basis swap without changing the contractual indices. The required sign is negative for the short position. For 20-B3 through 20-B5 the FX pair must reach the native pricer. The tests cover the long call, short call and long put.
 \division
-\textbf{20-B3\quad European FX option}\par
-The native call and put agree with the analytical benchmark. The Python builder supplies the currencies but omits the required pair. Pricing stops before valuation. Restrict this route until a call and a put reproduce the native premiums.
+\textbf{Expiry variance and repricing}\par
+26-B2 and 26-B3 use the entire Hull--White volatility schedule. Each new interval contributes the variance required at its end after allowing for the variance carried forward. The maximum absolute error allowed is USD 10 per million.
 \division
-\textbf{26-B2 and 26-B3\quad Hull--White calibration}\par
-All three single-expiry fits pass. The final schedule understates the one-year and eighteen-month premiums beyond the proposed USD 10 per million limit. Restrict exact-fit use and test a jointly fitted schedule against the same basket.
+\textbf{How to locate a test}\par
+Pages 2--4 give the test families, decision rule and coverage map. Pages 5--23 show every price, risk and control measurement. The appendix on pages 24--29 lists contract and boundary cases, including 31 previously failing tests that now pass. See page 7 of each paper for the change history.
 \division
 \reviewnote
 \nextpage
@@ -43,16 +39,16 @@ Select the checks that correspond to the product, numerical method and proposed 
 \par\medskip\begingroup\small\setlength{\tabcolsep}{4pt}
 \begin{tabularx}{\linewidth}{@{}P{.226\linewidth}Yrr@{}}
 \toprule \textbf{Test family} & \textbf{What to demonstrate} & \textbf{Pass} & \textbf{Fail} \\ \midrule
-Contract terms and position direction & Reconstruct legs, principal, payment dates, multipliers and direction. Reverse positions and isolate the effect of leg ordering. & 39 & 1 \\[6pt]
+Contract terms and position direction & Reconstruct legs, principal, payment dates, multipliers and direction. Reverse positions and isolate the effect of leg ordering. & 40 & 0 \\[6pt]
 Independent valuation and cash flows & Price from a separate cash flow calculation, closed form or quadrature. Match currency, discounting and day count first. & 42 & 0 \\[6pt]
 Parity, replication and identities & Recover par values, put–call parity, signed exposure identities or the pathwise payoff using the same inputs. & 27 & 0 \\[6pt]
 Market construction and scenarios & Reproduce market nodes, interpolated values, horizon discount ratios and projected fixings. Verify restoration after shocks. & 17 & 0 \\[6pt]
-Calibration and repricing & Recover input quotes and reprice the basket with final parameters. Test the final instrument residuals separately from solver convergence. & 13 & 2 \\[6pt]
+Calibration and repricing & Recover input quotes and reprice the basket with final parameters. Test the final instrument residuals separately from solver convergence. & 15 & 0 \\[6pt]
 Sensitivities and hedge units & Compare derivatives to an analytic result or reprice after a symmetric quote shock. Check signs, basis points and volatility units. & 55 & 0 \\[6pt]
 Boundary and limiting cases & Apply zero rates, zero volatility, trigger equality, recovery or prepayment bounds where the product permits them. & 37 & 0 \\[6pt]
 Market and parameter stress & Change rates, spreads, FX, volatility, refinancing incentives or recovery. Assess stressed values against a defined comparator. & 47 & 0 \\[6pt]
 Convergence and sampling error & Refine grids, compare with integration or a limiting value and assess Monte Carlo errors against the sampling distribution. & 16 & 0 \\[6pt]
-Input validation and API integration & Reject missing or impossible inputs, test out-of-range queries and check that supported interfaces deliver usable values. & 16 & 1 \\[6pt]
+Input validation and API integration & Reject missing or impossible inputs, test out-of-range queries and check that supported interfaces deliver usable values. & 19 & 0 \\[6pt]
 \bottomrule\end{tabularx}\par\endgroup
 \division
 {\small\textit{Scope.} A price without optionality does not need a volatility convergence test. A calibrated simulation needs both fit and sampling diagnostics. The next page describes evidence still needed for a decision on use.\par}
@@ -77,10 +73,10 @@ Numerical tolerances address rounding, solver precision, grid resolution, finite
 \item Approve thresholds, investigate exceptions, document use restrictions and obtain independent validation. Record the owner, review date and retest evidence. The individual papers propose sampling and escalation rules.
 \end{enumerate}
 \division
-{\small\textit{Additional evidence.} 930 Rust library tests passed. The papers cite 75 distinct tests. All 39 worked-example calculations reconcile. These checks are outside the 313 measured comparisons above.\par}
+{\small\textit{Additional evidence.} 961 Rust library tests passed. The papers cite 75 distinct tests. All 39 worked-example calculations reconcile. These checks are outside the 315 measured comparisons above.\par}
 \smallskip\hrule\smallskip
 {\footnotesize\textit{Run.} 2026-12-26 UTC. Linux x86\_64, Python 3.12.14, rustc 1.101.0.\par
-\textit{Sources.} Rust \texttt{32a57a7d1b44} and Python bindings \texttt{ed8c7afdadb3}. Run \nolinkurl{validation/run.py}.\par}
+\textit{Sources.} Rust \texttt{cf113f7fb3a0} and Python bindings \texttt{4c3f0dfbd606}. Run \nolinkurl{validation/run.py}.\par}
 \nextpage
 \pdfbookmark[1]{Coverage by document}{coverage}
 \supertitle{Coverage by document}
@@ -93,7 +89,7 @@ Numerical tolerances address rounding, solver precision, grid resolution, finite
 01 & Fixed-rate deposit & 2 & 1 & 1 & -- & -- & 2 & -- & 2 & -- & -- & 0 & 5 \\
 02 & Interest rate swap & 1 & 1 & 2 & -- & -- & 3 & -- & 1 & -- & -- & 0 & 5 \\
 03 & Overnight index swap & 1 & 1 & -- & -- & 3 & 1 & -- & 1 & -- & 1 & 0 & 6 \\
-04 & Basis swap & 2 & 1 & 2 & -- & -- & 3 & -- & 1 & -- & -- & \textbf{1} & 6 \\
+04 & Basis swap & 2 & 1 & 2 & -- & -- & 3 & -- & 1 & -- & -- & 0 & 6 \\
 05 & Interest rate futures & 2 & 1 & -- & -- & -- & 2 & 1 & 2 & -- & -- & 0 & 7 \\
 06 & Black–76 optionlets & 1 & 2 & 1 & -- & -- & 2 & 1 & 2 & -- & -- & 0 & 7 \\
 07 & Black–76 caps and floors & 1 & 2 & 1 & -- & -- & 2 & 1 & 2 & -- & -- & 0 & 8 \\
@@ -110,14 +106,14 @@ Numerical tolerances address rounding, solver precision, grid resolution, finite
 17 & Cross-currency basis swap & 3 & 1 & -- & -- & -- & 3 & -- & 1 & -- & -- & 0 & 13 \\
 18 & Deliverable FX forward & 1 & 2 & 1 & -- & -- & 1 & -- & 2 & -- & 1 & 0 & 13 \\
 19 & Non-deliverable FX forward & 5 & 1 & -- & -- & -- & 1 & -- & -- & -- & 1 & 0 & 14 \\
-20 & Garman–Kohlhagen & -- & 2 & 1 & -- & -- & 2 & 1 & 1 & -- & 1 & \textbf{1} & 14 \\
+20 & Garman–Kohlhagen & -- & 2 & 1 & -- & -- & 2 & 1 & 1 & -- & 3 & 0 & 14 \\
 \addlinespace[3pt]
 21 & Equity forward & 1 & 2 & 1 & -- & -- & 3 & -- & 1 & -- & 1 & 0 & 15 \\
 22 & Equity option \textperiodcentered{} Black & -- & 2 & 1 & -- & -- & 2 & 2 & 1 & -- & -- & 0 & 15 \\
 23 & Equity futures & 4 & -- & -- & -- & -- & -- & 1 & -- & -- & 2 & 0 & 16 \\
 24 & Contingent payments & -- & -- & 1 & -- & -- & -- & 8 & -- & -- & 1 & 0 & 16 \\
 25 & Yield curve calibration & -- & -- & 2 & -- & 3 & 1 & 1 & 2 & -- & -- & 0 & 17 \\
-26 & Hull–White calibration & -- & -- & -- & -- & 6 & -- & -- & -- & -- & -- & \textbf{2} & 17 \\
+26 & Hull–White calibration & -- & -- & -- & -- & 6 & -- & -- & -- & -- & -- & 0 & 17 \\
 27 & Market risk sensitivities & -- & -- & -- & -- & -- & 9 & -- & -- & -- & 1 & 0 & 18 \\
 28 & Survival curve calibration & -- & -- & -- & 3 & 2 & -- & 1 & 1 & -- & 1 & 0 & 18 \\
 29 & Volatility surface & -- & -- & -- & 4 & -- & 1 & 2 & -- & -- & 2 & 0 & 19 \\
@@ -131,7 +127,7 @@ Numerical tolerances address rounding, solver precision, grid resolution, finite
 36 & FVA & 1 & 3 & 1 & -- & -- & 1 & 1 & 1 & -- & -- & 0 & 22 \\
 37 & Volatility cube & -- & -- & -- & 4 & -- & 1 & 2 & -- & -- & 2 & 0 & 23 \\
 38 & Loan \textperiodcentered{} Refinancing & -- & 1 & -- & -- & -- & 1 & 4 & 2 & -- & -- & 0 & 23 \\
-\midrule & Total & 40 & 42 & 27 & 17 & 15 & 55 & 37 & 47 & 16 & 17 & 4 & \\ \bottomrule
+\midrule & Total & 40 & 42 & 27 & 17 & 15 & 55 & 37 & 47 & 16 & 19 & 0 & \\ \bottomrule
 \end{tabularx}\par\endgroup
 \division
 {\footnotesize\textit{Columns.} 1 Contract terms. 2 Independent values. 3 Replication. 4 Market construction. 5 Calibration. 6 Sensitivities. 7 Boundary cases. 8 Stress. 9 Convergence. 10 Input and interface checks.\par}
@@ -244,7 +240,7 @@ Numerical tolerances address rounding, solver precision, grid resolution, finite
 \textbf{ID} & \textbf{Test} & \textbf{Unit} & \textbf{Reference} & \textbf{Observed} & $|\Delta|$ & \textbf{Limit} & \textbf{Result} \\
 \midrule
 04-A1 & Base value & USD & $3785.542$ & $3785.542$ & $1.98\!\times\!10^{-10}$ & $10^{-6}$ & Pass \\
-04-A2 & API side reversal & USD & $-3785.542$ & $3785.542$ & $7571.08$ & $10^{-6}$ & \textbf{FAIL} \\
+04-A2 & API side reversal & USD & $-3785.542$ & $-3785.542$ & $1.98\!\times\!10^{-10}$ & $10^{-6}$ & Pass \\
 04-A3 & Reverse named legs & USD & $-3785.542$ & $-3785.542$ & $2.11\!\times\!10^{-10}$ & $10^{-6}$ & Pass \\
 04-A4 & Par spread & USD & $0$ & $2.201\!\times\!10^{-10}$ & $2.2\!\times\!10^{-10}$ & $10^{-6}$ & Pass \\
 04-A5 & Contract quote +1 bp & USD & $-95.01413$ & $-95.01413$ & $5.82\!\times\!10^{-11}$ & $10^{-6}$ & Pass \\
@@ -378,7 +374,7 @@ Numerical tolerances address rounding, solver precision, grid resolution, finite
 \midrule
 08-A1 & Payer & USD & $3258.591$ & $3258.591$ & $8.69\!\times\!10^{-5}$ & $0.01$ & Pass \\
 08-A2 & Receiver & USD & $3591.15$ & $3591.15$ & $8.69\!\times\!10^{-5}$ & $0.01$ & Pass \\
-08-A3 & Payer minus receiver & USD & $-332.5587$ & $-332.5587$ & $8.91\!\times\!10^{-11}$ & $10^{-6}$ & Pass \\
+08-A3 & Payer minus receiver & USD & $-332.5587$ & $-332.5587$ & $2.58\!\times\!10^{-10}$ & $10^{-6}$ & Pass \\
 08-A4 & Grid change & USD & $0$ & $-0.000210722$ & $0.000211$ & $0.01$ & Pass \\
 \bottomrule
 \end{tabularx}\par\endgroup
@@ -391,9 +387,9 @@ Numerical tolerances address rounding, solver precision, grid resolution, finite
 \textbf{ID} & \textbf{Test} & \textbf{Unit} & \textbf{Reference} & \textbf{Observed} & $|\Delta|$ & \textbf{Limit} & \textbf{Result} \\
 \midrule
 08-B1 & Payer at zero sigma & USD & $0$ & $0$ & $0$ & $10^{-6}$ & Pass \\
-08-B2 & Receiver at zero sigma & USD & $332.5587$ & $332.5587$ & $1.05\!\times\!10^{-10}$ & $10^{-6}$ & Pass \\
+08-B2 & Receiver at zero sigma & USD & $332.5587$ & $332.5587$ & $3.4\!\times\!10^{-10}$ & $10^{-6}$ & Pass \\
 08-B3 & Payer at 3\% sigma & USD & $10101.19$ & $10101.19$ & $0.000494$ & $0.01$ & Pass \\
-08-B4 & SOFR & USD/bp & $45.37791$ & $45.37791$ & $7.06\!\times\!10^{-10}$ & $10^{-5}$ & Pass \\
+08-B4 & SOFR & USD/bp & $45.37791$ & $45.37791$ & $2.05\!\times\!10^{-9}$ & $10^{-5}$ & Pass \\
 \bottomrule
 \end{tabularx}\par\endgroup
 \smallskip
@@ -537,10 +533,10 @@ Numerical tolerances address rounding, solver precision, grid resolution, finite
 \toprule
 \textbf{ID} & \textbf{Test} & \textbf{Unit} & \textbf{Reference} & \textbf{Observed} & $|\Delta|$ & \textbf{Limit} & \textbf{Result} \\
 \midrule
-13-A1 & Protection leg & USD & $28060.2$ & $28060.2$ & $6.28\!\times\!10^{-7}$ & $0.005$ & Pass \\
-13-A2 & Premium leg & USD & $18706.8$ & $18706.8$ & $2.1\!\times\!10^{-8}$ & $0.005$ & Pass \\
-13-A3 & Protection buyer PV & USD & $9353.399$ & $9353.399$ & $6.49\!\times\!10^{-7}$ & $0.005$ & Pass \\
-13-A4 & Protection seller PV & USD & $-9353.399$ & $-9353.399$ & $6.49\!\times\!10^{-7}$ & $0.005$ & Pass \\
+13-A1 & Protection leg & USD & $28060.2$ & $28060.2$ & $4.6\!\times\!10^{-7}$ & $0.005$ & Pass \\
+13-A2 & Premium leg & USD & $18706.8$ & $18706.8$ & $2.5\!\times\!10^{-9}$ & $0.005$ & Pass \\
+13-A3 & Protection buyer PV & USD & $9353.399$ & $9353.399$ & $4.57\!\times\!10^{-7}$ & $0.005$ & Pass \\
+13-A4 & Protection seller PV & USD & $-9353.399$ & $-9353.399$ & $4.57\!\times\!10^{-7}$ & $0.005$ & Pass \\
 \bottomrule
 \end{tabularx}\par\endgroup
 \smallskip
@@ -551,10 +547,10 @@ Numerical tolerances address rounding, solver precision, grid resolution, finite
 \toprule
 \textbf{ID} & \textbf{Test} & \textbf{Unit} & \textbf{Reference} & \textbf{Observed} & $|\Delta|$ & \textbf{Limit} & \textbf{Result} \\
 \midrule
-13-B1 & Year 1 spread risk & USD/bp & $-0.7678537$ & $-0.7678537$ & $1.56\!\times\!10^{-8}$ & $0.0001$ & Pass \\
+13-B1 & Year 1 spread risk & USD/bp & $-0.7678537$ & $-0.7678537$ & $2.09\!\times\!10^{-8}$ & $0.0001$ & Pass \\
 13-B2 & Year 2 spread risk & USD/bp & $186.2876$ & $186.2876$ & $1.23\!\times\!10^{-6}$ & $0.0001$ & Pass \\
-13-B3 & Forward buyer PV & USD & $9353.399$ & $9353.399$ & $3.26\!\times\!10^{-7}$ & $0.005$ & Pass \\
-13-B4 & 60\% trade recovery PV & USD & $7.276\!\times\!10^{-12}$ & $4.399\!\times\!10^{-7}$ & $4.4\!\times\!10^{-7}$ & $0.005$ & Pass \\
+13-B3 & Forward buyer PV & USD & $9353.399$ & $9353.399$ & $8.54\!\times\!10^{-7}$ & $0.005$ & Pass \\
+13-B4 & 60\% trade recovery PV & USD & $7.276\!\times\!10^{-12}$ & $-3.041\!\times\!10^{-7}$ & $3.04\!\times\!10^{-7}$ & $0.005$ & Pass \\
 \bottomrule
 \end{tabularx}\par\endgroup
 \smallskip
@@ -783,7 +779,9 @@ Numerical tolerances address rounding, solver precision, grid resolution, finite
 \midrule
 20-B1 & Zero volatility call & USD & $21350.16$ & $21350.16$ & $1.53\!\times\!10^{-10}$ & $10^{-7}$ & Pass \\
 20-B2 & Stressed put & USD & $269063$ & $269063$ & $2.33\!\times\!10^{-10}$ & $10^{-7}$ & Pass \\
-20-B3 & Python price available & flag & $1$ & $0$ & $1$ & $0$ & \textbf{FAIL} \\
+20-B3 & Python price available & flag & $1$ & $1$ & $0$ & $0$ & Pass \\
+20-B4 & Short Python call & USD & $-96717.94$ & $-96717.94$ & $0$ & $10^{-7}$ & Pass \\
+20-B5 & Python put & USD & $75367.79$ & $75367.79$ & $0$ & $10^{-7}$ & Pass \\
 \bottomrule
 \end{tabularx}\par\endgroup
 \smallskip
@@ -978,8 +976,8 @@ Numerical tolerances address rounding, solver precision, grid resolution, finite
 \textbf{ID} & \textbf{Test} & \textbf{Unit} & \textbf{Reference} & \textbf{Observed} & $|\Delta|$ & \textbf{Limit} & \textbf{Result} \\
 \midrule
 26-B1 & 6M caplet & USD & $603.2923$ & $603.2923$ & $4.75\!\times\!10^{-7}$ & $10$ & Pass \\
-26-B2 & 1Y caplet & USD & $996.334$ & $791.7422$ & $204.592$ & $10$ & \textbf{FAIL} \\
-26-B3 & 18M caplet & USD & $1169.174$ & $1039.571$ & $129.603$ & $10$ & \textbf{FAIL} \\
+26-B2 & 1Y caplet & USD & $996.334$ & $996.334$ & $2.75\!\times\!10^{-7}$ & $10$ & Pass \\
+26-B3 & 18M caplet & USD & $1169.174$ & $1169.174$ & $4.2\!\times\!10^{-7}$ & $10$ & Pass \\
 \bottomrule
 \end{tabularx}\par\endgroup
 \smallskip
@@ -1029,10 +1027,10 @@ Numerical tolerances address rounding, solver precision, grid resolution, finite
 \toprule
 \textbf{ID} & \textbf{Test} & \textbf{Unit} & \textbf{Reference} & \textbf{Observed} & $|\Delta|$ & \textbf{Limit} & \textbf{Result} \\
 \midrule
-28-A1 & 181-day survival & \% & $99.16552$ & $99.16552$ & $8.39\!\times\!10^{-11}$ & $10^{-7}$ & Pass \\
-28-A2 & One-year survival & \% & $98.32434$ & $98.32434$ & $1.68\!\times\!10^{-10}$ & $10^{-7}$ & Pass \\
-28-A3 & Two-year survival & \% & $95.00218$ & $95.00218$ & $1.07\!\times\!10^{-10}$ & $10^{-7}$ & Pass \\
-28-A4 & Stressed two-year survival & \% & $58.23079$ & $58.23079$ & $1.18\!\times\!10^{-10}$ & $10^{-7}$ & Pass \\
+28-A1 & 181-day survival & \% & $99.16552$ & $99.16552$ & $3.41\!\times\!10^{-11}$ & $10^{-7}$ & Pass \\
+28-A2 & One-year survival & \% & $98.32434$ & $98.32434$ & $6.81\!\times\!10^{-11}$ & $10^{-7}$ & Pass \\
+28-A3 & Two-year survival & \% & $95.00218$ & $95.00218$ & $8.58\!\times\!10^{-11}$ & $10^{-7}$ & Pass \\
+28-A4 & Stressed two-year survival & \% & $58.23079$ & $58.23079$ & $1.36\!\times\!10^{-10}$ & $10^{-7}$ & Pass \\
 \bottomrule
 \end{tabularx}\par\endgroup
 \smallskip
@@ -1043,9 +1041,9 @@ Numerical tolerances address rounding, solver precision, grid resolution, finite
 \toprule
 \textbf{ID} & \textbf{Test} & \textbf{Unit} & \textbf{Reference} & \textbf{Observed} & $|\Delta|$ & \textbf{Limit} & \textbf{Result} \\
 \midrule
-28-B1 & One-year par spread & bp & $100$ & $100$ & $1.01\!\times\!10^{-8}$ & $10^{-6}$ & Pass \\
-28-B2 & Two-year par spread & bp & $150$ & $150$ & $3.53\!\times\!10^{-9}$ & $10^{-6}$ & Pass \\
-28-B3 & Zero spread survival & \% & $100$ & $100$ & $2.03\!\times\!10^{-10}$ & $10^{-7}$ & Pass \\
+28-B1 & One-year par spread & bp & $100$ & $100$ & $4.1\!\times\!10^{-9}$ & $10^{-6}$ & Pass \\
+28-B2 & Two-year par spread & bp & $150$ & $150$ & $2.44\!\times\!10^{-9}$ & $10^{-6}$ & Pass \\
+28-B3 & Zero spread survival & \% & $100$ & $100$ & $0$ & $10^{-7}$ & Pass \\
 28-B4 & Infeasible strip rejected & flag & $1$ & $1$ & $0$ & $0$ & Pass \\
 \bottomrule
 \end{tabularx}\par\endgroup
@@ -1209,8 +1207,8 @@ Numerical tolerances address rounding, solver precision, grid resolution, finite
 \textbf{ID} & \textbf{Test} & \textbf{Unit} & \textbf{Reference} & \textbf{Observed} & $|\Delta|$ & \textbf{Limit} & \textbf{Result} \\
 \midrule
 33-B1 & Zero volatility, floor & USD & $332.5587$ & $332.5587$ & $10^{-10}$ & $10^{-6}$ & Pass \\
-33-B2 & Triple volatility & USD & $12251.46$ & $12251.46$ & $1.56\!\times\!10^{-10}$ & $10^{-6}$ & Pass \\
-33-B3 & Strike 3\% & USD & $10247.55$ & $10247.55$ & $3.66\!\times\!10^{-10}$ & $10^{-6}$ & Pass \\
+33-B2 & Triple volatility & USD & $12251.46$ & $12251.46$ & $2.15\!\times\!10^{-10}$ & $10^{-6}$ & Pass \\
+33-B3 & Strike 3\% & USD & $10247.55$ & $10247.55$ & $2.53\!\times\!10^{-10}$ & $10^{-6}$ & Pass \\
 33-B4 & SOFR & USD/bp & $45.50304$ & $45.50304$ & $3.76\!\times\!10^{-9}$ & $10^{-5}$ & Pass \\
 \bottomrule
 \end{tabularx}\par\endgroup
@@ -1379,4 +1377,134 @@ Numerical tolerances address rounding, solver precision, grid resolution, finite
 \end{tabularx}\par\endgroup
 \smallskip
 \division
+\nextpage
+\pdfbookmark[1]{Checks R01 to R10}{cases1}
+\supertitle{Contract and boundary tests}
+\section*{Checks R01 to R10}
+{\small Document numbers appear in parentheses. A shared check is counted once. Prior and current decisions use the same test criteria. A correct rejection of invalid input is a pass.\par}
+\division
+\begingroup\footnotesize\setlength{\tabcolsep}{3.8pt}\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\linewidth}{@{}lYYll@{}}
+\toprule ID & Scenario & Acceptance criterion & Prior & Now \\ \midrule
+R01 & Annual CDS premiums at 0 bp for both 1Y and 2Y \textit{(13, 28)} & Absolute 2Y PV at most USD 0.01 per million & PASS & PASS \\[3pt]
+R02 & EUR CDS spreads supplied to a USD credit curve \textit{(28)} & Reject the currency mismatch before pricing & FAIL & PASS \\[3pt]
+R03 & Entity B spreads supplied to the curve for entity A \textit{(28)} & Reject quotes for a different reference entity & FAIL & PASS \\[3pt]
+R04 & Annual CDS, parallel discount shift of 1 bp \textit{(27, 28)} & USD per million within 1e-5 of -0.482986 frozen and 0 recalibrated & PASS & PASS \\[3pt]
+R05 & Annual CDS, 100 bp at 1Y and 1 bp at 2Y \textit{(28)} & Reject spreads requiring a negative second-year hazard rate & PASS & PASS \\[3pt]
+R06 & Annual CDS, 100 bp at 1Y and 0 bp at 2Y \textit{(28)} & Reject a zero 2Y premium with first-year default risk & FAIL & PASS \\[3pt]
+R07 & Linear survival, quarterly CDS at 500 and 1,000 bp \textit{(13, 28)} & Absolute 2Y PV at most USD 0.01 per million & FAIL & PASS \\[3pt]
+R08 & Log-linear survival, quarterly CDS at 500 and 1,000 bp \textit{(13, 28)} & 2Y PV within USD 0.01 of zero per million and par 10\% within 1e-8 & PASS & PASS \\[3pt]
+R09 & CDS curve with -20\% recovery \textit{(28)} & Reject negative recovery before pricing & FAIL & PASS \\[3pt]
+R10 & Term SOFR zero rates supplied as CDS spreads \textit{(28)} & Reject quotes with the wrong instrument type & FAIL & PASS \\[3pt]
+\bottomrule\end{tabularx}\par\endgroup
+\division
+{\small\textit{Traceability.} The scenario identifier maps to the executable test name and the original finding in \nolinkurl{evidence/reasonableness.csv}. Prior revisions are listed on page 1.\par}
+\nextpage
+\pdfbookmark[1]{Checks R11 to R20}{cases2}
+\supertitle{Contract and boundary tests}
+\section*{Checks R11 to R20}
+{\small Document numbers appear in parentheses. A shared check is counted once. Prior and current decisions use the same test criteria. A correct rejection of invalid input is a pass.\par}
+\division
+\begingroup\footnotesize\setlength{\tabcolsep}{3.8pt}\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\linewidth}{@{}lYYll@{}}
+\toprule ID & Scenario & Acceptance criterion & Prior & Now \\ \midrule
+R11 & 2Y bullet loan, 6\% coupon, 100\% annual CPR \textit{(12)} & First-year principal and interest PV within USD 0.01 of 1,018,436.806 & PASS & PASS \\[3pt]
+R12 & 19Y bond, zero rates, simple yield \textit{(09)} & PV within USD 0.01 of 1,963,888.889, yield within 1e-10 of zero, duration positive & PASS & PASS \\[3pt]
+R13 & 20Y bond, zero rates, continuous yield \textit{(09)} & PV within USD 0.01 of 2,014,583.333, yield within 1e-10 of zero, duration positive & PASS & PASS \\[3pt]
+R14 & 20Y bond, zero rates, simple yield \textit{(09)} & PV within USD 0.01 of 2,014,583.333, yield within 1e-10 of zero, duration positive & FAIL & PASS \\[3pt]
+R15 & Brazil exchange, 1-5 Jan 2026, weekends excluded \textit{(21)} & Only 1 January appears on the holiday list & FAIL & PASS \\[3pt]
+R16 & Brazil settlement, 1-5 Jan 2026, weekends included \textit{(03)} & Holiday list contains exactly 1, 3 and 4 January & FAIL & PASS \\[3pt]
+R17 & Brazil Business/252 from 1 to 6 Jan 2026 \textit{(03)} & Count exactly two business days, excluding 6 January & PASS & PASS \\[3pt]
+R18 & Close 4 Mar 2026 and reopen Saturday 7 Mar \textit{(03, 19)} & List only 5, 6 and 7 March and match each daily status & FAIL & PASS \\[3pt]
+R19 & Federal Reserve Bank weekday closures in 2026 \textit{(03)} & Match all ten published dates and keep 3 July open & FAIL & PASS \\[3pt]
+R20 & NYSE weekday closures in 2026 \textit{(21)} & Match all ten published dates including 3 April and 3 July & FAIL & PASS \\[3pt]
+\bottomrule\end{tabularx}\par\endgroup
+\division
+{\small\textit{Traceability.} The scenario identifier maps to the executable test name and the original finding in \nolinkurl{evidence/reasonableness.csv}. Prior revisions are listed on page 1.\par}
+\nextpage
+\pdfbookmark[1]{Checks R21 to R30}{cases3}
+\supertitle{Contract and boundary tests}
+\section*{Checks R21 to R30}
+{\small Document numbers appear in parentheses. A shared check is counted once. Prior and current decisions use the same test criteria. A correct rejection of invalid input is a pass.\par}
+\division
+\begingroup\footnotesize\setlength{\tabcolsep}{3.8pt}\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\linewidth}{@{}lYYll@{}}
+\toprule ID & Scenario & Acceptance criterion & Prior & Now \\ \midrule
+R21 & SOFR following adjustment for 1 Jan 2026 \textit{(03)} & Move to Friday 2 January 2026 & PASS & PASS \\[3pt]
+R22 & Actual/Actual, 31 Dec 2023 to 1 Mar 2024 \textit{(09)} & Year fraction equals 1/365 + 60/366 to 14 decimal places & PASS & PASS \\[3pt]
+R23 & CDS 2015 schedule for every start date in 2026 \textit{(13)} & Accrual starts on the latest quarterly 20th on or before that date & FAIL & PASS \\[3pt]
+R24 & CDS 2015 starting 20 Mar 2026 \textit{(13)} & Schedule contains only 20 March, June, September and December & PASS & PASS \\[3pt]
+R25 & CDS schedule for every start date in 2026 \textit{(13)} & Accrual starts on the latest quarterly 20th on or before that date & FAIL & PASS \\[3pt]
+R26 & Annual to monthly payments, including 3M and 4M \textit{(02, 04)} & Recover all six original frequencies from their tenors & FAIL & PASS \\[3pt]
+R27 & Log-linear zero rates from -1\% to 1\% \textit{(25)} & Reject the inputs or return a finite rate at 0.5 years & FAIL & PASS \\[3pt]
+R28 & Linear zero rates from -1\% to 1\% \textit{(25)} & Midpoint zero rate equals 0\% exactly & PASS & PASS \\[3pt]
+R29 & Compounded curve with Once, NoFrequency or OtherFrequency \textit{(25)} & Reject all three before returning a discount factor & FAIL & PASS \\[3pt]
+R30 & 5\% zero rate compounded quarterly for 1Y \textit{(25)} & Discount factor 1.0125 to power -4 and forward 5\% to 14 decimals & PASS & PASS \\[3pt]
+\bottomrule\end{tabularx}\par\endgroup
+\division
+{\small\textit{Traceability.} The scenario identifier maps to the executable test name and the original finding in \nolinkurl{evidence/reasonableness.csv}. Prior revisions are listed on page 1.\par}
+\nextpage
+\pdfbookmark[1]{Checks R31 to R40}{cases4}
+\supertitle{Contract and boundary tests}
+\section*{Checks R31 to R40}
+{\small Document numbers appear in parentheses. A shared check is counted once. Prior and current decisions use the same test criteria. A correct rejection of invalid input is a pass.\par}
+\division
+\begingroup\footnotesize\setlength{\tabcolsep}{3.8pt}\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\linewidth}{@{}lYYll@{}}
+\toprule ID & Scenario & Acceptance criterion & Prior & Now \\ \midrule
+R31 & Log-linear zero rates from 1\% to 4\% \textit{(25)} & Midpoint rate equals 2\% to 14 decimal places & PASS & PASS \\[3pt]
+R32 & Log-linear zero rates from 0\% to 1\% \textit{(25)} & Reject the inputs or preserve the 1Y rate of 1\% to 14 decimals & FAIL & PASS \\[3pt]
+R33 & 100 valuations via equal GBP and CHF crosses \textit{(18)} & One PV to 8 decimals, within USD 1e-7 of 30,958.05196140 & PASS & PASS \\[3pt]
+R34 & 100 valuations via equal GBP and CHF crosses \textit{(18, 27)} & One nonempty spot hedge to 6 decimals for exposures above 1e-8 & FAIL & PASS \\[3pt]
+R35 & GBP and CHF imply EUR/USD spot of 1.100 and 1.101 \textit{(18)} & One forward PV to 8 decimals over 100 valuations & FAIL & PASS \\[3pt]
+R36 & GBP and CHF imply EUR/USD fixings of 1.100 and 1.101 \textit{(19)} & One NDF PV to 8 decimals over 100 valuations & FAIL & PASS \\[3pt]
+R37 & 100 NDF valuations, direct fixing 1.10 vs crosses \textit{(19)} & One PV to 8 decimals, within USD 1e-7 of 9,607.89439152 & PASS & PASS \\[3pt]
+R38 & 100 forward valuations, direct spot 1.10 vs crosses \textit{(18)} & One PV to 8 decimals, within USD 1e-7 of 30,958.05196140 & PASS & PASS \\[3pt]
+R39 & Equity call at spot and strike 100, spot bump 0.001 \textit{(22, 27)} & Delta within 1e-7 of the central price difference per spot unit & PASS & PASS \\[3pt]
+R40 & Deliverable forward with NaN EUR/USD spot \textit{(18)} & Reject the spot before returning PV or risk & FAIL & PASS \\[3pt]
+\bottomrule\end{tabularx}\par\endgroup
+\division
+{\small\textit{Traceability.} The scenario identifier maps to the executable test name and the original finding in \nolinkurl{evidence/reasonableness.csv}. Prior revisions are listed on page 1.\par}
+\nextpage
+\pdfbookmark[1]{Checks R41 to R50}{cases5}
+\supertitle{Contract and boundary tests}
+\section*{Checks R41 to R50}
+{\small Document numbers appear in parentheses. A shared check is counted once. Prior and current decisions use the same test criteria. A correct rejection of invalid input is a pass.\par}
+\division
+\begingroup\footnotesize\setlength{\tabcolsep}{3.8pt}\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\linewidth}{@{}lYYll@{}}
+\toprule ID & Scenario & Acceptance criterion & Prior & Now \\ \midrule
+R41 & EUR settlement with EUR/USD fixing 1.10 \textit{(19)} & PV within USD 1e-7 of 9,801.98673307 and all sensitivities finite & PASS & PASS \\[3pt]
+R42 & FX index with USD as both currencies \textit{(18, 19)} & Reject creation of the USD/USD index & PASS & PASS \\[3pt]
+R43 & Deliverable forward with USD as both currencies \textit{(18)} & Reject USD/USD before returning PV or risk & FAIL & PASS \\[3pt]
+R44 & Equity call with zero spot and strike 100 \textit{(22)} & Reject zero spot or return exactly zero PV and zero delta & FAIL & PASS \\[3pt]
+R45 & EUR settlement with zero EUR/USD fixing \textit{(19)} & Reject the fixing before returning NDF value or risk & FAIL & PASS \\[3pt]
+R46 & Unshifted Black caplet on a flat -1\% curve \textit{(06)} & Reject the negative forward before valuation & FAIL & PASS \\[3pt]
+R47 & Unshifted Black caplet on a flat 4\% curve \textit{(06)} & Price and every reported sensitivity must be finite & PASS & PASS \\[3pt]
+R48 & Unshifted Black caplet with zero forward \textit{(06)} & Reject or return PV within USD 1e-5 of zero and finite sensitivities & FAIL & PASS \\[3pt]
+R49 & Zero volatility, project at 5\% and discount at 4\% \textit{(08)} & Payer less receiver equals USD 9,712.886031 within USD 1e-5 & FAIL & PASS \\[3pt]
+R50 & 89-day caplet, two-day payment lag, volatility 1e-8 \textit{(32)} & PV within USD 1e-5 of the deterministic USD 2,268.247450 & FAIL & PASS \\[3pt]
+\bottomrule\end{tabularx}\par\endgroup
+\division
+{\small\textit{Traceability.} The scenario identifier maps to the executable test name and the original finding in \nolinkurl{evidence/reasonableness.csv}. Prior revisions are listed on page 1.\par}
+\nextpage
+\pdfbookmark[1]{Checks R51 to R58}{cases6}
+\supertitle{Contract and boundary tests}
+\section*{Checks R51 to R58}
+{\small Document numbers appear in parentheses. A shared check is counted once. Prior and current decisions use the same test criteria. A correct rejection of invalid input is a pass.\par}
+\division
+\begingroup\footnotesize\setlength{\tabcolsep}{3.8pt}\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\linewidth}{@{}lYYll@{}}
+\toprule ID & Scenario & Acceptance criterion & Prior & Now \\ \midrule
+R51 & 89-day caplet, two-day payment lag, zero volatility \textit{(32)} & PV within USD 1e-5 of the deterministic USD 2,268.247450 & PASS & PASS \\[3pt]
+R52 & Seasoned swap missing the current coupon fixing \textit{(02)} & Reject and identify 2026-01-15 as the missing fixing date & PASS & PASS \\[3pt]
+R53 & Seasoned swap with only the 4.1\% current fixing \textit{(02)} & Remaining coupons give PV within USD 1e-5 of -161.376406 & FAIL & PASS \\[3pt]
+R54 & 1\% volatility, project and discount at 4\% \textit{(08)} & Payer less receiver equals USD 235.596496 within USD 1e-5 & PASS & PASS \\[3pt]
+R55 & 1\% volatility, project at 5\% and discount at 4\% \textit{(08)} & Payer less receiver equals USD 9,712.886031 within USD 1e-5 & FAIL & PASS \\[3pt]
+R56 & Change settled swap fixings from 1\% to 9\% \textit{(02)} & PVs agree within USD 1e-5 and match USD -161.376406 to that limit & PASS & PASS \\[3pt]
+R57 & 89-day caplet paid at accrual end, volatility 1e-8 \textit{(32)} & PV within USD 1e-5 of the deterministic USD 2,268.744654 & PASS & PASS \\[3pt]
+R58 & Swap underlying the option, projection 5\%, discount 4\% \textit{(02, 08)} & Payer PV within USD 1e-5 of 9,712.886031 & PASS & PASS \\[3pt]
+\bottomrule\end{tabularx}\par\endgroup
+\division
+{\small\textit{Traceability.} The scenario identifier maps to the executable test name and the original finding in \nolinkurl{evidence/reasonableness.csv}. Prior revisions are listed on page 1.\par}
 \end{document}

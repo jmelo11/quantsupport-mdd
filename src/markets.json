@@ -215,7 +215,7 @@
       [
         "Spot quote",
         "Closing exchange rate $S_t$ in the same units as $K$.",
-        "Check the quotation direction, value date and reciprocal."
+        "Require a finite, positive spot and distinct currencies. Verify the reciprocal."
       ],
       [
         "Currency curves",
@@ -241,7 +241,7 @@
     ],
     "steps": [
       "Resolve the delivery date and recover the original outright. Forward points alone permit a fair-rate request but cannot determine the value of an existing position.",
-      "Obtain both discount factors for delivery. Combine them with the same spot observation to calculate the fair forward rate.",
+      "Use the direct rate, its reciprocal or the shortest cross. Break ties by currency code from the alphabetically first endpoint. Reconcile conflicting spot quotes separately.",
       "Multiply the discounted difference by notional and direction. Apply any reporting conversion and reconcile against the two separate principal amounts."
     ],
     "risk": "In currency $Q$, holding curves fixed gives a spot derivative of $sND_B(t,T)$. Multiply by the quotation increment to measure the effect of one spot point. Rate sensitivity depends on both discount curves. A change of reporting currency adds the derivative of the conversion factor.",
@@ -336,7 +336,7 @@
     ],
     "steps": [
       "Validate the fixing date and settlement currency together. Recover the currency pair, outright, base notional and discount policy.",
-      "Determine whether a historical observation is required. Stop if that fixing is missing. Otherwise, when the rate is still unknown, compute the forward to the fixing date.",
+      "Require positive finite exchange rates. Reject missing historical fixings. Apply the same cross selection as for spot. Otherwise compute the forward to the fixing date.",
       "Calculate one payment in the contractual currency. Discount it to present value and apply a separate spot conversion if the reporting currency differs."
     ],
     "risk": "After fixing, the cash amount in settlement currency is known. Discount risk remains, as does any reporting conversion risk. Before fixing, the derivative of the payment in $B$ with respect to the reference rate is $sNK/R_f^2$. A small reference rate can amplify that sensitivity.",
@@ -579,18 +579,18 @@
       "CreditCurveConfiguration"
     ],
     "purpose": "Infer risk-neutral survival probabilities from the par spreads of credit default swaps (CDS) on a reference entity. The probabilities support credit protection valuation and counterparty loss estimates. They should not be interpreted as historical default frequencies.",
-    "contract": "At each maturity, the protection buyer pays a running spread until a credit event or maturity. Protection compensates the loss given default. The bootstrap adjusts the hazard rate in the last interval so that the premium leg and protection leg have the same present value per unit of notional.",
-    "scope": "The inputs are par spreads without upfront payments, a fixed recovery assumption and an existing discount curve. Hazard rates are constant between successive CDS maturities during calibration. The published curve stores survival probabilities at the pillar dates.",
+    "contract": "The buyer pays a running premium until default or maturity and receives the loss given default. Each quoted maturity fixes a survival probability by equating the present values of the premium and protection legs.",
+    "scope": "Calibration uses par spreads without upfront payments, fixed recovery and a discount curve. The default log-linear survival curve has constant hazard between maturities. Linear survival assigns default probability uniformly within each interval. Cubic splines are unsupported.",
     "inputs": [
       [
         "CDS quotes",
         "Annual par spreads $s_j$ by entity and maturity in decimal units.",
-        "Reject duplicate maturities and investigate zero or negative spreads."
+        "Match the CDS entity and currency. Reject negative or nonfinite spreads and duplicate maturities."
       ],
       [
         "Recovery",
         "Fraction $R$ of principal recovered after default.",
-        "Reconcile debt seniority and check the range from zero to one."
+        "Reconcile debt seniority and require $0\\le R<1$."
       ],
       [
         "Premium schedule",
@@ -616,15 +616,15 @@
       ],
       [
         "g_j(\\lambda_j)=s_j A_j-(1-R)\\sum_{i:\\,t_i\\le T_j}D_i p_i=0",
-        "For spread $s_j$ at maturity $T_j$, fix all earlier hazards and solve for $\\lambda_j$. Each $D_i$ discounts to the end of payment interval $i$."
+        "At maturity $T_j$, hold earlier survival values fixed and solve for the average hazard $\\lambda_j$ since $T_{j-1}$. Each $D_i$ discounts to period end."
       ]
     ],
     "steps": [
-      "Order the instruments by maturity, reject duplicate pillars and construct the premium schedule of each CDS from the common reference date.",
-      "Use bisection on $[10^{-12},20]$ for at most 200 iterations. Apply the lower bound for a nonpositive spread. Reject nonconvergence.",
-      "Compute node survivals and their implicit derivatives. Log-linear interpolation preserves piecewise constant hazards. If another rule is selected, check repricing at intermediate coupon dates."
+      "Sort by maturity and build each premium schedule. Use the same survival interpolation in calibration and pricing.",
+      "Test zero hazard against the full CDS. A zero spread cannot offset protection due on earlier defaults.",
+      "Bisect on $[0,20]$ for up to 200 iterations with residual tolerance $10^{-12}$ per unit of notional. Reject infeasible or unconverged fits."
     ],
-    "risk": "Survival sensitivities to CDS par spreads reflect sequential recalibration at fixed discount factors. A one-basis-point shock equals $10^{-4}$ in decimal units. When the lower bound on intensity binds, the local response is constrained. Assess one-sided perturbations near the boundary.",
+    "risk": "Survival sensitivities reflect recalibration at fixed discount factors. At zero hazard the derivative with respect to the corresponding quote is set to zero. This constrained derivative cannot replace a one-sided spread shock followed by recalibration.",
     "example": {
       "setup": "Consider a single annual premium period with accrual fraction one, a par spread of 1.2% and recovery of 40%. Initial survival is one. Both legs use the same discount factor, which cancels from the par equation.",
       "eq": "S(1)=\\frac{0.60-0.012/2}{0.60+0.012/2}\\simeq0.980198",
@@ -636,8 +636,8 @@
         "Higher recovery requires more default risk for the same spread. Repeat calibration under alternative recovery assumptions."
       ],
       [
-        "Bounds constrain fitted hazards",
-        "Record active constraints. Investigate quotes for which no admissible root exists."
+        "Linear extrapolation can imply negative survival",
+        "The curve rejects survival probabilities outside $[0,1]$. Extend the calibration maturities before pricing beyond that boundary."
       ],
       [
         "Accrued premium is approximate",

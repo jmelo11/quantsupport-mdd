@@ -116,7 +116,7 @@
     ],
     "purpose": "The model estimates absolute short-rate volatilities from market option prices for use in callable bond valuation and simulation. The calibration report distinguishes the error of each individual fit from the repricing error when the complete volatility schedule is applied to the same instrument.",
     "contract": "The calibration instruments are caplets and European payer swaptions. A caplet fixes at the start of an accrual period and pays the positive excess of the rate over the strike at the end, scaled by the accrual fraction. A payer swaption gives the holder the right to pay fixed and receive floating on the underlying swap.",
-    "scope": "The one-factor Hull–White model uses fixed mean reversion. It converts Black or normal volatility quotes to prices and fits a constant short-rate volatility to each instrument separately. The resulting schedule can leave pricing errors because the procedure does not minimize an aggregate error across the basket.",
+    "scope": "At fixed mean reversion, one caplet or swaption per expiry determines a target factor variance. Successive variance increments determine the interval volatilities. The final schedule must reprice every target.",
     "inputs": [
       [
         "Initial curve",
@@ -155,16 +155,16 @@
         "For each instrument $i$, the weight $w_i$ converts the Black or Bachelier value into a market price. The solver varies constant short-rate volatility $\\sigma_i$ while holding $a$ fixed."
       ],
       [
-        "\\sigma_{\\mathrm{eff}}^2(T)=\\frac{\\int_0^T e^{-2a(T-u)}\\sigma^2(u)\\,du}{\\int_0^T e^{-2a(T-u)}\\,du}",
-        "The effective volatility reproduces the factor variance at expiry under the full schedule $\\sigma(u)$. The signed residual is the resulting model price less the market price."
+        "\\nu_i^2=\\frac{V_i-e^{-2a\\Delta_i}V_{i-1}}{H(\\Delta_i)},\\quad V_i=\\sigma_i^2H(T_i),\\quad H(t)=\\frac{1-e^{-2at}}{2a}",
+        "The interval volatility $\\nu_i$ applies from $T_{i-1}$ to $T_i$, with $\\Delta_i=T_i-T_{i-1}$ and $T_0=V_0=0$. The numerator removes variance carried from the previous expiry. At $a=0$, use $H(t)=t$."
       ]
     ],
     "steps": [
       "Select the basket, resolve strikes against forward rates and retrieve the volatilities. Translate each quote to a target price using its quotation convention.",
       "Fit each volatility by bisection on $[0.00000001,2]$ with a limit of 200 iterations and an absolute price tolerance of $10^{-12}$. Reject nonfinite results and failed fits.",
-      "Apply the first volatility from time zero and each later volatility from its own expiry. Integrate variance across intervals and compare individual and full-schedule prices with market targets."
+      "Recover positive incremental variances in expiry order. Reprice the entire basket. Reject a residual above $10^{-8}$ per unit of notional in absolute value."
     ],
-    "risk": "The procedure repeats each fit after increasing its input volatility by 0.000001. The Jacobian of fitted volatilities with respect to these inputs is diagonal. Interpolation distributes exposure across market quotes. This estimate holds strikes and curves fixed and excludes recalibration after curve changes. A final price can depend on several intervals.",
+    "risk": "Increase each input volatility by 0.000001 and refit its equivalent constant volatility. The chain rule maps the resulting variance sensitivity to the interval ending at that expiry and the next interval. Hold strikes and curves fixed. Interpolation distributes exposure across market quotes.",
     "example": {
       "setup": "A USD $1\\,000\\,000$ caplet expires in one year. The strike and forward rate are both 4%. Normal volatility is 0.01 per square root of a year, the accrual year fraction is 0.25 and the payment discount factor is 0.96. Calculate the target price.",
       "eq": "P_{\\mathrm{target}}=1\\,000\\,000\\cdot0.96\\cdot0.25\\cdot\\frac{0.01}{\\sqrt{2\\pi}}\\simeq957.46",
@@ -172,8 +172,8 @@
     },
     "limits": [
       [
-        "Independent fits can leave residuals under the full schedule.",
-        "Compare the final errors with bid–ask spreads. Require a joint fit if an error exceeds its approved tolerance."
+        "Two quotes at one expiry may imply different variances.",
+        "Select one instrument per expiry. Reject nonpositive incremental variance and review the quotes."
       ],
       [
         "Black requires positive forward rates and strikes. Input validation is incomplete.",
@@ -193,7 +193,7 @@
       [
         "src/models/hullwhite/hullwhitecalibration.rs",
         "calibration_reports_independent_and_final_schedule_prices",
-        "Checks individual fits, repricing differences under the full schedule and the weighting of earlier variance contributions."
+        "Checks all market targets under the independent fits and the final schedule, including the start of each interval."
       ]
     ],
     "monitor": "For each expiry, record the market price, the individual fit and the price under the full schedule. If the final residual exceeds the approved band, review basket selection, quotation conventions and mean reversion before using the schedule.",

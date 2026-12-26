@@ -158,7 +158,7 @@
     ],
     "steps": [
       "Build separate schedules for the two opposing legs. Calculate each fixed coupon as notional times the annual rate times the contractual accrual year fraction.",
-      "Load required historical fixings. For other periods, convert the ratio of projection factors using the index rate convention and add the contractual spread.",
+      "For valuation, exclude settled coupons before requesting fixings. Use published rates for past resets and index forwards for the rest. Add the contractual spread.",
       "Discount and convert outstanding cash flows. To solve for the par quote, hold the other flows fixed and divide the required value adjustment by the signed annuity of the selected leg."
     ],
     "risk": "Sensitivities measure the change in reporting currency per unit of each projection, discount or FX quote. Historical fixings remain fixed. Higher projected rates reduce the fixed-rate receiver’s value at unchanged discount factors. For a decimal rate, multiply the derivative by 0.0001 to estimate the effect of a one-basis-point increase.",
@@ -173,8 +173,8 @@
         "For other conventions, verify the equivalent simple rate for each period. Exclude trades the model cannot represent."
       ],
       [
-        "Fixing requests may include coupons that have already settled.",
-        "A missing past fixing can prevent valuation of the remaining flows. Check the full history before pricing."
+        "Historical reports require additional observations.",
+        "Supply past fixings for settled coupons in full cash flow reports or overlapping accrual periods."
       ],
       [
         "Several curves in one currency can make discounting ambiguous.",
@@ -313,7 +313,7 @@
       "BasisSwap"
     ],
     "purpose": "Asset and liability managers can measure the cost of switching between two floating indexes in the same currency. The model calculates net value in the reporting currency, the par spread on the selected leg and the risk attributable to each curve.",
-    "contract": "One party pays interest linked to one index and receives interest linked to another. Each leg can have a different spread, accrual year fraction and payment frequency. The choice of pay and receive indexes determines the direction of the trade. Principal flows on the two legs offset when amounts, dates and discount factors match.",
+    "contract": "One party pays interest linked to one index and receives interest linked to another. Each leg can have a different spread, accrual year fraction and payment frequency. Leg names describe the long position. A short position reverses both legs. Principal flows on the two legs offset when amounts, dates and discount factors match.",
     "scope": "The contract covers one currency and uses one observed or projected rate per coupon. Selecting an overnight index in the basis swap builder does not activate daily compounding. Cross-currency swaps require a separate treatment.",
     "inputs": [
       [
@@ -342,7 +342,7 @@
         "Confirm that the policy selects an unambiguous discount curve for each leg."
       ]
     ],
-    "conventions": "The first leg, indexed zero, pays. The second receives. Both default to quarterly payments and zero spreads. For a trade built from a basis quote, the first index carries the quoted spread on the pay leg and the second is received. Historical fixings apply to observations before the valuation date when enabled.",
+    "conventions": "For a long trade leg zero pays and leg one receives. Both default to quarterly payments and zero spreads. For a trade built from a basis quote, the first index carries the quoted spread on the pay leg and the second is received. Historical fixings apply to observations before the valuation date when enabled.",
     "assumptions": "Each projection curve represents the term structure of its own index. The difference between the two rates may vary by tenor. Spreads enter each coupon linearly and the collateral agreement determines the applicable discounting policy.",
     "math": [
       [
@@ -375,8 +375,8 @@
     },
     "limits": [
       [
-        "The pay and receive indexes determine trade direction.",
-        "Changing only the position flag does not reverse the legs. Reconcile each cash flow with the confirmation."
+        "Leg names remain fixed for short positions.",
+        "Reconcile cash flow signs against the confirmation. Reversing the position and also exchanging the leg terms can cancel the intended reversal."
       ],
       [
         "The default quarterly frequency may differ from the index tenor.",
@@ -545,7 +545,7 @@
       [
         "Black volatility",
         "Annualized lognormal volatility in decimal units by fixing date and strike on the index surface.",
-        "Check quote type, surface coverage and the positivity of the forward and strike."
+        "Check quote type, surface coverage and nonnegative forward and strike."
       ]
     ],
     "conventions": "With historical fixings enabled, a past fixing requires a published rate. The engine projects today’s fixing. In either case it discounts intrinsic value. Payments due today are included and earlier payments are excluded. The index day count determines time to fixing and the coupon day count scales the payoff.",
@@ -565,12 +565,12 @@
       ],
       [
         "V_{\\mathrm{fixed}}=N\\tau_cD\\max\\{\\eta(L-K),0\\}",
-        "For a fixing on or before valuation, $L$ is the rate used for settlement. The same intrinsic value formula applies with $L=F$ when volatility is zero."
+        "For a fixing on or before valuation, $L$ is the settlement rate. For future fixings use $L=F$ when volatility, forward or strike is zero."
       ]
     ],
     "steps": [
       "Obtain the observed or projected rate under the index convention. Resolve an absolute strike, an at-the-money strike equal to the rate or a proportional offset from it.",
-      "For a future fixing, query the lognormal surface at the fixing date and resolved strike. Evaluate the option or use intrinsic value when volatility is zero.",
+      "For a future fixing, reject negative forwards or strikes. Use intrinsic value at zero. Otherwise query the lognormal surface and apply the formula for positive volatility.",
       "Apply the coupon year fraction and the payment discount factor. Scale by notional and trade direction once, then convert the result to the reporting currency."
     ],
     "risk": "Automatic differentiation measures curve, FX and volatility risk in reporting currency per unit of each quote. The resolved strike stays fixed during differentiation. Multiply vega per unit of decimal volatility by 0.01 for a one-percentage-point change. Selling the option reverses the signs of value and risk.",
@@ -581,8 +581,8 @@
     },
     "limits": [
       [
-        "The unshifted lognormal formula requires a positive forward and strike.",
-        "Exclude nonpositive inputs from this specification and assess an appropriate validated alternative."
+        "Unshifted Black excludes negative forwards and strikes.",
+        "Check the domain before pricing. At a zero forward or strike, use the limiting payoff and verify finite risk."
       ],
       [
         "A normal volatility quote is incompatible with the required surface.",
@@ -721,7 +721,7 @@
     ],
     "purpose": "The derivatives desk can estimate the cost of securing the right to a fixed rate for future borrowing or investment. The model calculates the premium in the reporting currency, risk by curve and, with calibrated parameters, sensitivity to the volatility quotes used in calibration.",
     "contract": "The holder decides on one exercise date whether to enter a swap at the strike rate. A payer swaption gives the right to pay fixed and receive floating. A receiver swaption gives the opposite right. Upon exercise, the seller must take the other side. The option expiry precedes the final payment of the underlying swap.",
-    "scope": "The model covers a European option on a standard single-currency, constant-notional swap starting at exercise. Replication uses the fixed coupons and a final unit of principal. Multiple exercise dates and cash settlement based on a market annuity are outside scope.",
+    "scope": "The model covers physically settled European options on constant-notional swaps in one currency. The swap starts at or after exercise. Floating coupons require a simple interest index and pay at accrual end. Compounded indices and cash settlement are excluded.",
     "inputs": [
       [
         "Trade terms",
@@ -731,7 +731,7 @@
       [
         "Underlying schedule",
         "Expiry, swap start, maturity, payment dates and fixed-leg day count from the confirmation.",
-        "Verify start at exercise, subsequent payment dates and constant notional."
+        "Verify swap start on or after exercise, payment dates and constant notional."
       ],
       [
         "Curves and FX",
@@ -750,29 +750,29 @@
       ]
     ],
     "conventions": "Model time starts on the projection curve reference date. The calibration day count takes precedence, followed by the projection curve and index conventions. Fixed coupons retain their own accrual day counts. The engine rejects expiry before the reference date and uses intrinsic value on the exercise date.",
-    "assumptions": "The short rate follows a Gaussian process with constant mean reversion and deterministic volatility. Positive payment weights make the coupon bond price decrease with the short rate. This monotonicity yields the unique exercise threshold required by Jamshidian decomposition.",
+    "assumptions": "The Gaussian short rate has constant mean reversion and deterministic volatility. The ratio of projected to collateralized gross returns is fixed for each period. Decomposition requires a single exercise threshold.",
     "math": [
       [
-        "u_T=\\int_0^T \\sigma^2(t)e^{-2a(T-t)}\\,dt,\\qquad B_i=\\frac{1-e^{-a(T_i-T)}}{a}",
-        "Short-rate variance $u_T$ at expiry $T$ integrates all volatility intervals with mean reversion $a$. The standard deviation of the log forward price of bond $i$ is $B_i\\sqrt{u_T}$."
+        "u_T=\\int_0^T \\sigma^2(t)e^{-2a(T-t)}\\,dt,\\qquad B_i=\\frac{e^{-a(S-T)}-e^{-a(T_i-T)}}{a}",
+        "At expiry $T$, $u_T$ is state variance and $B_i$ the relative bond loading. The swap starts at $S$ and pays at $T_i$. Mean reversion is $a$."
       ],
       [
-        "P_i(r)=A_i e^{-B_i r},\\qquad c_i=K\\tau_i+\\mathbf{1}_{i=n}",
-        "The bond price at exercise depends on short rate $r$. The coefficient $A_i$ reflects the initial curve and variance. Each weight includes simple interest $K\\tau_i$. The last also includes principal."
+        "b_j=\\frac{P_f(S_j)D(E_j)}{P_f(E_j)D(S_j)},\\qquad C_j=b_jP(S_j)-P(E_j)",
+        "Projection factors $P_f$ and discount factors $D$ set each basis ratio. At exercise the floating coupon over $[S_j,E_j]$ is worth $C_j$ in discount bonds $P$, for matching accrual conventions."
       ],
       [
-        "\\sum_i c_iP_i(r^*)=1,\\qquad X_i=P_i(r^*)",
-        "At the critical rate $r^*$, the coupon bond is worth one unit at exercise. Each zero-coupon bond price at that threshold becomes the strike $X_i$ of a separate bond option."
+        "R_i(x)=\\frac{D(T_i)}{D(S)}e^{-B_i x-B_i^2u_T/2},\\qquad \\sum_i c_i R_i(x^*)=c_0",
+        "Net fixed less floating bond weights by date. Write the start weight as $-c_0$. Under the start measure, bond ratios $R_i$ depend on a centered Gaussian state $x$. Exercise switches at $x^*$."
       ],
       [
-        "V=sN\\sum_i c_i\\,\\mathcal{O}_i(X_i)",
-        "Under a single curve, a payer swaption is a weighted sum of bond puts and a receiver swaption a sum of calls. Notional $N$ and the long or short sign $s$ scale the value."
+        "V=sN\\sum_i c_i\\,\\mathcal{O}_i\\!\\left(R_i(x^*)\\right)",
+        "Price puts for a payer and calls for a receiver, using the start bond as numeraire. Scale by notional $N$ and position sign $s$. At zero variance, take the positive part of the signed swap value."
       ]
     ],
     "steps": [
-      "Use fixed parameters or fit a constant volatility to each calibration instrument and build a piecewise schedule. Integrate variance to expiry and check pricing residuals under the final schedule.",
-      "Construct the bond coefficients, bracket the critical rate and solve by bisection. Differentiate the exercise equation implicitly to capture the sensitivity of the root.",
-      "Price each bond option. For separate discounting, apply the payment-date ratio of discount to projection factors. Sum with weights, then apply notional, position sign and currency conversion."
+      "Use fixed volatility or recover interval variances from successive expiry fits. Reprice the calibration basket and integrate variance to expiry.",
+      "Combine fixed coupons and projected floating payments by date. Bracket the exercise threshold, solve by bisection and differentiate the equation implicitly.",
+      "Price bond options on the discount curve. Sum their weighted values and apply notional, position sign and currency conversion."
     ],
     "risk": "Derivatives measure curve, FX and volatility exposure in reporting currency per unit of each quote. Selling reverses the sign. Calibration risk includes the response of interval volatilities to option quotes. It excludes changes in those parameters due to curve moves or changes in strikes derived from the curve.",
     "example": {
@@ -782,16 +782,16 @@
     },
     "limits": [
       [
-        "Independent fits by expiry can leave residuals under the combined schedule.",
-        "Reprice the instruments using the final variance and review the calibration basket if errors are material."
+        "Interval variances must be positive in calibration.",
+        "Review inconsistent expiry quotes and verify final repricing errors against approved tolerances."
       ],
       [
-        "The two-curve adjustment is deterministic and does not model changes in the basis.",
+        "The forward basis is deterministic.",
         "Volatile basis spreads can distort the price. Compare with an independent multicurve valuation."
       ],
       [
-        "Negative coupons or a deferred swap start can invalidate the single-threshold replication.",
-        "Restrict use to standard swaps. Check monotonicity and refer exceptions to a suitable alternative method."
+        "Signed weights can yield multiple exercise thresholds.",
+        "Verify a single crossing. If this fails, value the entire swap payoff by direct integration."
       ]
     ],
     "checks": [
@@ -824,7 +824,7 @@
     ],
     "purpose": "The rates desk can value a single-period interest rate hedge under a specified short-rate model. The output is the present value of the caplet or floorlet in the reporting currency and its exposure to curves and spot exchange rates at fixed model parameters.",
     "contract": "The caplet buyer receives the positive excess of the fixing over the strike. The floorlet buyer receives the positive excess of the strike over the fixing. Both amounts scale with notional and the coupon accrual year fraction. The buyer receives any amount due on the contractual payment date. The seller owes the same amount.",
-    "scope": "The model covers a European option on a simple period rate with constant mean reversion and volatility. It represents a caplet as a put and a floorlet as a call on a zero-coupon bond. The pricing routine takes both parameters as inputs and does not calibrate them.",
+    "scope": "The model covers European options on simple interest rates at constant mean reversion and volatility. For future fixings it rejects compounded indices. A caplet is a bond put and a floorlet a bond call. The pricer takes both parameters as inputs.",
     "inputs": [
       [
         "Contract terms",
@@ -838,7 +838,7 @@
       ],
       [
         "Rates and fixings",
-        "Published historical rates and projection factors at accrual start, accrual end and payment.",
+        "Historical fixings and projection factors at accrual start and end.",
         "Check fixing availability, positive factors and coverage through payment."
       ],
       [
@@ -852,30 +852,30 @@
         "Verify the collateral policy and the direction of any currency conversion."
       ]
     ],
-    "conventions": "A fixing on or before valuation triggers discounted intrinsic value. With historical fixings enabled the engine uses past observations and projects today’s rate. For future fixings, bond option expiry is the accrual start and bond maturity is the payment date. The index day count measures both times from valuation.",
-    "assumptions": "The short rate follows a mean-reverting Gaussian process. The bond option identity assumes a single curve, simple interest, fixing at accrual start and payment at accrual end. A separate payment curve introduces a deterministic adjustment to the single-curve value.",
+    "conventions": "Past fixings use observations when enabled. Today’s fixing is projected. Both use discounted intrinsic value. For future fixings, expiry $F$ falls on or before accrual start $T$. Accrual ends at $S$ and payment occurs at $U$. Times follow the index day count.",
+    "assumptions": "The Gaussian short rate has constant mean reversion and volatility. The fixing sets the simple interest rate for the accrual period. A deterministic basis permits separate discounting. The payment measure accounts for delayed settlement.",
     "math": [
       [
-        "g=1+\\tau_iK,\\qquad K_P=\\frac{1}{g}",
-        "The index year fraction $\\tau_i$ and strike rate $K$ define the repayment factor $g$. Its reciprocal $K_P$ is the strike per unit of bond principal. Both factors must be positive."
+        "g=1+\\tau_iK,\\quad v_X=\\frac{\\sigma_r}{a}(e^{-a(T-F)}-e^{-a(X-F)})\\sqrt{\\frac{1-e^{-2aF}}{2a}}",
+        "Fix at $F$ for accrual from $T$ to $S$, payable at $U$. For $X=S,U$, $v_X$ is the log bond ratio deviation at fixing. Here $a$ is mean reversion, $\\sigma_r$ rate volatility, $\\tau_i$ index accrual and $K$ strike."
       ],
       [
-        "v_H=\\frac{\\sigma_r}{a}\\left(1-e^{-a(S-T)}\\right)\\sqrt{\\frac{1-e^{-2aT}}{2a}}",
-        "$T$ is time to accrual start and $S$ time to payment. With mean reversion $a$ and short-rate volatility $\\sigma_r$, $v_H$ is the standard deviation of the log forward bond price."
+        "G=\\frac{P(T)}{P(S)}\\exp\\!\\left[v_S(v_S-v_U)\\right]",
+        "The payment measure gives expected gross return $G$. Projection factors $P$ span the accrual only. The covariance adjustment is one when payment coincides with accrual end."
       ],
       [
-        "d_1=\\frac{\\ln[gP(S)/P(T)]}{v_H}+\\frac{v_H}{2},\\qquad d_2=d_1-v_H",
-        "$P(T)$ and $P(S)$ are projection curve factors. The log ratio compares the forward bond price with $K_P$. The formula applies for positive $v_H$."
+        "d_1=\\frac{\\ln(g/G)}{v_S}+\\frac{v_S}{2},\\qquad d_2=d_1-v_S",
+        "For $v_S>0$, compare the repayment factor with the adjusted return. The accrual bond determines volatility even when payment is delayed."
       ],
       [
-        "V=N\\frac{\\tau_c}{\\tau_i}\\eta\\left[P(T)\\Phi(-\\eta d_2)-gP(S)\\Phi(-\\eta d_1)\\right]",
-        "For a long caplet set $\\eta=1$ and for a long floorlet $\\eta=-1$. The ratio of coupon to index year fractions scales the bond option value. $\\Phi$ is the standard normal cumulative distribution."
+        "V=N\\frac{\\tau_c}{\\tau_i}D(U)\\eta\\left[G\\Phi(-\\eta d_2)-g\\Phi(-\\eta d_1)\\right]",
+        "For notional $N$ and coupon fraction $\\tau_c$, discount at payment with $D(U)$. Use $\\eta=1$ for a caplet and $-1$ for a floorlet. $\\Phi$ is the standard normal cumulative distribution."
       ]
     ],
     "steps": [
       "Discard payments before valuation. Resolve the rate and strike using the index convention. For a known fixing, a fixing due today or zero volatility, discount the intrinsic payoff.",
-      "For a future fixing, compute the bond strike and total volatility. Value the put or call with the projection curve and adjust for the contractual coupon year fraction.",
-      "If discounting differs, multiply by the payment discount factor divided by the projection factor at payment. Apply the trade direction, notional and any spot FX conversion once."
+      "For a future fixing, calculate bond volatility at accrual end and at payment. Adjust the projected return for the payment measure and evaluate the option.",
+      "Discount at the contractual payment date. Scale by the coupon to index accrual ratio, notional, position sign and any spot FX conversion."
     ],
     "risk": "Automatic differentiation reports the change in reporting currency per unit of each curve and FX quote. The strike, mean reversion and volatility remain fixed. Selling reverses all signs. The reported risk excludes model parameter sensitivities and any effect of recalibration. Assess those exposures by repricing with revised parameters.",
     "example": {
@@ -885,12 +885,12 @@
     },
     "limits": [
       [
-        "The bond option expires at accrual start even if the contractual fixing occurs earlier.",
-        "A fixing lag can overstate time to exercise. Quantify the effect with a model that observes the contractual fixing date."
+        "Future fixings must occur by accrual start.",
+        "Check the reset schedule. Rates fixed in arrears require a separate valuation model."
       ],
       [
-        "Bond maturity follows payment even when payment lags accrual end.",
-        "A payment delay can change the implied underlying return. Check the effect against a model that discounts the delayed payoff separately."
+        "The delay adjustment uses one Gaussian factor.",
+        "For long lags, check sensitivity to volatility and verify the deterministic limit with the original accrual dates."
       ],
       [
         "The adjustment for a second curve holds the discount-to-projection ratio deterministic.",

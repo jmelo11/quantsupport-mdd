@@ -187,7 +187,7 @@ def calibration(report):
         "26",
         "Repricing with the final schedule",
         "Keep the same dates, quotes and strike. Revalue each contract with integrated variance from the assembled schedule. Apply a proposed materiality limit of 0.1 bp of notional, or USD 10 per million, to each expiry.",
-        "The second volatility begins at the one-year reset. Earlier variance determines that price. Restrict exact-fit use pending joint calibration or a documented residual allowance and retest.",
+        "Each interval starts at the preceding reset. The variance carried from that date plus the new interval variance must reproduce the target at the next expiry. Check every residual after assembly.",
         comparison("schedule", 10),
     )
 

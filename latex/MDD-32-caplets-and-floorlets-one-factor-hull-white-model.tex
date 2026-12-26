@@ -11,33 +11,33 @@ The rates desk can value a single-period interest rate hedge under a specified s
 \modelsection{Economic description}
 The caplet buyer receives the positive excess of the fixing over the strike. The floorlet buyer receives the positive excess of the strike over the fixing. Both amounts scale with notional and the coupon accrual year fraction. The buyer receives any amount due on the contractual payment date. The seller owes the same amount.
 \modelsection{Scope of implementation}
-The model covers a European option on a simple period rate with constant mean reversion and volatility. It represents a caplet as a put and a floorlet as a call on a zero-coupon bond. The pricing routine takes both parameters as inputs and does not calibrate them.
+The model covers European options on simple interest rates at constant mean reversion and volatility. For future fixings it rejects compounded indices. A caplet is a bond put and a floorlet a bond call. The pricer takes both parameters as inputs.
 \modelsection{Model assumptions}
-The short rate follows a mean-reverting Gaussian process. The bond option identity assumes a single curve, simple interest, fixing at accrual start and payment at accrual end. A separate payment curve introduces a deterministic adjustment to the single-curve value.
+The Gaussian short rate has constant mean reversion and volatility. The fixing sets the simple interest rate for the accrual period. A deterministic basis permits separate discounting. The payment measure accounts for delayed settlement.
 \division
-\revisionnote{\nolinkurl{CapletFloorlet}}{32a57a7d1b445c1809a982e68e9ef58b55e3a3fe}
+\revisionnote{\nolinkurl{CapletFloorlet}}{cf113f7fb3a077482f9bd4e3616cb0431cce926f}
 \nextpage
 \supertitle{Methodology}
 \section{Mathematical specification}
 \begin{equation}
-  g=1+\tau_iK,\qquad K_P=\frac{1}{g}
+  g=1+\tau_iK,\quad v_X=\frac{\sigma_r}{a}(e^{-a(T-F)}-e^{-a(X-F)})\sqrt{\frac{1-e^{-2aF}}{2a}}
 \end{equation}
-The index year fraction $\tau_i$ and strike rate $K$ define the repayment factor $g$. Its reciprocal $K_P$ is the strike per unit of bond principal. Both factors must be positive.
+Fix at $F$ for accrual from $T$ to $S$, payable at $U$. For $X=S,U$, $v_X$ is the log bond ratio deviation at fixing. Here $a$ is mean reversion, $\sigma_r$ rate volatility, $\tau_i$ index accrual and $K$ strike.
 \division
 \begin{equation}
-  v_H=\frac{\sigma_r}{a}\left(1-e^{-a(S-T)}\right)\sqrt{\frac{1-e^{-2aT}}{2a}}
+  G=\frac{P(T)}{P(S)}\exp\!\left[v_S(v_S-v_U)\right]
 \end{equation}
-$T$ is time to accrual start and $S$ time to payment. With mean reversion $a$ and short-rate volatility $\sigma_r$, $v_H$ is the standard deviation of the log forward bond price.
+The payment measure gives expected gross return $G$. Projection factors $P$ span the accrual only. The covariance adjustment is one when payment coincides with accrual end.
 \division
 \begin{equation}
-  d_1=\frac{\ln[gP(S)/P(T)]}{v_H}+\frac{v_H}{2},\qquad d_2=d_1-v_H
+  d_1=\frac{\ln(g/G)}{v_S}+\frac{v_S}{2},\qquad d_2=d_1-v_S
 \end{equation}
-$P(T)$ and $P(S)$ are projection curve factors. The log ratio compares the forward bond price with $K_P$. The formula applies for positive $v_H$.
+For $v_S>0$, compare the repayment factor with the adjusted return. The accrual bond determines volatility even when payment is delayed.
 \division
 \begin{equation}
-  V=N\frac{\tau_c}{\tau_i}\eta\left[P(T)\Phi(-\eta d_2)-gP(S)\Phi(-\eta d_1)\right]
+  V=N\frac{\tau_c}{\tau_i}D(U)\eta\left[G\Phi(-\eta d_2)-g\Phi(-\eta d_1)\right]
 \end{equation}
-For a long caplet set $\eta=1$ and for a long floorlet $\eta=-1$. The ratio of coupon to index year fractions scales the bond option value. $\Phi$ is the standard normal cumulative distribution.
+For notional $N$ and coupon fraction $\tau_c$, discount at payment with $D(U)$. Use $\eta=1$ for a caplet and $-1$ for a floorlet. $\Phi$ is the standard normal cumulative distribution.
 \modelsection{Worked example}
 A long USD 1,000,000 caplet fixes in one year and pays at 1.5 years. Both year fractions are 0.5. The strike is 5\%. A single curve gives factors of 0.975 and 0.95 at fixing and payment. Annual mean reversion is 0.10 and short-rate volatility is 0.01 per square root of a year.
 \begin{equation*}
@@ -57,18 +57,18 @@ The bond put has $d_1\approx-0.27398$ and $d_2\approx-0.27862$. After scaling by
 \midrule
 Contract terms & Notional in contract currency, position direction, caplet or floorlet and decimal strike. & Check the option type separately from the holder’s long or short position. \\[3pt]
 Dates and day counts & Fixing, accrual start and end, payment and the index and coupon day-count conventions. & Check the accrual fractions and any differences between fixing, accrual and payment dates. \\[3pt]
-Rates and fixings & Published historical rates and projection factors at accrual start, accrual end and payment. & Check fixing availability, positive factors and coverage through payment. \\[3pt]
+Rates and fixings & Historical fixings and projection factors at accrual start and end. & Check fixing availability, positive factors and coverage through payment. \\[3pt]
 Short-rate parameters & Annual mean reversion and absolute short-rate volatility per square root of a year. & Require finite parameters, positive mean reversion and nonnegative volatility. \\[3pt]
 Discounting and FX & Discount factor at payment and any spot exchange rate required for reporting. & Verify the collateral policy and the direction of any currency conversion. \\[3pt]
 \bottomrule
 \end{tabularx}\par\endgroup
 \modelsection{Conventions}
-A fixing on or before valuation triggers discounted intrinsic value. With historical fixings enabled the engine uses past observations and projects today’s rate. For future fixings, bond option expiry is the accrual start and bond maturity is the payment date. The index day count measures both times from valuation.
+Past fixings use observations when enabled. Today’s fixing is projected. Both use discounted intrinsic value. For future fixings, expiry $F$ falls on or before accrual start $T$. Accrual ends at $S$ and payment occurs at $U$. Times follow the index day count.
 \modelsection{Calculation procedure}
 \begin{enumerate}
 \item Discard payments before valuation. Resolve the rate and strike using the index convention. For a known fixing, a fixing due today or zero volatility, discount the intrinsic payoff.
-\item For a future fixing, compute the bond strike and total volatility. Value the put or call with the projection curve and adjust for the contractual coupon year fraction.
-\item If discounting differs, multiply by the payment discount factor divided by the projection factor at payment. Apply the trade direction, notional and any spot FX conversion once.
+\item For a future fixing, calculate bond volatility at accrual end and at payment. Adjust the projected return for the payment measure and evaluate the option.
+\item Discount at the contractual payment date. Scale by the coupon to index accrual ratio, notional, position sign and any spot FX conversion.
 \end{enumerate}
 \modelsection{Sensitivities and interpretation}
 Automatic differentiation reports the change in reporting currency per unit of each curve and FX quote. The strike, mean reversion and volatility remain fixed. Selling reverses all signs. The reported risk excludes model parameter sensitivities and any effect of recalibration. Assess those exposures by repricing with revised parameters.
@@ -80,26 +80,26 @@ Automatic differentiation reports the change in reporting currency per unit of e
 \toprule
 \textbf{Limitation} & \textbf{Impact and proposed control} \\
 \midrule
-The bond option expires at accrual start even if the contractual fixing occurs earlier. & A fixing lag can overstate time to exercise. Quantify the effect with a model that observes the contractual fixing date. \\[3pt]
-Bond maturity follows payment even when payment lags accrual end. & A payment delay can change the implied underlying return. Check the effect against a model that discounts the delayed payoff separately. \\[3pt]
+Future fixings must occur by accrual start. & Check the reset schedule. Rates fixed in arrears require a separate valuation model. \\[3pt]
+The delay adjustment uses one Gaussian factor. & For long lags, check sensitivity to volatility and verify the deterministic limit with the original accrual dates. \\[3pt]
 The adjustment for a second curve holds the discount-to-projection ratio deterministic. & Stochastic basis risk is omitted. Compare with an independent multicurve price when basis volatility is material. \\[3pt]
 \bottomrule
 \end{tabularx}\par\endgroup
 \modelsection{Implementation tests}
 The following tests passed on the source revision identified on page~1.
-\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/rates/closedformhullwhitecapletpricer.rs\#L212}{caplet_and_floorlet_match_scalar_hull_white_bond_options}{Compares caplet and floorlet prices with scalar Hull–White zero-coupon bond option values.}
-\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/rates/closedformhullwhitecapletpricer.rs\#L240}{hw_caplet_sensitivities_bump_and_reprice}{Compares a caplet’s curve sensitivity with a central difference from repricing under a flat rate perturbation.}
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/pricers/rates/closedformhullwhitecapletpricer.rs\#L237}{caplet_and_floorlet_match_scalar_hull_white_bond_options}{Compares caplet and floorlet prices with scalar Hull–White zero-coupon bond option values.}
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/pricers/rates/closedformhullwhitecapletpricer.rs\#L367}{hw_caplet_sensitivities_bump_and_reprice}{Compares a caplet’s curve sensitivity with a central difference from repricing under a flat rate perturbation.}
 \modelsection{Ongoing monitoring}
 At each parameter update, check caplet–floorlet parity for standard contracts and compare curve sensitivities with central differences. If a residual breaches the approved tolerance, review the payment convention, day counts, model parameters and discount adjustment before release.
 \modelsection{Implementation references}
-\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/instruments/rates/capletfloorlet.rs}{src/instruments/rates/capletfloorlet.rs}
-\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/rates/optionlet.rs}{src/pricers/rates/optionlet.rs}
-\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/rates/closedformhullwhitecapletpricer.rs}{src/pricers/rates/closedformhullwhitecapletpricer.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/instruments/rates/capletfloorlet.rs}{src/instruments/rates/capletfloorlet.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/pricers/rates/optionlet.rs}{src/pricers/rates/optionlet.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/pricers/rates/closedformhullwhitecapletpricer.rs}{src/pricers/rates/closedformhullwhitecapletpricer.rs}
 \division
 \reviewnote
 \nextpage
 \supertitle{Quantitative evidence}
-\section{Validation results}
+\section{Financial reasonableness tests}
 \textbf{8 of 8 comparisons passed.} Each test passes if $|\text{observed}-\text{reference}|$ is at most the stated absolute limit in the row's unit. Values are rounded for display only.
 \division
 \textbf{32-A\quad Independent price and parity}\par
@@ -161,6 +161,37 @@ Response & Align fixing and payment dates, the two curve inputs and the bond vol
 \end{tabularx}\par\endgroup
 \division
 \par\smallskip\hrule height .35pt\vspace{5pt}
-{\footnotesize\textit{Run.} 2026-12-26 UTC. Rust \texttt{32a57a7d1b} and Python bindings \href{https://github.com/jmelo11/quantsupport-python/tree/ed8c7afdadb36cda63a17c3557162fb9072a579e}{\texttt{ed8c7afdad}}.\par
+{\footnotesize\textit{Run.} 2026-12-26 UTC. Rust \texttt{cf113f7fb3} and Python bindings \href{https://github.com/jmelo11/quantsupport-python/tree/4c3f0dfbd60634fb48c2dd19f7bb82d88a17aac0}{\texttt{4c3f0dfbd6}}.\par
 \textit{Test code.} \nolinkurl{validation/rates.py#rate_options}\quad \nolinkurl{validation/rates.py#option_stress}\par}
+\nextpage
+\supertitle{Change control}
+\section{Regression and acceptance review}
+{\small Prior values use Rust \texttt{32a57a7d} and Python bindings \texttt{ed8c7afd}. Current values use the revisions on page 6. The test IDs and decision limits on page 5 apply to both runs. New rows have no prior measurement.\par}
+\division
+\textbf{Product and model results}\par\smallskip
+\begingroup\footnotesize\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\linewidth}{@{}lYlrrll@{}}
+\toprule ID & Test & Unit & Prior value & Current value & Prior & Now \\ \midrule
+32-A1 & Caplet & USD & $855.5567$ & $855.5567$ & PASS & PASS \\
+32-A2 & Floorlet & USD & $939.0425$ & $939.0425$ & PASS & PASS \\
+32-A3 & Parity portfolio & USD & $-83.4858$ & $-83.4858$ & PASS & PASS \\
+32-A4 & ACT/365 coupon & USD & $843.8368$ & $843.8368$ & PASS & PASS \\
+32-B1 & Zero volatility, floor & USD & $83.4858$ & $83.4858$ & PASS & PASS \\
+32-B2 & Triple volatility & USD & $2648.502$ & $2648.502$ & PASS & PASS \\
+32-B3 & Strike 3\% & USD & $2452.026$ & $2452.026$ & PASS & PASS \\
+32-B4 & SOFR & USD/bp & $11.27117$ & $11.27117$ & PASS & PASS \\
+\bottomrule\end{tabularx}\par\endgroup
+\division
+\textbf{Additional contract and boundary checks}\par\smallskip
+\begingroup\footnotesize\setlength{\tabcolsep}{3.8pt}\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\linewidth}{@{}lYYll@{}}
+\toprule ID & Scenario & Acceptance criterion & Prior & Now \\ \midrule
+R50 & 89-day caplet, two-day payment lag, volatility 1e-8 & PV within USD 1e-5 of the deterministic USD 2,268.247450 & FAIL & PASS \\[3pt]
+R51 & 89-day caplet, two-day payment lag, zero volatility & PV within USD 1e-5 of the deterministic USD 2,268.247450 & PASS & PASS \\[3pt]
+R57 & 89-day caplet paid at accrual end, volatility 1e-8 & PV within USD 1e-5 of the deterministic USD 2,268.744654 & PASS & PASS \\[3pt]
+\bottomrule\end{tabularx}\par\endgroup
+\division
+{\small\textit{Decision.} All 11 listed checks passed on the current build. The decision covers the tested inputs. Approval requires the independent review described on page 6.\par}
+\smallskip\hrule\smallskip
+{\footnotesize\textit{Traceability.} Match each ID to the input assumptions and executable test in \nolinkurl{evidence/validation.csv} or \nolinkurl{evidence/reasonableness.csv}. A shared regression counts once in the register.\par}
 \end{document}

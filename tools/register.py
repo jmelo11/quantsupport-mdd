@@ -5,7 +5,16 @@ import subprocess
 from collections import Counter
 
 import fitz
-from results import GROUPS, RUN, measurement_table, observations
+from results import (
+    BASELINE,
+    GROUPS,
+    REGRESSIONS,
+    RUN,
+    history_table,
+    measurement_table,
+    observations,
+    scenario_table,
+)
 
 from build import LATEX, ROOT, TITLES, prose
 
@@ -13,6 +22,9 @@ NAME = "Validation-register"
 OUTPUT = ROOT / "evidence"
 TESTS = [row for key in GROUPS for row in observations(key)]
 EXCEPTIONS = [row for row in TESTS if row["result"] == "FAIL"]
+
+RETESTS = [row for row in TESTS if BASELINE.get(row["id"], {}).get("result") == "FAIL"]
+BATCHES = [REGRESSIONS[i : i + 10] for i in range(0, len(REGRESSIONS), 10)]
 
 CHECKLIST = {
     "Contract terms and position direction": "Reconstruct legs, principal, payment dates, multipliers and direction. Reverse positions and isolate the effect of leg ordering.",
@@ -31,11 +43,12 @@ CHECKLIST = {
 def opening():
     count = len(TESTS)
     total_failures = len(EXCEPTIONS)
-    affected = len({row["id"][:2] for row in EXCEPTIONS})
+    passed = sum(r["result"] == "PASS" for r in REGRESSIONS)
+    repaired = sum(r["baseline"] == "FAIL" and r["result"] == "PASS" for r in REGRESSIONS)
     return [
         r"\documentclass[12pt,a4paper]{article}",
         r"\input{preamble}",
-        r"\newcommand{\docnumber}{0.3}",
+        r"\newcommand{\docnumber}{0.4}",
         r"\newcommand{\doctype}{Validation register}",
         r"\newcommand{\shorttitle}{Model validation tests}",
         r"\hypersetup{pdftitle={QuantSupport | Validation tests and measured results}}",
@@ -43,20 +56,20 @@ def opening():
         r"\pdfbookmark[1]{Review outcome}{review}",
         r"\paperheading{Model validation tests}{Test inventory and measured results}",
         r"\section*{Review outcome}",
-        rf"\textbf{{{count - total_failures} of {count} comparisons passed.}} {total_failures} exceptions affect {affected} documents. The scope covers 37 model documents and one equity futures contract specification. All market scenarios are synthetic.",
+        rf"\textbf{{{count - total_failures} of {count} numerical checks and {passed} of {len(REGRESSIONS)} regression tests passed.}} The scope covers 37 model papers and one contract specification. All cases use synthetic data.",
         r"\division",
-        r"\textbf{Open exceptions}\par\smallskip",
-        measurement_table(EXCEPTIONS, prose),
-        r"\textit{Flag.} One means the Python interface delivered the expected native price. Zero records an unsuccessful valuation.",
+        r"\textbf{Retest of prior exceptions}\par\smallskip",
+        history_table(RETESTS, prose),
+        r"\textit{Prior build.} Rust \texttt{32a57a7d} and Python \texttt{ed8c7afd}. A flag of one confirms that the Python call premium matched the Rust price.",
         r"\division",
-        r"\textbf{04-A2\quad Basis swap direction}\par",
-        r"Changing the Python position to \texttt{PayShort} preserves the original cash flow direction. Interchanging the named legs and moving the spread reverses the value. Reconcile confirmations by leg and resolve the interface contract before relying on position reversal.",
+        r"\textbf{Direction and interface checks}\par",
+        r"04-A2 reverses a basis swap without changing the contractual indices. The required sign is negative for the short position. For 20-B3 through 20-B5 the FX pair must reach the native pricer. The tests cover the long call, short call and long put.",
         r"\division",
-        r"\textbf{20-B3\quad European FX option}\par",
-        r"The native call and put agree with the analytical benchmark. The Python builder supplies the currencies but omits the required pair. Pricing stops before valuation. Restrict this route until a call and a put reproduce the native premiums.",
+        r"\textbf{Expiry variance and repricing}\par",
+        r"26-B2 and 26-B3 use the entire Hull--White volatility schedule. Each new interval contributes the variance required at its end after allowing for the variance carried forward. The maximum absolute error allowed is USD 10 per million.",
         r"\division",
-        r"\textbf{26-B2 and 26-B3\quad Hull--White calibration}\par",
-        r"All three single-expiry fits pass. The final schedule understates the one-year and eighteen-month premiums beyond the proposed USD 10 per million limit. Restrict exact-fit use and test a jointly fitted schedule against the same basket.",
+        r"\textbf{How to locate a test}\par",
+        rf"Pages 2--4 give the test families, decision rule and coverage map. Pages 5--23 show every price, risk and control measurement. The appendix on pages 24--{23 + len(BATCHES)} lists contract and boundary cases, including {repaired} previously failing tests that now pass. See page 7 of each paper for the change history.",
         r"\division",
         r"\reviewnote",
     ]
@@ -117,7 +130,9 @@ def protocol():
         r"\item Approve thresholds, investigate exceptions, document use restrictions and obtain independent validation. Record the owner, review date and retest evidence. The individual papers propose sampling and escalation rules.",
         r"\end{enumerate}",
         r"\division",
-        r"{\small\textit{Additional evidence.} 930 Rust library tests passed. The papers cite 75 distinct tests. All 39 worked-example calculations reconcile. These checks are outside the "
+        r"{\small\textit{Additional evidence.} "
+        + str(len((OUTPUT / "passed.txt").read_text().splitlines()))
+        + " Rust library tests passed. The papers cite 75 distinct tests. All 39 worked-example calculations reconcile. These checks are outside the "
         + str(len(TESTS))
         + r" measured comparisons above.\par}",
         r"\smallskip\hrule\smallskip",
@@ -176,8 +191,10 @@ def coverage():
 
 
 def register_source():
-    if {t["id"] for t in EXCEPTIONS} != {"04-A2", "20-B3", "26-B2", "26-B3"}:
-        raise ValueError("Update the exception analysis before issuing a new register.")
+    if {t["id"] for t in RETESTS} != {"04-A2", "20-B3", "26-B2", "26-B3"}:
+        raise ValueError("Check prior exceptions against the baseline inventory")
+    if set(BASELINE) - {t["id"] for t in TESTS}:
+        raise ValueError("A prior test is missing from this register")
     lines = opening() + controls() + protocol() + coverage()
     for i, key in enumerate(GROUPS):
         if i % 2 == 0:
@@ -202,6 +219,21 @@ def register_source():
             )
         if i % 2 == 1:
             lines.append(r"\division")
+    for i, batch in enumerate(BATCHES, 1):
+        title = f"Checks {batch[0]['id']} to {batch[-1]['id']}"
+        lines.extend(
+            [
+                r"\nextpage",
+                r"\pdfbookmark[1]{" + title + "}{cases" + str(i) + "}",
+                r"\supertitle{Contract and boundary tests}",
+                r"\section*{" + title + "}",
+                r"{\small Document numbers appear in parentheses. A shared check is counted once. Prior and current decisions use the same test criteria. A correct rejection of invalid input is a pass.\par}",
+                r"\division",
+                scenario_table(batch, prose, show_models=True),
+                r"\division",
+                r"{\small\textit{Traceability.} The scenario identifier maps to the executable test name and the original finding in \nolinkurl{evidence/reasonableness.csv}. Prior revisions are listed on page 1.\par}",
+            ]
+        )
     return "\n".join([*lines, r"\end{document}"]) + "\n"
 
 
@@ -234,7 +266,10 @@ def main():
         raise RuntimeError(str(warnings[:6]))
     pdf = target / (NAME + ".pdf")
     with fitz.open(pdf) as doc:
-        assert len(doc) == 23 and len(doc.get_toc()) == 42, (len(doc), len(doc.get_toc()))
+        assert len(doc) == 23 + len(BATCHES) and len(doc.get_toc()) == 42 + len(BATCHES), (
+            len(doc),
+            len(doc.get_toc()),
+        )
         for i, k in enumerate(GROUPS):
             page = doc[4 + i // 2].get_text()
             assert all(t["id"] in page for t in observations(k)), k

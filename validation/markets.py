@@ -406,35 +406,28 @@ def fx_options(report):
     )
 
     with market(volatility=0.20) as ctx:
-        option = qs.FxOption("FX", YEAR, 1.10, "Call", "EUR", "USD")
-        try:
-            premium = ctx.evaluate(qs.Trade(option, TODAY, notional=NOTIONAL)).price
-        except qs.QuantSupportValueError as exc:
-            if exc.code != "missing_value" or "Value not set error: FX pair" not in str(exc):
-                raise
-            accessible = 0
-            issue = (
-                "The Python trade builder omits the FX pair. Pricing stops with a missing "
-                "FX pair error before entering the native pricer. Block Python use pending "
-                "repair and a successful price reconciliation."
-            )
-        else:
-            accessible = int(abs(premium - values["fx.call"]) <= PRICE_TOL)
-            issue = (
-                "The binding must return the same premium as the Rust call within USD 0.0000001. "
-                "Block use if the interface check fails."
-            )
+
+        def premium(kind, side=qs.Side.LongReceive):
+            option = qs.FxOption("FX", YEAR, 1.10, kind, "EUR", "USD")
+            return ctx.evaluate(qs.Trade(option, TODAY, side, notional=NOTIONAL)).price
+
+        python_call, python_put = premium("Call"), premium("Put")
+        short_call = premium("Call", qs.Side.PayShort)
+        accessible = int(abs(python_call - values["fx.call"]) <= PRICE_TOL)
     report(
         "20",
         "Extreme markets and integration",
         "Set volatility to zero for the call and compare with discounted intrinsic value. "
         "Reprice the put at 0.88 spot and 40% volatility. Separately require the Python "
-        "API to reproduce the native base call within USD 0.0000001. Score 1 for a match.",
-        issue,
+        "API to reproduce both native premiums. The call flag is one for a match.",
+        "The currency order fixes the payoff units. Compare the call and put in USD to the "
+        "Rust values before using either interface for reporting.",
         [
             ("Zero volatility call", "USD", max(parity, 0), values["fx.zero"], PRICE_TOL),
             ("Stressed put", "USD", stress["price"], values["fx.stress"], PRICE_TOL),
             ("Python price available", "flag", 1, accessible, 0),
+            ("Short Python call", "USD", -values["fx.call"], short_call, PRICE_TOL),
+            ("Python put", "USD", values["fx.put"], python_put, PRICE_TOL),
         ],
     )
 

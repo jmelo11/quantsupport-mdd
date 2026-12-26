@@ -15,7 +15,7 @@ The implementation interpolates in three dimensions. It permits a different smil
 \modelsection{Model assumptions}
 Quoted volatility varies linearly between adjacent points in each dimension. For a rectangular grid, up to eight nodes contribute. With irregular slices the bracketing tenors and strikes may differ, so the interpolation order is part of the specification.
 \division
-\revisionnote{\nolinkurl{InterpolatedVolatilityCube}}{32a57a7d1b445c1809a982e68e9ef58b55e3a3fe}
+\revisionnote{\nolinkurl{InterpolatedVolatilityCube}}{cf113f7fb3a077482f9bd4e3616cb0431cce926f}
 \nextpage
 \supertitle{Methodology}
 \section{Mathematical specification}
@@ -81,18 +81,18 @@ Flat extension can mask missing quotes & Report extrapolated exposures by expiry
 \end{tabularx}\par\endgroup
 \modelsection{Implementation tests}
 The following tests passed on the source revision identified on page~1.
-\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/volatility/interpolatedvolatilitycube.rs\#L271}{cube_interpolates_interior_f64}{Reproduces an interior point of an affine volatility cube at nine months, three years and a strike of 3.5\%.}
-\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/volatility/interpolatedvolatilitycube.rs\#L332}{cube_reproduces_quoted_nodes_including_upper_boundaries}{Checks quoted nodes on the entire grid, including the upper boundaries.}
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/volatility/interpolatedvolatilitycube.rs\#L271}{cube_interpolates_interior_f64}{Reproduces an interior point of an affine volatility cube at nine months, three years and a strike of 3.5\%.}
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/volatility/interpolatedvolatilitycube.rs\#L332}{cube_reproduces_quoted_nodes_including_upper_boundaries}{Checks quoted nodes on the entire grid, including the upper boundaries.}
 \modelsection{Ongoing monitoring}
 Reproduce all input quotes after each market refresh and compare selected interior values against independently calculated weights. Flag disappearing tenor slices and review changes in extrapolated vega before using the cube for calibration.
 \modelsection{Implementation references}
-\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/volatility/interpolatedvolatilitycube.rs}{src/volatility/interpolatedvolatilitycube.rs}
-\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/volatility/volatilitycube.rs}{src/volatility/volatilitycube.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/volatility/interpolatedvolatilitycube.rs}{src/volatility/interpolatedvolatilitycube.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/volatility/volatilitycube.rs}{src/volatility/volatilitycube.rs}
 \division
 \reviewnote
 \nextpage
 \supertitle{Quantitative evidence}
-\section{Validation results}
+\section{Financial reasonableness tests}
 \textbf{9 of 9 comparisons passed.} Each test passes if $|\text{observed}-\text{reference}|$ is at most the stated absolute limit in the row's unit. Values are rounded for display only.
 \division
 \textbf{37-A\quad Interpolation and upper boundaries}\par
@@ -155,6 +155,38 @@ Response & Identify the missing expiry, tenor or strike slice. Rebuild using con
 \end{tabularx}\par\endgroup
 \division
 \par\smallskip\hrule height .35pt\vspace{5pt}
-{\footnotesize\textit{Run.} 2026-12-26 UTC. Rust \texttt{32a57a7d1b} and Python bindings \href{https://github.com/jmelo11/quantsupport-python/tree/ed8c7afdadb36cda63a17c3557162fb9072a579e}{\texttt{ed8c7afdad}}.\par
+{\footnotesize\textit{Run.} 2026-12-26 UTC. Rust \texttt{cf113f7fb3} and Python bindings \href{https://github.com/jmelo11/quantsupport-python/tree/4c3f0dfbd60634fb48c2dd19f7bb82d88a17aac0}{\texttt{4c3f0dfbd6}}.\par
 \textit{Test code.} \nolinkurl{validation/curves.py#volatility}\par}
+\nextpage
+\supertitle{Change control}
+\section{Regression and acceptance review}
+{\small Prior values use Rust \texttt{32a57a7d} and Python bindings \texttt{ed8c7afd}. Current values use the revisions on page 6. The test IDs and decision limits on page 5 apply to both runs. New rows have no prior measurement.\par}
+\division
+\textbf{Product and model results}\par\smallskip
+\begingroup\footnotesize\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\linewidth}{@{}lYlrrll@{}}
+\toprule ID & Test & Unit & Prior value & Current value & Prior & Now \\ \midrule
+37-A1 & Lower corner & vol & $0.2$ & $0.2$ & PASS & PASS \\
+37-A2 & Upper corner & vol & $0.32$ & $0.32$ & PASS & PASS \\
+37-A3 & Cell midpoint & vol & $0.26$ & $0.26$ & PASS & PASS \\
+37-A4 & Off-centre point & vol & $0.24$ & $0.24$ & PASS & PASS \\
+37-B1 & Upper request rejected & flag & $1$ & $1$ & PASS & PASS \\
+37-B2 & Low strike rejected & flag & $1$ & $1$ & PASS & PASS \\
+37-B3 & Flat upper boundary & vol & $0.32$ & $0.32$ & PASS & PASS \\
+37-B4 & Flat lower boundary & vol & $0.2$ & $0.2$ & PASS & PASS \\
+37-B5 & Lower corner weight & weight & $0.125$ & $0.125$ & PASS & PASS \\
+\bottomrule\end{tabularx}\par\endgroup
+\division
+\textbf{Checks by validation objective}\par\smallskip
+\begingroup\small\renewcommand{\arraystretch}{1.25}\begin{tabularx}{\linewidth}{@{}YY@{}}
+\toprule Objective & Executed tests \\ \midrule
+Market construction and scenarios & 37-A1, 37-A2, 37-A3, 37-A4 \\
+Input validation and API integration & 37-B1, 37-B2 \\
+Boundary and limiting cases & 37-B3, 37-B4 \\
+Sensitivities and hedge units & 37-B5 \\
+\bottomrule\end{tabularx}\par\endgroup
+\division
+{\small\textit{Decision.} All 9 listed checks passed on the current build. The decision covers the tested inputs. Approval requires the independent review described on page 6.\par}
+\smallskip\hrule\smallskip
+{\footnotesize\textit{Traceability.} Match each ID to the input assumptions and executable test in \nolinkurl{evidence/validation.csv} or \nolinkurl{evidence/reasonableness.csv}. A shared regression counts once in the register.\par}
 \end{document}

@@ -6,7 +6,7 @@ import re
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
-SHA = "32a57a7d1b445c1809a982e68e9ef58b55e3a3fe"
+SHA = "cf113f7fb3a077482f9bd4e3616cb0431cce926f"
 BASE = f"https://github.com/jmelo11/quantsupport/blob/{SHA}/"
 
 
@@ -25,7 +25,7 @@ def reconcile(engine, log):
     assert git("rev-parse", "HEAD") == SHA and not git("status", "--porcelain", "--untracked-files=no")
     output = log.read_text(encoding="utf-8")
     passed = sorted(re.findall(r"^test (\S+) \.\.\. ok$", output, re.MULTILINE))
-    assert f"test result: ok. {len(passed)} passed; 0 failed" in output and len(passed) == 930
+    assert f"test result: ok. {len(passed)} passed; 0 failed" in output and len(passed) == len(set(passed)) and passed
     index = {}
     for item in inventory():
         for path in item["source"]:

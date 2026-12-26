@@ -162,6 +162,8 @@
   "20-B1": ["Zero volatility call", "Boundary and limiting cases"],
   "20-B2": ["Stressed put", "Market and parameter stress"],
   "20-B3": ["Python price available", "Input validation and API integration"],
+  "20-B4": ["Short Python call", "Input validation and API integration"],
+  "20-B5": ["Python put", "Input validation and API integration"],
   "21-A1": ["Fair forward", "Independent valuation and cash flows"],
   "21-A2": ["One-unit buyer", "Independent valuation and cash flows"],
   "21-A3": ["Par value", "Parity, replication and identities"],

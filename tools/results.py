@@ -92,7 +92,7 @@ def evidence_pages(key, prose, table):
     text = [
         r"\nextpage",
         r"\supertitle{Quantitative evidence}",
-        r"\section{Validation results}",
+        r"\section{Financial reasonableness tests}",
         r"\textbf{"
         + summary
         + "} "
@@ -149,4 +149,116 @@ def evidence_pages(key, prose, table):
             + r"\par}",
         ]
     )
-    return text
+    return text + review_page(key, prose)
+
+
+def load_rows(path):
+    import csv
+
+    with (ROOT / path).open(encoding="utf-8-sig", newline="") as stream:
+        return list(csv.DictReader(stream))
+
+
+BASELINE = {row["id"]: row for row in load_rows("validation/baseline.csv")}
+REGRESSIONS = load_rows("evidence/reasonableness.csv")
+
+
+def regressions(key):
+    return [case for case in REGRESSIONS if key in case["models"].split()]
+
+
+def scenario_table(rows, prose, *, show_models=False):
+    lines = [
+        r"\begingroup\footnotesize\setlength{\tabcolsep}{3.8pt}\renewcommand{\arraystretch}{1.15}",
+        r"\begin{tabularx}{\linewidth}{@{}lYYll@{}}",
+        r"\toprule ID & Scenario & Acceptance criterion & Prior & Now \\ \midrule",
+    ]
+    for row in rows:
+        label = prose(row["scenario"])
+        if show_models:
+            label += r" \textit{(" + ", ".join(row["models"].split()) + ")}"
+        lines.append(
+            " & ".join([row["id"], label, prose(row["criterion"]), row["baseline"], row["result"]])
+            + r" \\[3pt]"
+        )
+    lines.append(r"\bottomrule\end{tabularx}\par\endgroup")
+    return "\n".join(lines)
+
+
+def history_table(rows, prose):
+    lines = [
+        r"\begingroup\footnotesize\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.15}",
+        r"\begin{tabularx}{\linewidth}{@{}lYlrrll@{}}",
+        r"\toprule ID & Test & Unit & Prior value & Current value & Prior & Now \\ \midrule",
+    ]
+    for test in rows:
+        old = BASELINE.get(test["id"])
+        if old and old["unit"] != test["unit"]:
+            raise ValueError(f"Different measurement units for {test['id']}")
+        cells = [
+            test["id"],
+            prose(test["test"]),
+            prose(test["unit"]),
+            numeric(old["observed"]) if old else "--",
+            numeric(test["observed"]),
+            old["result"] if old else "New",
+            test["result"],
+        ]
+        lines.append(" & ".join(cells) + r" \\")
+    lines.append(r"\bottomrule\end{tabularx}\par\endgroup")
+    return "\n".join(lines)
+
+
+def review_page(key, prose):
+    rows = observations(key)
+    cases = regressions(key)
+    failures = [row["id"] for row in rows + cases if row["result"] != "PASS"]
+    lines = [
+        r"\nextpage",
+        r"\supertitle{Change control}",
+        r"\section{Regression and acceptance review}",
+        r"{\small Prior values use Rust \texttt{32a57a7d} and Python bindings \texttt{ed8c7afd}. Current values use the revisions on page 6. The test IDs and decision limits on page 5 apply to both runs. New rows have no prior measurement.\par}",
+        r"\division",
+        r"\textbf{Product and model results}\par\smallskip",
+        history_table(rows, prose),
+    ]
+    if cases:
+        lines.extend(
+            [
+                r"\division",
+                r"\textbf{Additional contract and boundary checks}\par\smallskip",
+                scenario_table(cases, prose),
+            ]
+        )
+    else:
+        grouped = {}
+        for row in rows:
+            grouped.setdefault(row["category"], []).append(row["id"])
+        lines.extend(
+            [
+                r"\division",
+                r"\textbf{Checks by validation objective}\par\smallskip",
+                r"\begingroup\small\renewcommand{\arraystretch}{1.25}\begin{tabularx}{\linewidth}{@{}YY@{}}",
+                r"\toprule Objective & Executed tests \\ \midrule",
+                *[
+                    prose(category) + " & " + ", ".join(ids) + r" \\"
+                    for category, ids in grouped.items()
+                ],
+                r"\bottomrule\end{tabularx}\par\endgroup",
+            ]
+        )
+    lines.extend(
+        [
+            r"\division",
+            r"{\small\textit{Decision.} "
+            + (
+                "Investigate failed tests " + ", ".join(failures) + "."
+                if failures
+                else f"All {len(rows) + len(cases)} listed checks passed on the current build."
+            )
+            + r" The decision covers the tested inputs. Approval requires the independent review described on page 6.\par}",
+            r"\smallskip\hrule\smallskip",
+            r"{\footnotesize\textit{Traceability.} Match each ID to the input assumptions and executable test in \nolinkurl{evidence/validation.csv} or \nolinkurl{evidence/reasonableness.csv}. A shared regression counts once in the register.\par}",
+        ]
+    )
+    return lines

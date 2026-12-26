@@ -1,0 +1,59 @@
+﻿id,models,finding,baseline,scenario,criterion,result,source
+R01,13 28,,PASS,Annual CDS premiums at 0 bp for both 1Y and 2Y,Absolute 2Y PV at most USD 0.01 per million,PASS,test_cash.CreditCalibrationTests.test_all_zero_spreads_are_feasible
+R02,28,CR3,FAIL,EUR CDS spreads supplied to a USD credit curve,Reject the currency mismatch before pricing,PASS,test_cash.CreditCalibrationTests.test_currency_matches_calibration_quotes
+R03,28,CR3,FAIL,Entity B spreads supplied to the curve for entity A,Reject quotes for a different reference entity,PASS,test_cash.CreditCalibrationTests.test_entity_matches_calibration_quotes
+R04,27 28,,PASS,"Annual CDS, parallel discount shift of 1 bp",USD per million within 1e-5 of -0.482986 frozen and 0 recalibrated,PASS,test_cash.CreditCalibrationTests.test_frozen_and_recalibrated_discount_risk_are_distinct
+R05,28,,PASS,"Annual CDS, 100 bp at 1Y and 1 bp at 2Y",Reject spreads requiring a negative second-year hazard rate,PASS,test_cash.CreditCalibrationTests.test_infeasible_positive_spread_rejected
+R06,28,CR1,FAIL,"Annual CDS, 100 bp at 1Y and 0 bp at 2Y",Reject a zero 2Y premium with first-year default risk,PASS,test_cash.CreditCalibrationTests.test_infeasible_zero_spread_rejected
+R07,13 28,CR2,FAIL,"Linear survival, quarterly CDS at 500 and 1,000 bp",Absolute 2Y PV at most USD 0.01 per million,PASS,test_cash.CreditCalibrationTests.test_linear_reprices_quarterly_cds
+R08,13 28,,PASS,"Log-linear survival, quarterly CDS at 500 and 1,000 bp",2Y PV within USD 0.01 of zero per million and par 10% within 1e-8,PASS,test_cash.CreditCalibrationTests.test_loglinear_reprices_quarterly_cds
+R09,28,CR4,FAIL,CDS curve with -20% recovery,Reject negative recovery before pricing,PASS,test_cash.CreditCalibrationTests.test_negative_recovery_rejected
+R10,28,CR3,FAIL,Term SOFR zero rates supplied as CDS spreads,Reject quotes with the wrong instrument type,PASS,test_cash.CreditCalibrationTests.test_zero_rates_cannot_replace_cds_quotes
+R11,12,,PASS,"2Y bullet loan, 6% coupon, 100% annual CPR","First-year principal and interest PV within USD 0.01 of 1,018,436.806",PASS,test_cash.FixedIncomeTests.test_bullet_loan_prepayment_conserves_principal
+R12,09,,PASS,"19Y bond, zero rates, simple yield","PV within USD 0.01 of 1,963,888.889, yield within 1e-10 of zero, duration positive",PASS,test_cash.FixedIncomeTests.test_nineteen_year_simple_yield
+R13,09,,PASS,"20Y bond, zero rates, continuous yield","PV within USD 0.01 of 2,014,583.333, yield within 1e-10 of zero, duration positive",PASS,test_cash.FixedIncomeTests.test_twenty_year_continuous_yield
+R14,09,FI1,FAIL,"20Y bond, zero rates, simple yield","PV within USD 0.01 of 2,014,583.333, yield within 1e-10 of zero, duration positive",PASS,test_cash.FixedIncomeTests.test_twenty_year_simple_yield
+R15,21,DT3,FAIL,"Brazil exchange, 1-5 Jan 2026, weekends excluded",Only 1 January appears on the holiday list,PASS,test_dates_curves.CalendarTests.test_brazil_exchange_holiday_list_without_weekends
+R16,03,DT3,FAIL,"Brazil settlement, 1-5 Jan 2026, weekends included","Holiday list contains exactly 1, 3 and 4 January",PASS,test_dates_curves.CalendarTests.test_brazil_holiday_list_with_weekends
+R17,03,,PASS,Brazil Business/252 from 1 to 6 Jan 2026,"Count exactly two business days, excluding 6 January",PASS,test_dates_curves.CalendarTests.test_business252_control
+R18,03 19,DT4,FAIL,Close 4 Mar 2026 and reopen Saturday 7 Mar,"List only 5, 6 and 7 March and match each daily status",PASS,test_dates_curves.CalendarTests.test_business_day_lists_follow_market_overrides
+R19,03,DT2,FAIL,Federal Reserve Bank weekday closures in 2026,Match all ten published dates and keep 3 July open,PASS,test_dates_curves.CalendarTests.test_federal_reserve_2026
+R20,21,DT2,FAIL,NYSE weekday closures in 2026,Match all ten published dates including 3 April and 3 July,PASS,test_dates_curves.CalendarTests.test_nyse_2026
+R21,03,,PASS,SOFR following adjustment for 1 Jan 2026,Move to Friday 2 January 2026,PASS,test_dates_curves.CalendarTests.test_sofr_new_year_control
+R22,09,,PASS,"Actual/Actual, 31 Dec 2023 to 1 Mar 2024",Year fraction equals 1/365 + 60/366 to 14 decimal places,PASS,test_dates_curves.ScheduleTests.test_act_act_leap_year_control
+R23,13,DT1,FAIL,CDS 2015 schedule for every start date in 2026,Accrual starts on the latest quarterly 20th on or before that date,PASS,test_dates_curves.ScheduleTests.test_cds2015_quarterly_anchor
+R24,13,,PASS,CDS 2015 starting 20 Mar 2026,"Schedule contains only 20 March, June, September and December",PASS,test_dates_curves.ScheduleTests.test_cds_on_roll_control
+R25,13,DT1,FAIL,CDS schedule for every start date in 2026,Accrual starts on the latest quarterly 20th on or before that date,PASS,test_dates_curves.ScheduleTests.test_cds_quarterly_anchor
+R26,02 04,DT5,FAIL,"Annual to monthly payments, including 3M and 4M",Recover all six original frequencies from their tenors,PASS,test_dates_curves.ScheduleTests.test_monthly_period_frequency_round_trip
+R27,25,YC2,FAIL,Log-linear zero rates from -1% to 1%,Reject the inputs or return a finite rate at 0.5 years,PASS,test_dates_curves.ZeroCurveTests.test_loglinear_interpolation_cannot_return_nan
+R28,25,,PASS,Linear zero rates from -1% to 1%,Midpoint zero rate equals 0% exactly,PASS,test_dates_curves.ZeroCurveTests.test_negative_rates_under_linear_interpolation
+R29,25,YC1,FAIL,"Compounded curve with Once, NoFrequency or OtherFrequency",Reject all three before returning a discount factor,PASS,test_dates_curves.ZeroCurveTests.test_no_periodic_discount_from_nonperiodic_frequency
+R30,25,,PASS,5% zero rate compounded quarterly for 1Y,Discount factor 1.0125 to power -4 and forward 5% to 14 decimals,PASS,test_dates_curves.ZeroCurveTests.test_periodic_discount_control
+R31,25,,PASS,Log-linear zero rates from 1% to 4%,Midpoint rate equals 2% to 14 decimal places,PASS,test_dates_curves.ZeroCurveTests.test_valid_loglinear_zero_rates
+R32,25,YC2,FAIL,Log-linear zero rates from 0% to 1%,Reject the inputs or preserve the 1Y rate of 1% to 14 decimals,PASS,test_dates_curves.ZeroCurveTests.test_zero_on_loglinear_grid_cannot_corrupt_positive_pillar
+R33,18,,PASS,100 valuations via equal GBP and CHF crosses,"One PV to 8 decimals, within USD 1e-7 of 30,958.05196140",PASS,test_fx.CurrencyPaths.test_consistent_crosses_give_one_forward_price
+R34,18 27,FX1,FAIL,100 valuations via equal GBP and CHF crosses,One nonempty spot hedge to 6 decimals for exposures above 1e-8,PASS,test_fx.CurrencyPaths.test_consistent_crosses_give_one_hedge
+R35,18,FX1,FAIL,GBP and CHF imply EUR/USD spot of 1.100 and 1.101,One forward PV to 8 decimals over 100 valuations,PASS,test_fx.CurrencyPaths.test_differing_crosses_cannot_randomize_forward_pv
+R36,19,FX1,FAIL,GBP and CHF imply EUR/USD fixings of 1.100 and 1.101,One NDF PV to 8 decimals over 100 valuations,PASS,test_fx.CurrencyPaths.test_differing_historical_crosses_cannot_randomize_ndf_pv
+R37,19,,PASS,"100 NDF valuations, direct fixing 1.10 vs crosses","One PV to 8 decimals, within USD 1e-7 of 9,607.89439152",PASS,test_fx.CurrencyPaths.test_direct_fixing_takes_precedence_over_crosses
+R38,18,,PASS,"100 forward valuations, direct spot 1.10 vs crosses","One PV to 8 decimals, within USD 1e-7 of 30,958.05196140",PASS,test_fx.CurrencyPaths.test_direct_spot_takes_precedence_over_crosses
+R39,22 27,,PASS,"Equity call at spot and strike 100, spot bump 0.001",Delta within 1e-7 of the central price difference per spot unit,PASS,test_fx.MarketInputValidation.test_equity_call_delta_matches_spot_bump
+R40,18,FX2,FAIL,Deliverable forward with NaN EUR/USD spot,Reject the spot before returning PV or risk,PASS,test_fx.MarketInputValidation.test_nonfinite_fx_spot_must_be_rejected
+R41,19,,PASS,EUR settlement with EUR/USD fixing 1.10,"PV within USD 1e-7 of 9,801.98673307 and all sensitivities finite",PASS,test_fx.MarketInputValidation.test_positive_eur_fixing_gives_finite_ndf_price_and_risk
+R42,18 19,,PASS,FX index with USD as both currencies,Reject creation of the USD/USD index,PASS,test_fx.MarketInputValidation.test_same_currency_pair_is_rejected_by_index
+R43,18,FX3,FAIL,Deliverable forward with USD as both currencies,Reject USD/USD before returning PV or risk,PASS,test_fx.MarketInputValidation.test_same_currency_pair_must_be_rejected_by_forward
+R44,22,EQ1,FAIL,Equity call with zero spot and strike 100,Reject zero spot or return exactly zero PV and zero delta,PASS,test_fx.MarketInputValidation.test_zero_equity_spot_cannot_return_nan_delta
+R45,19,FX2,FAIL,EUR settlement with zero EUR/USD fixing,Reject the fixing before returning NDF value or risk,PASS,test_fx.MarketInputValidation.test_zero_fx_fixing_must_be_rejected_before_ndf_division
+R46,06,RT1,FAIL,Unshifted Black caplet on a flat -1% curve,Reject the negative forward before valuation,PASS,test_rates.BlackInputTests.test_negative_forward_must_be_rejected
+R47,06,,PASS,Unshifted Black caplet on a flat 4% curve,Price and every reported sensitivity must be finite,PASS,test_rates.BlackInputTests.test_positive_forward_has_finite_price_and_risks
+R48,06,RT1,FAIL,Unshifted Black caplet with zero forward,Reject or return PV within USD 1e-5 of zero and finite sensitivities,PASS,test_rates.BlackInputTests.test_zero_forward_is_rejected_or_has_finite_risks
+R49,08,RT3,FAIL,"Zero volatility, project at 5% and discount at 4%","Payer less receiver equals USD 9,712.886031 within USD 1e-5",PASS,test_rates.RatesTests.test_deterministic_swaption_two_curves
+R50,32,RT2,FAIL,"89-day caplet, two-day payment lag, volatility 1e-8","PV within USD 1e-5 of the deterministic USD 2,268.247450",PASS,test_rates.RatesTests.test_lagged_caplet_near_zero_volatility
+R51,32,,PASS,"89-day caplet, two-day payment lag, zero volatility","PV within USD 1e-5 of the deterministic USD 2,268.247450",PASS,test_rates.RatesTests.test_lagged_caplet_zero_volatility
+R52,02,,PASS,Seasoned swap missing the current coupon fixing,Reject and identify 2026-01-15 as the missing fixing date,PASS,test_rates.RatesTests.test_missing_current_fixing_rejected
+R53,02,RT4,FAIL,Seasoned swap with only the 4.1% current fixing,Remaining coupons give PV within USD 1e-5 of -161.376406,PASS,test_rates.RatesTests.test_only_unsettled_coupons_need_fixings_for_value
+R54,08,,PASS,"1% volatility, project and discount at 4%",Payer less receiver equals USD 235.596496 within USD 1e-5,PASS,test_rates.RatesTests.test_payer_minus_receiver_identical_curves
+R55,08,RT3,FAIL,"1% volatility, project at 5% and discount at 4%","Payer less receiver equals USD 9,712.886031 within USD 1e-5",PASS,test_rates.RatesTests.test_payer_minus_receiver_two_curves
+R56,02,,PASS,Change settled swap fixings from 1% to 9%,PVs agree within USD 1e-5 and match USD -161.376406 to that limit,PASS,test_rates.RatesTests.test_settled_fixings_do_not_affect_value
+R57,32,,PASS,"89-day caplet paid at accrual end, volatility 1e-8","PV within USD 1e-5 of the deterministic USD 2,268.744654",PASS,test_rates.RatesTests.test_standard_caplet_near_zero_volatility
+R58,02 08,,PASS,"Swap underlying the option, projection 5%, discount 4%","Payer PV within USD 1e-5 of 9,712.886031",PASS,test_rates.RatesTests.test_underlying_swap_two_curves

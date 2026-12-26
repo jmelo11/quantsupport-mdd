@@ -1,24 +1,28 @@
 # QuantSupport · Model development documents
 
-Version 0.3 · 26 December 2026 · Draft for independent validation
+Version 0.4 · 26 December 2026 · Draft for independent validation
 
-This repository contains 37 model development documents and one contract specification in English. Each PDF stands on its own. For products with alternative valuation methods, the product and the method together identify the document. The code links refer to [QuantSupport revision 32a57a7d](https://github.com/jmelo11/quantsupport/tree/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe).
+This repository contains 37 model development documents and one contract specification in English. Each PDF stands on its own. For products with alternative valuation methods, the product and the method together identify the document. The code links refer to [QuantSupport revision cf113f7f](https://github.com/jmelo11/quantsupport/tree/cf113f7fb3a077482f9bd4e3616cb0431cce926f).
 
 The inventory covers the 20 trade types in the reference implementation, scripted payments and shared methods for calibration, simulation and risk. The equity futures component records contract terms and computes the notional. CS-23 documents that limited functionality. An institution must obtain a separate pricing and margin methodology before using this product for valuation.
 
 ## Validation results
 
-[Validation register (PDF)](evidence/Validation-register.pdf) · [Full results (CSV)](evidence/validation.csv) · [Run metadata and results (JSON)](evidence/validation.json)
+[All 373 tests with decisions (CSV)](evidence/test-inventory.csv) · [Validation register (PDF)](evidence/Validation-register.pdf) · [Full results (CSV)](evidence/validation.csv) · [Run metadata and results (JSON)](evidence/validation.json)
 
-The run evaluated 313 comparisons in 76 test groups across all 38 documents. **309 passed and four failed.** The first page of the register identifies the exceptions. Page 2 describes ten test families, page 3 sets out the decision rule and page 4 maps each product and method to the tests performed. Pages 5–23 report every measurement. A blank category requires a review of applicability. Counts alone cannot establish adequacy.
+[Contract and boundary results (CSV)](evidence/reasonableness.csv) · [Prior numerical results (CSV)](validation/baseline.csv) · [Executable case catalogue](validation/reasonableness/cases.json)
 
-| Test | Observation | Follow-up |
+The two runs produced identical measurements and decisions. **315 of 315 financial comparisons and 58 of 58 contract and boundary checks passed.** The 315 comparisons include the prior 313 checks and two new FX option valuations. The register covers ten test families. Pages 5–23 report numerical results. Pages 24–29 identify the scenario, acceptance criterion and outcome of each additional check. A regression that covers several documents counts once.
+
+| Prior exception | Correction | Observed result |
 |---|---|---|
-| 04-A2 | The basis swap retained a positive USD 3,785.54 value when the Python position changed to `PayShort`. The expected value was negative USD 3,785.54. | Reconcile the pay and receive legs against the confirmation. Resolve how the position field determines the sign and retest both directions. |
-| 20-B3 | The native FX option matched the benchmark. The Python constructor failed to provide the required FX pair. | Set the pair, check currency ordering and compare the call and put with native prices. |
-| 26-B2 and 26-B3 | All three individual Hull–White fits passed. The final volatility schedule understated the one-year premium by USD 204.59 and the eighteen-month premium by USD 129.60 per million. | Review the schedule reconstruction. Reprice the full calibration basket against the proposed USD 10 per million limit. |
+| 04-A2 | Apply the position direction once to both basis swap legs. | The short position moved from USD 3,785.54 to USD −3,785.54. |
+| 20-B3 | Pass the ordered currency pair to the native FX option builder. | The call price is available in Python. Its USD 96,717.94 premium agrees with the native result. |
+| 26-B2 and 26-B3 | Recover each interval volatility from the increment in mean-reverting factor variance. | One-year and eighteen-month premiums moved from USD 791.74 and 1,039.57 to USD 996.33 and 1,169.17 per million. |
 
-Each row compares the observed result with its reference in the stated units. A comparison passes when the absolute difference is at most the proposed limit. Calculations use unrounded values. The CSV also records the signed difference (observed minus reference), inputs, interpretation and source function. Flags have exact expected values. Test 20-B3 records a failed valuation as a zero availability flag. Its price remains unavailable.
+Each financial observation passes when its unrounded absolute error is within the stated limit. Flags have exact expected values. Test 20-B3 records whether the Python call agrees with the native premium within USD 0.0000001. The two new rows test the short call and long put. See the [classification](validation/classification.json) for the primary objective of each row. Review the applicability of untested categories before accepting a coverage gap.
+
+The regression suite covers credit curve feasibility, instrument identifiers, survival interpolation, bond yield and duration, option domains, settlement timing, swaption parity, historical fixings, exchange rate routing, calendars, schedule generation and zero rates. It includes 31 prior failures across 20 findings and 27 passing controls. The baseline uses Rust `32a57a7d` and Python `ed8c7afd`. The current run executes each test once and records failures, including failed subtests. A missing, duplicate or skipped case invalidates the run.
 
 The data are synthetic. Independent quotes, historical testing on observations excluded from calibration, live contract reconciliation and institutional approval remain outstanding. Each document specifies the proposed external sample and escalation procedure. Acceptance criteria in this release are development proposals.
 
@@ -109,8 +113,9 @@ Each paper uses the same numbered outline. The PDF bookmarks navigate to individ
 | 2 | 5. Mathematical specification · 6. Worked example |
 | 3 | 7. Inputs and data quality controls · 8. Conventions · 9. Calculation procedure · 10. Sensitivities and interpretation |
 | 4 | 11. Limitations and mitigating controls · 12. Implementation tests · 13. Ongoing monitoring · 14. Implementation references |
-| 5 | 15. Validation results |
+| 5 | 15. Financial reasonableness tests |
 | 6 | 16. Interpretation and independent checks · 17. Proposed external validation |
+| 7 | 18. Regression and acceptance review |
 
 The source revision on page 1 identifies the engine reviewed. Each paper defines the symbols and financial conventions it uses. Page 2 includes further reading for theoretical context. The tests and source paths on page 4 link to the specific version of the implementation. GitHub access to the underlying code may be required.
 
@@ -168,6 +173,7 @@ python3 -m pip install -r requirements.txt
 python3 tools/examples.py
 python3 tools/build.py
 python3 tools/register.py
+python3 tools/inventory.py
 python3 tools/verify.py
 ~~~
 
@@ -187,8 +193,8 @@ Place both clean Git checkouts alongside this repository. Access to their source
 
 | Directory relative to this repository | Required commit |
 |---|---|
-| `../quantsupport` | `32a57a7d1b445c1809a982e68e9ef58b55e3a3fe` |
-| `../quantsupport-python` | `ed8c7afdadb36cda63a17c3557162fb9072a579e` |
+| `../quantsupport` | `cf113f7fb3a077482f9bd4e3616cb0431cce926f` |
+| `../quantsupport-python` | `4c3f0dfbd60634fb48c2dd19f7bb82d88a17aac0` |
 
 With the virtual environment above active, run
 
@@ -198,11 +204,11 @@ python3 -m unittest discover -s validation -p test_register.py
 python3 validation/run.py
 ~~~
 
-Exit status 0 indicates that all comparisons passed. Exit status 3 means the run completed and preserved exceptions in the CSV and JSON files. This release returned 3 on both runs. The CSV and native measurements were identical across runs. Investigate other errors before using saved reports. The five unit tests above verify the decision rule and inventory checks separately.
+Exit status 0 indicates that all comparisons passed. Exit status 3 means the run completed and preserved exceptions in the CSV and JSON files. Both runs of this release returned 0. The numerical results, regression decisions and native measurements were identical across runs. Investigate other errors before using saved reports. The five unit tests above verify the decision rule and inventory checks separately.
 
 ### Reproduce the supporting evidence
 
-The Rust test run passed all 930 library tests. The papers cite 75 distinct tests. One joint exposure test is relevant to both CVA and DVA. A separate calculation reproduced all 39 published results in the 38 worked examples. The digital payoff example contains two results. Rounded approximations allow half a unit of the last displayed decimal plus a floating-point tolerance of 0.000000001. These checks are excluded from the count of 313 comparisons.
+The Rust test run passed all 961 library tests. The papers cite 75 distinct tests. One joint exposure test is relevant to both CVA and DVA. A separate calculation reproduced all 39 published results in the 38 worked examples. The digital payoff example contains two results. Rounded approximations allow half a unit of the last displayed decimal plus a floating-point tolerance of 0.000000001. These checks are excluded from the financial and regression counts.
 
 - [Rust test output](evidence/rust-test-run.txt) and [sorted manifest](evidence/passed.txt)
 - [Pinned source files and test locations](evidence/references.json)
@@ -216,7 +222,8 @@ python3 tools/evidence.py --engine ../quantsupport --log evidence/rust-test-run.
 python3 tools/examples.py > evidence/examples.txt
 python3 tools/build.py
 python3 tools/register.py
+python3 tools/inventory.py
 python3 tools/verify.py
 ~~~
 
-The verifier checks source digests, recalculates pass and fail decisions from full-precision values and reconciles every CSV row with the JSON report. It checks the rounded measurements and decisions in the register and each standalone PDF. It also checks the 17 section bookmarks, the LaTeX source, the hyperlinks and the monochrome rendering. Successfully verifying a report means that it faithfully records its results. Open exceptions still require investigation.
+The verifier checks source digests, recalculates pass and fail decisions from full-precision values and reconciles every CSV row with the JSON report. It checks the rounded measurements and decisions in the register and each standalone PDF. It also checks the 18 section bookmarks, the LaTeX source, the hyperlinks and the monochrome rendering. Successfully verifying a report means that it faithfully records its results. Open exceptions still require investigation.

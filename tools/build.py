@@ -150,10 +150,10 @@ def compile_one(record):
     if warnings:
         raise RuntimeError(f"{stem}: {warnings[:6]}")
     with fitz.open(target) as pdf:
-        if len(pdf) != 6 or len(pdf.get_toc()) != 17:
+        if len(pdf) != 7 or len(pdf.get_toc()) != 18:
             raise RuntimeError(f"{stem}: review pagination and section headings")
     shutil.copyfile(target, DOCS / target.name)
-    print(f"{key}  {len(record['math'])+1} equations, six pages", flush=True)
+    print(f"{key}  {len(record['math'])+1} equations, seven pages", flush=True)
 
 
 def main():

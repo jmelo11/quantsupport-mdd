@@ -15,7 +15,7 @@ The model covers European calls and puts on a share or index with one terminal o
 \modelsection{Model assumptions}
 At the selected strike, the terminal price has a lognormal distribution with mean equal to the equity forward. Financing and proportional dividends determine this forward. The collateral policy can change the discount factor applied to the payoff without changing the forward.
 \division
-\revisionnote{\nolinkurl{EquityEuropeanOption}}{32a57a7d1b445c1809a982e68e9ef58b55e3a3fe}
+\revisionnote{\nolinkurl{EquityEuropeanOption}}{cf113f7fb3a077482f9bd4e3616cb0431cce926f}
 \nextpage
 \supertitle{Methodology}
 \section{Mathematical specification}
@@ -81,19 +81,19 @@ A relative strike can change when spot moves between valuations. & Use the booke
 \end{tabularx}\par\endgroup
 \modelsection{Implementation tests}
 The following tests passed on the source revision identified on page~1.
-\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/equity/blackeuropeanoptionpricer.rs\#L681}{equity_option_sensitivities_match_closed_form_delta_and_vega}{Compares the call's spot delta and vega from automatic differentiation with closed-form derivatives.}
-\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/equity/blackeuropeanoptionpricer.rs\#L534}{put_call_parity_includes_financing_and_distinct_collateral_risk}{Checks put–call parity against an equity forward for both value and sensitivities to financing, dividends and separate collateral discounting.}
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/pricers/equity/blackeuropeanoptionpricer.rs\#L693}{equity_option_sensitivities_match_closed_form_delta_and_vega}{Compares the call's spot delta and vega from automatic differentiation with closed-form derivatives.}
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/pricers/equity/blackeuropeanoptionpricer.rs\#L546}{put_call_parity_includes_financing_and_distinct_collateral_risk}{Checks put–call parity against an equity forward for both value and sensitivities to financing, dividends and separate collateral discounting.}
 \modelsection{Ongoing monitoring}
 At each close, check put–call parity at matched strikes and expirations using the same payment curve. Compare spot and volatility sensitivities with independent price changes at fixed strike. Investigate breaches of approved tolerances before using the hedge ratios.
 \modelsection{Implementation references}
-\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/instruments/equity/equityeuropeanoption.rs}{src/instruments/equity/equityeuropeanoption.rs}
-\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/equity/blackeuropeanoptionpricer.rs}{src/pricers/equity/blackeuropeanoptionpricer.rs}
-\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/models/brownianmotion/brownianmotionmodel.rs}{src/models/brownianmotion/brownianmotionmodel.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/instruments/equity/equityeuropeanoption.rs}{src/instruments/equity/equityeuropeanoption.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/pricers/equity/blackeuropeanoptionpricer.rs}{src/pricers/equity/blackeuropeanoptionpricer.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/models/brownianmotion/brownianmotionmodel.rs}{src/models/brownianmotion/brownianmotionmodel.rs}
 \division
 \reviewnote
 \nextpage
 \supertitle{Quantitative evidence}
-\section{Validation results}
+\section{Financial reasonableness tests}
 \textbf{8 of 8 comparisons passed.} Each test passes if $|\text{observed}-\text{reference}|$ is at most the stated absolute limit in the row's unit. Values are rounded for display only.
 \division
 \textbf{22-A\quad Independent Black benchmark and parity}\par
@@ -155,6 +155,36 @@ Response & Separate errors in forward construction from smile errors. Confirm op
 \end{tabularx}\par\endgroup
 \division
 \par\smallskip\hrule height .35pt\vspace{5pt}
-{\footnotesize\textit{Run.} 2026-12-26 UTC. Rust \texttt{32a57a7d1b} and Python bindings \href{https://github.com/jmelo11/quantsupport-python/tree/ed8c7afdadb36cda63a17c3557162fb9072a579e}{\texttt{ed8c7afdad}}.\par
+{\footnotesize\textit{Run.} 2026-12-26 UTC. Rust \texttt{cf113f7fb3} and Python bindings \href{https://github.com/jmelo11/quantsupport-python/tree/4c3f0dfbd60634fb48c2dd19f7bb82d88a17aac0}{\texttt{4c3f0dfbd6}}.\par
 \textit{Test code.} \nolinkurl{validation/markets.py#equity_analytics}\par}
+\nextpage
+\supertitle{Change control}
+\section{Regression and acceptance review}
+{\small Prior values use Rust \texttt{32a57a7d} and Python bindings \texttt{ed8c7afd}. Current values use the revisions on page 6. The test IDs and decision limits on page 5 apply to both runs. New rows have no prior measurement.\par}
+\division
+\textbf{Product and model results}\par\smallskip
+\begingroup\footnotesize\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\linewidth}{@{}lYlrrll@{}}
+\toprule ID & Test & Unit & Prior value & Current value & Prior & Now \\ \midrule
+22-A1 & Call & USD & $10.60808$ & $10.60808$ & PASS & PASS \\
+22-A2 & Put & USD & $5.682009$ & $5.682009$ & PASS & PASS \\
+22-A3 & Call minus put & USD & $4.926073$ & $4.926073$ & PASS & PASS \\
+22-A4 & Call delta & units & $0.6428419$ & $0.6428419$ & PASS & PASS \\
+22-A5 & Call vega & USD/pt & $0.3817714$ & $0.3817714$ & PASS & PASS \\
+22-B1 & Zero volatility call & USD & $4.926073$ & $4.926073$ & PASS & PASS \\
+22-B2 & Zero volatility put & USD & $0$ & $0$ & PASS & PASS \\
+22-B3 & Stressed put & USD & $34.88404$ & $34.88404$ & PASS & PASS \\
+\bottomrule\end{tabularx}\par\endgroup
+\division
+\textbf{Additional contract and boundary checks}\par\smallskip
+\begingroup\footnotesize\setlength{\tabcolsep}{3.8pt}\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\linewidth}{@{}lYYll@{}}
+\toprule ID & Scenario & Acceptance criterion & Prior & Now \\ \midrule
+R39 & Equity call at spot and strike 100, spot bump 0.001 & Delta within 1e-7 of the central price difference per spot unit & PASS & PASS \\[3pt]
+R44 & Equity call with zero spot and strike 100 & Reject zero spot or return exactly zero PV and zero delta & FAIL & PASS \\[3pt]
+\bottomrule\end{tabularx}\par\endgroup
+\division
+{\small\textit{Decision.} All 10 listed checks passed on the current build. The decision covers the tested inputs. Approval requires the independent review described on page 6.\par}
+\smallskip\hrule\smallskip
+{\footnotesize\textit{Traceability.} Match each ID to the input assumptions and executable test in \nolinkurl{evidence/validation.csv} or \nolinkurl{evidence/reasonableness.csv}. A shared regression counts once in the register.\par}
 \end{document}

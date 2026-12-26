@@ -62,7 +62,7 @@
     "steps": [
       "Build the coupon and principal schedule. Retain only payments strictly after settlement and verify that outstanding principal is positive.",
       "For a price quote, calculate the dirty settlement amount, bracket the root, and solve for the Z-spread by bisection. Apply a quoted spread directly.",
-      "Discount the remaining payments to the valuation date. Apply the position sign and convert to the reporting currency. If requested, solve for yield and differentiate price with respect to yield."
+      "Discount to valuation, apply the position sign and convert currency. Solve for yield by bisection and differentiate price for duration."
     ],
     "risk": "Automatic differentiation treats the inferred Z-spread as an independent input. Curve sensitivities hold that spread fixed. For a long position with positive receipts, the spread sensitivity is negative. Multiplying it by 0.0001 approximates the change in value for a one-basis-point spread increase. Modified duration measures sensitivity to yield.",
     "example": {
@@ -76,8 +76,8 @@
         "Different coupon entitlement rules affect price. Check the ex-coupon period and exclude unsupported terms before valuation."
       ],
       [
-        "Bisection assumes a decreasing price function and a root within the admissible range.",
-        "Check cash flow signs and compounding limits. Withhold the result if the root cannot be bracketed."
+        "Yield must give a positive compound factor for every cash flow.",
+        "For time $t$ from settlement, require $1+yt>0$ under simple interest or $1+y/f>0$ for $f$ periods per year. Hybrid conventions apply the relevant bound to each payment."
       ],
       [
         "The constant spread combines several risk premiums.",
@@ -447,7 +447,7 @@
       ],
       [
         "Credit curve",
-        "Survival probabilities by date calibrated to the reference entity’s par CDS spreads.",
+        "Survival probabilities fitted to par CDS spreads for the same entity and currency.",
         "Reprice calibration instruments and check for nonincreasing survival probabilities."
       ],
       [
@@ -457,7 +457,7 @@
       ]
     ],
     "conventions": "The builder defaults to quarterly premiums, ACT/360, and 40% recovery. Start date, maturity, and frequency determine the schedule. The model excludes payments on or before the discount curve reference date. For forward starts, the first interval begins with survival to the coverage start date.",
-    "assumptions": "Discount factors and survival probabilities are deterministic. The model discounts protection to the end of the default period and approximates accrued premium on default by half that period’s premium. Credit calibration uses a constant hazard rate between successive quoted maturities.",
+    "assumptions": "Discount factors and survival probabilities are deterministic. Protection is paid at period end and accrued premium on default equals half the coupon. Calibration and pricing use the same survival interpolation, log-linear by default or linear by choice.",
     "math": [
       [
         "q_i=S_{i-1}-S_i",
@@ -477,7 +477,7 @@
       ]
     ],
     "steps": [
-      "Generate premium periods and select the credit and discount curves. If calibration is required, solve sequentially for the hazard rates implied by market spreads.",
+      "Select the curves and generate premium periods. Reject calibration quotes that require a negative default probability, including a zero spread after a positive spread.",
       "Process payments strictly after the reference date. Calculate the decline in survival and accumulate the risky annuity and protection value using the same discount factors.",
       "Apply notional, position sign, and currency conversion. For the par spread, divide protection value by the risky annuity and reject a numerically zero denominator."
     ],

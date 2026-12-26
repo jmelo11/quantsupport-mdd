@@ -271,9 +271,8 @@ def swaps(report, basis):
         "of 4% for SOFR discounting and 4.5% for Term SOFR. Project each "
         "coupon from discount ratios. Solve the par quote by linearity.",
         (
-            "The Python API specifies reversal by Trade.side. PayShort leaves "
-            "the named legs unchanged here. Reversing the legs and moving the spread "
-            "reverses PV. Treat this as a booking risk and reconcile trade direction."
+            "PayShort must negate the entire contract value. Interchanging both named "
+            "legs and moving the spread must independently reproduce that value."
             if basis
             else "A 1 bp rise in the fixed coupon increases PV by the fixed annuity times "
             "0.0001. Exchanging leg directions should reverse the entire PV."
