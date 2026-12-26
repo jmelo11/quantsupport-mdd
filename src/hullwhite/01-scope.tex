@@ -1,0 +1,85 @@
+% Compiled from src/hullwhite and the archived evidence. Edit those inputs.
+\documentclass[11pt,a4paper]{article}
+\input{preamble}
+\usepackage{tikz}
+\newcommand{\docnumber}{MDD-26}
+\newcommand{\doctype}{Model development document}
+\newcommand{\shorttitle}{Hull--White one-factor model}
+\hypersetup{pdftitle={MDD-26 | Hull–White One-Factor Model | Calibration, pricing and validation evidence},bookmarksopen=false}
+\setlength{\parskip}{5pt}
+\titleformat{\section}{\normalfont\Large\bfseries}{\thesection}{.65em}{}
+\titlespacing*{\section}{0pt}{11pt}{4pt}
+\titleformat{\subsection}{\normalfont\large\bfseries}{\thesubsection}{.7em}{}
+\titlespacing*{\subsection}{0pt}{9pt}{3pt}
+\fancyfoot[L]{\small\itshape Draft for independent validation\quad\textnormal{\textbar}\quad Version 0.5}
+\fancyfoot[R]{\small\thepage\enspace/\enspace\pageref*{last}}
+\newcommand{\sheet}[2]{\clearpage\noindent\toplabel{#1}\hfill{\small\itshape #2}\par\vspace{1pt}}
+\newcommand{\note}[1]{\par\medskip\hrule height .35pt\vspace{4pt}{\small #1\par}}
+\newcommand{\lead}[1]{\par\smallskip\textbf{#1}\enspace}
+\newcommand{\jump}[1]{\hyperref[sec:#1]{\S\hspace{1pt}#1}}
+\newcommand{\paperref}[1]{\hyperref[ref:#1]{[#1]}}
+\newcommand{\unit}{\mathrm{d}}
+\newcommand{\EE}{\mathbb E}
+\newcommand{\QQ}{\mathbb Q}
+\newcommand{\VV}{\operatorname{Var}}
+\newcommand{\CC}{\operatorname{Cov}}
+\newcommand{\norm}[1]{\left(#1\right)^{+}}
+\newcommand{\spacingfactor}[1]{\linespread{#1}\selectfont}
+\newenvironment{tbl}[1]{\par\begingroup\small\renewcommand{\arraystretch}{1.22}\setlength{\tabcolsep}{4pt}\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}#1@{}}\toprule}{\bottomrule\end{tabular*}\par\endgroup}
+\raggedbottom
+\linespread{1.045}
+\begin{document}
+\thispagestyle{first}
+\begin{center}
+\vspace*{4mm}
+{\LARGE\bfseries Hull--White One-Factor Model\par}\vspace{3pt}
+{\large\itshape Calibration to European interest rate options\par}
+{\small\textsc{Model development document}\enspace$\cdot$\enspace 26 December 2026}
+\end{center}
+\Sec{1}
+\begin{tbl}{P{31mm}P{118mm}}
+Review status & Development evidence ready for review. Independent validation and approval for use are pending.\\
+Scope & Single-curve calibration, bond options, caplets, payer swaptions and the short-rate path generator.\\
+Rust engine & \href{https://github.com/jmelo11/quantsupport/tree/@rust@}{\texttt{@rust@}}\\
+Python bindings & \href{https://github.com/jmelo11/quantsupport-python/tree/@python@}{\texttt{@python@}}\\
+Accountability & QuantSupport development evidence. The adopting institution has yet to designate a model owner, validator and approval authority.\\
+\end{tbl}
+
+\Sec{2}
+The model converts option premiums into a term structure of absolute short-rate volatilities. One Gaussian factor drives every maturity. The calibration holds mean reversion fixed and recovers the variance contributed by each successive interval.
+
+\lead{Analytical valuation.} The final schedule reproduces three synthetic caplet premiums to within USD~$4.76\times10^{-7}$ per million. Direct integration also confirms the value of a one-year option on a three-year swap. An exact fit to three selected quotes cannot establish accuracy at other strikes or tenors.
+
+\lead{Simulation restriction.} Five local checks fail. The five-year expected short rate is 6.16 basis points too low, and a step ending at the first volatility change uses the next interval's volatility. Withhold this generator from curve-consistent valuation until both findings are closed. The analytical calibration uses a separate variance calculation.
+
+\lead{Evidence.} The official Rust and Python workflows succeeded. Of 38 local numerical and decision checks, 33 passed. The two sets of results address different assertions. See \jump{32} for the failed tests and \jump{34} for the run records.
+
+\medskip
+\begin{tbl}{lrlr}
+\textbf{Review guide} & \textbf{Page} & \textbf{Evidence and decisions} & \textbf{Page} \\
+\midrule
+I\quad Scope and choice & \pageref{sec:1} & V\quad Tests and findings & \pageref{sec:22} \\
+II\quad Model and pricing & \pageref{sec:6} & VI\quad Model risk and controls & \pageref{sec:36}\\
+III\quad Data and calibration & \pageref{sec:13} & VII\quad References and derivations & \pageref{sec:42}\\
+IV\quad Implementation & \pageref{sec:18} & Test inventory and reproduction & \pageref{sec:45}\\
+\end{tbl}
+
+\sheet{I\quad Model identification and scope}{Scope of the decision}
+\Sec{3}
+The model takes a discount curve, a fixed mean-reversion speed and a selected set of option quotations. It estimates the short-rate volatility on successive time intervals. A user can then price another European exercise at a different expiry, value an option at a different strike or measure exposure to a calibration quote. Each use depends on the accuracy of the assumed covariance structure.
+
+The primary question for validation is whether a single schedule explains the selected premiums and gives defensible prices between them. The second question is whether each consuming engine uses that schedule and the initial curve consistently. The path generator is assessed separately because its discretisation can introduce bias even when the analytical prices are correct.
+
+\Sec{4}
+\lead{Caplet.} The holder receives $N\delta(L_T-K)^+$ at $S$ on a simple rate fixed at $T$ for $[T,S]$. The option provides protection against a rate increase. The calibration treats the reset and accrual start as coincident and the payment as due at accrual end. An overnight rate compounded over the accrual period has a different payoff.
+
+\lead{European payer swaption.} At $T$ the holder may enter a swap paying fixed $K$ and receiving floating. The underlying swap starts on the exercise date with no spot lag. The model discounts its positive value at exercise. The annuity converts an option on the forward swap rate to a premium. Cash settlement under a different annuity requires separate treatment.
+
+\lead{Product boundaries.} MDD-32 and MDD-33 address individual rate options and caps. MDD-08 covers the European swaption pricer. MDD-10 and MDD-34 cover callable bond engines. This paper evaluates the shared model and the calibration instruments. Early exercise, call schedules and credit spreads belong to their product reviews.
+
+\Sec{5}
+The one-factor specification permits analytical bond options and a direct check of the variance implied by each expiry. A discount curve alone cannot give option values. Black and normal quotations give individual premiums but leave the joint evolution of the term structure unspecified.
+
+For a portfolio sensitive to changes in slope, a two-factor Gaussian challenger can move short and long yields differently. For material smile risk, compare a strike-dependent model against held-out strikes. The added parameters require additional liquid quotes. No empirical model selection study or hedge performance comparison has been submitted.
+
+\note{\textit{Scope decision.} Limit the present review to the stated analytical instruments and controlled simulations. A separate assessment is needed for use in financial reporting, hedging, exposure or regulatory capital.}

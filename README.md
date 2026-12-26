@@ -1,12 +1,20 @@
 # QuantSupport · Model development documents
 
-Version 0.4 · 26 December 2026 · Draft for independent validation
+Hull–White MDD-26 v0.5 · Base register v0.4 · 26 December 2026 · Draft for independent validation
 
 This repository contains 37 model development documents and one contract specification in English. Each PDF stands on its own. For products with alternative valuation methods, the product and the method together identify the document. The code links refer to [QuantSupport revision cf113f7f](https://github.com/jmelo11/quantsupport/tree/cf113f7fb3a077482f9bd4e3616cb0431cce926f).
 
 The inventory covers the 20 trade types in the reference implementation, scripted payments and shared methods for calibration, simulation and risk. The equity futures component records contract terms and computes the notional. CS-23 documents that limited functionality. An institution must obtain a separate pricing and margin methodology before using this product for valuation.
 
-## Validation results
+## Hull–White model review
+
+[Hull–White one-factor model (PDF)](docs/MDD-26-hull-white-calibration-instrument-fits-and-piecewise-volatility-reconstruction.pdf) · [38 local results (CSV)](evidence/hullwhite/inventory.csv) · [Official test map (CSV)](evidence/hullwhite/test-map.csv) · [GitHub execution evidence](evidence/hullwhite/github-actions.json)
+
+**33 local checks passed and five failed.** The six existing calibration checks are already in the base register. The [supplement](evidence/hullwhite/results.csv) adds 32 checks. The analytic caplet basket reprices. Five simulation checks fail against the theoretical curve fit and the elapsed volatility interval. Do not rely on the assessed short-rate generator for curve-consistent valuation. See sections 32 and 35 for the evidence and conditions for closure.
+
+The [Rust](https://github.com/jmelo11/quantsupport/actions/runs/51977546427) and [Python](https://github.com/jmelo11/quantsupport-python/actions/runs/51978618589) workflows passed on the reviewed code. These workflows have their own assertions. Neither ran the MDD supplement. Independent model validation remains pending.
+
+## Base validation register
 
 [All 373 tests with decisions (CSV)](evidence/test-inventory.csv) · [Validation register (PDF)](evidence/Validation-register.pdf) · [Full results (CSV)](evidence/validation.csv) · [Run metadata and results (JSON)](evidence/validation.json)
 
@@ -105,7 +113,9 @@ The list groups alternatives by product. The document identifiers remain stable 
 
 ## Reading a model document
 
-Each paper uses the same numbered outline. The PDF bookmarks navigate to individual sections.
+The [model development standard](src/standard/README.md) defines 47 sections and a maximum of 30 pages including annexes. MDD-26 implements it in 26 pages, with 16 subsections in the mathematical specification. The PDF bookmarks link to every heading. NA indicates an inapplicable item with a reason. NOT EXECUTED indicates an applicable test without execution evidence.
+
+The remaining papers use the earlier outline below.
 
 | Page | Sections |
 |---|---|
@@ -117,7 +127,7 @@ Each paper uses the same numbered outline. The PDF bookmarks navigate to individ
 | 6 | 16. Interpretation and independent checks · 17. Proposed external validation |
 | 7 | 18. Regression and acceptance review |
 
-The source revision on page 1 identifies the engine reviewed. Each paper defines the symbols and financial conventions it uses. Page 2 includes further reading for theoretical context. The tests and source paths on page 4 link to the specific version of the implementation. GitHub access to the underlying code may be required.
+In the earlier outline, the source revision on page 1 identifies the engine reviewed. Page 2 includes further reading for theoretical context. The tests and source paths on page 4 link to the specific version of the implementation. GitHub access to the underlying code may be required.
 
 ### Common methods and dependencies
 
@@ -155,9 +165,9 @@ Preserve the market snapshot and isolate affected trades when an approved tolera
 
 ## Source and build
 
-The directory src/ contains the financial specification and examples in JSON. The shared LaTeX preamble and individual article sources are in latex/. The Python builder writes the individual article sources from the records. Make persistent content changes in the JSON before regenerating. Each PDF is typeset entirely by pdfLaTeX with Latin Modern text and mathematics. The validation register is a separate index of numerical results.
+Edit MDD-26 in [src/hullwhite](src/hullwhite/) and its model-specific generator in [tools/hullwhite.py](tools/hullwhite.py). The shared outline is in [sections.txt](src/standard/sections.txt). The other papers and the base inventory use the JSON files in src/. The shared LaTeX preamble and generated articles are in latex/. Do not edit the generated articles directly. Each PDF is typeset entirely by pdfLaTeX with Latin Modern text and mathematics. The validation register is a separate index of numerical results.
 
-A single paper can be built directly with a TeX Live installation that includes the recommended LaTeX packages, latex-extra, Latin Modern and latexmk. For example, from the repository root run
+A single paper can be built directly with a TeX Live installation that includes the recommended LaTeX packages, latex-extra, Latin Modern, TikZ and latexmk. For example, from the repository root run
 
 ~~~bash
 cd latex
@@ -171,6 +181,7 @@ python3 -m venv .venv
 . .venv/bin/activate
 python3 -m pip install -r requirements.txt
 python3 tools/examples.py
+python3 tools/hullwhite.py
 python3 tools/build.py
 python3 tools/register.py
 python3 tools/inventory.py
@@ -184,6 +195,21 @@ python3 tools/build.py 06 32
 ~~~
 
 ## Evidence and reproduction
+
+### Verify or repeat the Hull–White supplement
+
+Recompute reference prices and decisions from the archived [measurements](evidence/hullwhite/measurements.tsv) without a Rust checkout. Then build and verify the paper.
+
+~~~bash
+python3 validation/hullwhite/run.py --verify
+python3 tools/hullwhite.py
+python3 tools/build.py 26
+python3 tools/verify.py
+~~~
+
+For a fresh measurement use a separate working copy with the clean Rust checkout below and run `python3 validation/hullwhite/run.py`. The driver compiles the [native example](validation/native/examples/hullwhite.rs), writes the [run manifest](evidence/hullwhite/run.json) and returns 3 for a completed run with exceptions. This edition produced five exceptions. Archive verification returns 0 when inputs, calculations and decisions reconcile, including failed cases. Review changed findings before building a new edition.
+
+The original six rows use the base run below. The [separate external prices](validation/hullwhite/external.csv) are fixed observations for the comparison in section 26. The source and dependencies of the engine and bindings are unchanged.
 
 ### Run the financial comparisons
 
@@ -208,7 +234,7 @@ Exit status 0 indicates that all comparisons passed. Exit status 3 means the run
 
 ### Reproduce the supporting evidence
 
-The Rust test run passed all 961 library tests. The papers cite 75 distinct tests. One joint exposure test is relevant to both CVA and DVA. A separate calculation reproduced all 39 published results in the 38 worked examples. The digital payoff example contains two results. Rounded approximations allow half a unit of the last displayed decimal plus a floating-point tolerance of 0.000000001. These checks are excluded from the financial and regression counts.
+The Rust test run passed all 961 library tests. The base manifest cites 75 distinct tests. MDD-26 separately maps 20 model tests and four integration tests to their jobs. One joint exposure test is relevant to both CVA and DVA. A separate calculation reproduced all 39 published results in the 38 worked examples. The digital payoff example contains two results. Rounded approximations allow half a unit of the last displayed decimal plus a floating-point tolerance of 0.000000001. These checks are excluded from the financial and regression counts.
 
 - [Rust test output](evidence/rust-test-run.txt) and [sorted manifest](evidence/passed.txt)
 - [Pinned source files and test locations](evidence/references.json)
@@ -220,10 +246,11 @@ After a completed run, review the exceptions, update the analysis if needed and 
 cargo test --manifest-path ../quantsupport/Cargo.toml --locked -p quantsupport --lib > evidence/rust-test-run.txt 2>&1
 python3 tools/evidence.py --engine ../quantsupport --log evidence/rust-test-run.txt
 python3 tools/examples.py > evidence/examples.txt
+python3 tools/hullwhite.py
 python3 tools/build.py
 python3 tools/register.py
 python3 tools/inventory.py
 python3 tools/verify.py
 ~~~
 
-The verifier checks source digests, recalculates pass and fail decisions from full-precision values and reconciles every CSV row with the JSON report. It checks the rounded measurements and decisions in the register and each standalone PDF. It also checks the 18 section bookmarks, the LaTeX source, the hyperlinks and the monochrome rendering. Successfully verifying a report means that it faithfully records its results. Open exceptions still require investigation.
+The verifier checks source digests, recalculates pass and fail decisions from full-precision values and reconciles every CSV row with the JSON report. It checks the rounded measurements and decisions in the register and each standalone PDF. It also checks the applicable outline, LaTeX source, hyperlinks and monochrome rendering. MDD-26 has additional checks for the page limit, all 63 bookmarks, every reported local decision and the official test links. Successfully verifying a report means that it faithfully records its results. Open exceptions still require investigation.

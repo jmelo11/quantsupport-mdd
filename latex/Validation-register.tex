@@ -28,7 +28,7 @@
 26-B2 and 26-B3 use the entire Hull--White volatility schedule. Each new interval contributes the variance required at its end after allowing for the variance carried forward. The maximum absolute error allowed is USD 10 per million.
 \division
 \textbf{How to locate a test}\par
-Pages 2--4 give the test families, decision rule and coverage map. Pages 5--23 show every price, risk and control measurement. The appendix on pages 24--29 lists contract and boundary cases, including 31 previously failing tests that now pass. See page 7 of each paper for the change history.
+Pages 2--4 cover test design. Pages 5--23 report measurements. Pages 24--29 cover regressions, including 31 repaired cases. \textbf{Separate supplement.} MDD-26 v0.5 adds 32 checks outside these totals. Five fail in the path generator. See its sections 32 and 35.
 \division
 \reviewnote
 \nextpage
@@ -56,7 +56,7 @@ Input validation and API integration & Reject missing or impossible inputs, test
 \pdfbookmark[1]{How to review a test}{protocol}
 \supertitle{Evidence and governance}
 \section*{How to review a test}
-Each identifier combines the document number, the test group and the observation. For example, 26-B2 is the second observation in the final schedule test for Hull--White calibration. The corresponding MDD specifies the inputs on page 5 and interprets the results on page 6.
+Each identifier combines the document number, the test group and the observation. For example, 26-B2 is the second final-schedule price for Hull--White calibration. MDD-26 gives the inputs in section 21 and the repricing results in section 27.
 \division
 \textbf{Decision rule}\par
 Given reference $b$, measured output $y$ and absolute tolerance $L$ in the same units, record the signed difference and use the unrounded values to decide.
@@ -73,7 +73,7 @@ Numerical tolerances address rounding, solver precision, grid resolution, finite
 \item Approve thresholds, investigate exceptions, document use restrictions and obtain independent validation. Record the owner, review date and retest evidence. The individual papers propose sampling and escalation rules.
 \end{enumerate}
 \division
-{\small\textit{Additional evidence.} 961 Rust library tests passed. The papers cite 75 distinct tests. All 39 worked-example calculations reconcile. These checks are outside the 315 measured comparisons above.\par}
+{\small\textit{Additional evidence.} 961 Rust library tests passed. The base manifest cites 75 distinct tests. All 39 worked-example calculations reconcile. These checks are outside the 315 measured comparisons above.\par}
 \smallskip\hrule\smallskip
 {\footnotesize\textit{Run.} 2026-12-26 UTC. Linux x86\_64, Python 3.12.14, rustc 1.101.0.\par
 \textit{Sources.} Rust \texttt{cf113f7fb3a0} and Python bindings \texttt{b270290c36b3}. Run \nolinkurl{validation/run.py}.\par}

@@ -1,0 +1,162 @@
+\sheet{V\quad Testing and validation evidence}{Design and financial identities}
+\spacingfactor{1}
+\Sec{22}
+The review tests three claims separately. The analytical formulas must respect the cash flows and the initial curve. The interval schedule must preserve every target and its local quote risk. Finally, a path generator intended for valuation must reproduce the risk-neutral moments and discount factors implied by that same model.
+
+\lead{Evidence sets.} Tests 26-A1 through 26-B3 come from the financial register. The 32 additional checks in this paper use a separate native executable and reference calculations. Each row represents one decision. Repeated inputs, numerical refinements and adjacent expiries are dependent observations. The count measures coverage only.
+
+\lead{Decision rule.} For reference $b$ and observation $y$, pass if $|y-b|\leq L$ at full precision. Relative error is $|y-b|/|b|$, or NA if $b=0$. Absolute limits $L$ use the row's unit. Flag 1 means the stated condition holds. Zero tolerance requires exact equality. All limits are development criteria pending independent approval. Tables round for display.
+
+\lead{Common analytical case.} Unless overridden, use the flat 4\% curve from \jump{21}, $a=0.10$, constant $\sigma=0.01$, $N=\mathrm{USD}\ 10^6$, $K=4\%$, $T=1$ and $S=1.25$. This exact quarter-year differs from the dated one-year caplet in the calibration basket.
+
+\Sec{23}
+T1 checks $P(0,5)$ against $e^{-0.20}$ to detect an incorrect affine adjustment. T2 checks the drift intercept at two years against $0.004+V(2)$ in rate units per year. Their limits allow for finite differences on a log-linear curve. T3 checks a one-year call less put on a four-year bond at $X=0.90$. T4 compares caplet less floorlet with the FRA. Both parities are in USD with $10^{-13}$ per unit allowed for subtraction and rounding.
+\Results{T1 T2 T3 T4}
+
+\Sec{24}
+F1 raises the strike to 5\%. The premium should fall but remain positive. The payoff never rises and falls strictly wherever the original caplet pays. F2 triples $\sigma$ at the original strike. Convexity requires a higher premium. A reversed sign or a volatility input that the pricer ignores would fail these checks.
+\Results{F1 F2}
+
+The base value is USD~925.003903. The higher strike gives USD~177.656371 and the volatility shock gives USD~2,726.749969. Both directions agree with the payoff.
+
+\sheet{V\quad Testing and validation evidence}{Independent price calculations}
+\Sec{25}
+\lead{Question.} Do the bond-option formula and the exercise-boundary decomposition reproduce the original contingent payment? A1 values the common caplet. A2 values a physically settled payer swaption with exercise at one year and annual payments at years 2, 3 and 4. Strike, curve, mean reversion and volatility are unchanged.
+
+\lead{Reference calculation.} Under $\QQ^T$, use \eqref{eq:forward} to construct all payment bonds from the same standard normal variable. The positive swap value is integrated directly. For A1 use a single payment at $1.25$ with coefficient $1.01$. For A2 use coefficients $0.04,0.04,1.04$. The independent calculation uses neither the library's bond-option distribution function nor a sum of puts.
+
+\begin{equation}\label{eq:integral}
+ U=ND(T)\int_{-\infty}^{\infty}
+ \left[1-\sum_j c_j\frac{D(S_j)}{D(T)}e^{-w_j z-w_j^2/2}\right]^+
+ \varphi(z)\,\unit z .
+\end{equation}
+
+Apply composite Simpson integration over the positive region with 4,096 subintervals. Test N4 repeats the swaption integral with 2,048. The USD~$10^{-5}$ pricing tolerance allocates ten times the refinement limit and is well below one cent per million.
+\Results{A1 A2}
+
+The largest discrepancy is about USD~$5.43\times10^{-9}$. This supports the positive-coupon decomposition at the tested point. Both calculations assume the same Gaussian forward bond distribution.
+
+\Sec{26}
+\lead{External implementation.} On 26 December 2026 a separate calculation used QuantLib 1.44.1 to price three zero-coupon bond puts. Set the flat curve, date, day counter, $a$ and payment times as in \jump{21}. For each expiry supply the full-precision equivalent constant volatility, $X=(1+\delta K)^{-1}$ and scale the result by $N(1+\delta K)$. Compare the external premium with the assembled schedule in USD.
+
+\Results{X1 X2 X3}
+X1, X2 and X3 correspond to 6M, 1Y and 18M. The USD~$10^{-6}$ tolerance allows for double-precision evaluation of two nearly offsetting terms and equals the fit tolerance on this notional. Full-precision external outputs are archived as data.
+
+\note{\textit{Independence boundary.} The external calculation shares the fitted inputs. It checks pricing conditional on those inputs. It cannot verify parameter selection or market representativeness. Independent desk premiums and an independent validation decision remain outstanding.}
+
+\sheet{V\quad Testing and validation evidence}{Repricing and quote risk}
+\Sec{27}
+\lead{Two prices per expiry.} Recompute the three Black premiums in \jump{21} using a separate normal distribution function. Compare the individual constant fits (26-A) and the final schedule (26-B) against those targets in USD. Rows 1, 2 and 3 denote 6M, 1Y and 18M. The second comparison detects any loss of fit when successive variances are combined.
+\Results{26-A1 26-A2 26-A3 26-B1 26-B2 26-B3}
+
+The original register sets a one-cent numerical limit for A and a 0.1 basis point materiality screen for B, equal to USD~10 per million. The engine also enforces a tighter final tolerance of USD~0.01 per million against its internal market price. All six errors are below USD~$5\times10^{-7}$.
+
+\lead{Recover interval volatility.} V1--V3 integrate the exponential variance kernel independently using 512 Simpson subintervals per segment. Holding the fitted constants fixed isolates errors in carry and interval weights. A $10^{-12}$ absolute volatility limit is ample for numerical integration of this smooth kernel and far smaller than a quoted basis point.
+\Results{V1 V2 V3}
+
+\Sec{28}
+J1 and J2 bump each Black quote in both directions, rebuild all three intervals and compare all nine central derivatives with the stored Jacobian. Rows in this matrix are intervals and columns are quotes, in expiry order.
+\begin{equation*}
+ J=\begin{pmatrix}
+@jacobian@
+ \end{pmatrix}.
+\end{equation*}
+The observation is the largest absolute discrepancy over the nine entries, in absolute volatility per unit Black quote. The target is zero. J1 uses $h=10^{-4}$ and J2 uses $h=5\times10^{-5}$.
+\Results{J1 J2}
+
+The limit allows for solver precision and the one-sided bump. A one percentage point move permits $0.005$ basis points of local volatility error. Both maxima occur in row 3, column 2, where the negative derivative reflects variance carried from the previous expiry.
+
+\sheet{V\quad Testing and validation evidence}{Boundary, stress and numerical checks}
+\Sec{29}
+L1 reduces $\sigma$ to $10^{-8}$ and compares the caplet to its discounted intrinsic value in USD. The USD~$10^{-6}$ limit allows for cancellation of bond values. L2 and L3 integrate variance from 0.75 to 1.25 years, with volatility rising from 1\% to 2\% at year one. L2 sets $a=0$ in the variance routine. L3 uses $a=0.10$. The $10^{-15}$ absolute variance limit allows rounding but detects omission of either quarter-year segment.
+\Results{L1 L2 L3}
+
+Calibration at exactly zero mean reversion is outside the domain of the scalar option formulas. The L2 result concerns the variance routine only.
+
+\Sec{30}
+S1 and S2 reset the flat rate and the strike together to $-1\%$ and $10\%$, respectively. Both prices must agree with direct Gaussian integration in USD, under the same limit as A1. This checks an admissible negative strike and a high-rate environment without passing a negative rate into the Black formula.
+
+S3 reduces only the final quote in the basket from 25\% to 5\%. The earlier variance carried to 18M then exceeds the target. Only rejection for a nonpositive increment returns flag 1.
+\Results{S1 S2 S3}
+
+\Sec{31}
+N1--N3 use 20, 200 and 2,000 uniform Euler steps to five years. The sum of squared terminal responses to unit innovations is the exact variance of the discrete linear recursion. Compare with \eqref{eq:variance}. A first-order variance error motivates a relative bound of $0.5/n$ for $n$ steps in this case, or 2.5\%, 0.25\% and 0.025\%. The table reports the equivalent absolute variance limits.
+
+N4 compares the two quadrature grids for A2, in USD. A limit of $10^{-6}$ reserves nine tenths of the A2 error allowance for other numerical effects.
+\Results{N1 N2 N3 N4}
+
+Variance errors fall from 2.0103\% to 0.1981\% and 0.0198\%, consistent with first-order convergence. The mean needs a separate test.
+
+\sheet{V\quad Testing and validation evidence}{Path consistency and statistical testing}
+\Sec{32}
+\lead{Test the mean without sampling noise.} The Euler state is affine in independent standard normal innovations. Setting all innovations to zero gives its exact expected path. For constant volatility the generator updates an auxiliary variance $v_k$ and reports
+\begin{equation}\label{eq:sim}
+ \begin{aligned}
+ x_k&=(1-a\Delta_k)x_{k-1}+\sigma(t_k)\sqrt{\Delta_k}\,Z_k,\\
+ v_k&=e^{-2a\Delta_k}v_{k-1}+\sigma^2(t_k)H(\Delta_k),\\
+ r_k^{\rm code}&=f_h(t_k)+x_k+\tfrac12 v_k .
+ \end{aligned}
+\end{equation}
+D1--D3 compare the five-year mean on the three grids in \jump{31} to $0.04+\sigma^2 B(0,5)^2/2$. The tolerance $10^{-6}$ in rate units is 0.01 basis points. The constant curve removes forward interpolation error apart from rounding.
+
+\lead{Test the discount factor.} D4 integrates the generated rates by the trapezoidal rule on the finest grid. The resulting Gaussian integral $I$ has exact exponential moment $\exp[-\EE(I)+\VV(I)/2]$. Compare that value to $D(5)$. The $10^{-5}$ allowance is USD~10 per million of redemption value. Section~\ref{sec:44} gives the calculation of both moments.
+
+\lead{Test a volatility boundary.} K1 takes a single Euler step from zero to the first basket expiry. The difference between the two terminal rates for draws $+1$ and $-1$, divided by $2\sqrt{T_1}$, should recover the volatility over the elapsed interval. A $10^{-12}$ limit covers subtraction error. This test isolates the volatility index used in the step.
+\Results{D1 D2 D3 D4 K1}
+
+\lead{Interpretation.} The mean error is $-6.1606$ basis points on every grid. D4 overvalues a five-year unit discount bond by $0.000816298$, or USD~816.30 per million. K1 selects 126.49 instead of 86.45 basis points per square-root year. These are deterministic discrepancies. Adding paths cannot remove them.
+
+\lead{Grid refinement.} The implied five-year discount factors for 20, 200 and 2,000 steps are 0.819571139, 0.819549274 and 0.819547051. They stabilise above $D(5)=0.818730753$. The D4 decision uses only the finest grid. The other two values help distinguish integration error from the persistent shift error.
+
+\lead{Historical backtesting.} A physical-measure forecast backtest is \textbf{NA} because this model prices under $\QQ$. A historical comparison of held-out option premiums is applicable and \textbf{NOT EXECUTED}. No independently sourced time series of tradable quotes was provided. The monitoring plan in \jump{39} specifies what to collect.
+
+\sheet{V\quad Testing and validation evidence}{Regression history and official execution}
+\Sec{33}
+\lead{Prior defect.} The prior schedule applied independent fitted constants at their own expiries. Later instruments then inherited incorrect variance. The corrected engine starts each interval at the preceding expiry and uses \eqref{eq:boot}. The same three final-schedule checks give the following premiums in USD.
+\begin{tbl}{lrrll}
+ID & Prior value & Current value & Prior & Current \\\midrule
+@history@
+\end{tbl}
+
+G1 reverses the order of the three input quotes. Sorting by expiry should produce exactly the same interval volatility vector. The test records the largest absolute change.
+\Results{G1}
+
+\lead{Integration.} The Rust trade tests I854 and I912 exercise surface and cube pricing and sensitivity transmission. Python I344 checks that offsetting fixed-volatility positions cancel. I970 checks the model configuration inherited by a scripted payment. The script uses a separate simulation implementation. Its success cannot resolve D1--K1.
+
+\Sec{34}
+Latest completed pull-request runs for the revisions in \jump{1}, 26 December 2026 UTC. Each link opens the workflow or the selected job. Both ran on merge checkouts whose Git trees match their respective source heads.
+\begin{tbl}{P{36mm}P{55mm}P{55mm}}
+\textbf{Workflow} & \textbf{Recorded execution} & \textbf{Evidence in the job log}\\\midrule
+\href{@rusturl@}{Rust \#318}\newline PR 162, attempt 1 & 16:46:15--16:51:15\newline \href{@rustjob@}{Job 160706267821}, step 8 & 961 unit and 80 documentation tests passed. All 20 model-module tests passed.\\[2pt]
+\href{@pythonurl@}{Python Build \#9}\newline PR 4, attempt 1 & 16:55:12--17:03:12\newline \href{@pythonjob@}{Job 160709672637}, steps 6, 8 & All 22 jobs passed. Python 3.12 on Ubuntu ran 233 tests, 232 passed and one was skipped.\\
+\end{tbl}
+The Python skip concerns traceback colours without IPython and a kernel. The six-cell Hull--White simulation notebook passed at 17:00:44 UTC. Job logs record assertions and status. Values in the numerical tables were measured locally.
+
+\lead{Why the simulation test passed.} Rust U693 uses 20,000 paths, seed 42, 24 steps and a two-year horizon. It compares the mean to $f_0+v/2$ with absolute tolerance $0.0005$, variance with 5\% relative tolerance and discounting with 1\%. Its mean target repeats the implementation assumption. D1--D4 instead use the analytical curve restriction.
+
+\note{\textit{Official execution of the 38 MDD checks.} \textbf{NOT EXECUTED} in repository CI. Local supplement recorded @run@ UTC. No sign-off by an independent validator is on file.}
+
+\sheet{V\quad Testing and validation evidence}{Disposition of exceptions}
+\spacingfactor{1.06}
+\Sec{35}
+\lead{HW-01\quad Incorrect deterministic shift in generated rates.}\hfill\textbf{OPEN}
+
+D1--D4 show that the \Source{rust}{src/models/hullwhite/hullwhitemodel.rs}{433}{Euler generator} adds half the auxiliary variance $v_k$ in \eqref{eq:sim} to the forward. At finite step size $v_k$ also differs from the variance of the Euler state. The continuous model requires the covariance in \eqref{eq:shift}. For the flat five-year case, the two adjustments are approximately 1.58 and 7.74 basis points. A finer grid leaves this difference intact.
+
+\textit{Required remediation.} Use the integrated covariance for the actual volatility schedule. Specify whether the discretised generator fits discount factors exactly on its grid or converges to them. Replace the self-referential mean target in U693. Retain the analytical expectation as a regression check outside the generator.
+
+\textit{Closure evidence.} Development should rerun D1--D4 and demonstrate the mean, variance and discount factor at several maturities on flat and sloped curves. Independent validation should repeat those checks and sample path-dependent exposures before authorising any affected use.
+
+\medskip\lead{HW-02\quad Volatility assigned to the wrong interval.}\hfill\textbf{OPEN}
+
+K1 identifies a step ending exactly at a schedule change. Sampling the right endpoint assigns the next interval's volatility to time already elapsed. In the worked basket this increases the first innovation loading by 46.32\%. A step spanning more than one volatility segment is also exposed to this approximation.
+
+\textit{Required remediation.} Split a step at every volatility change and apply the coefficient of each elapsed subinterval, or sample an exact Gaussian transition using the integrated variance. If an exact transition replaces Euler, update K1 to expect $\nu_1\sqrt{H(T_1)/T_1}$ for its present normalisation.
+
+\textit{Closure evidence.} Test steps just before, on and after a volatility change and steps crossing multiple changes. Verify both rising and falling volatility schedules. Compare transition moments with the segmented integral, including when a step starts at a change.
+
+\medskip\lead{HW-03\quad Loss of fit after schedule assembly.}\hfill\textbf{RETESTED}
+
+Historical failures 26-B2 and 26-B3 have passed at the current revision. V1--V3 check the variance recovery, S3 rejects an impossible basket and J1--J2 check the derivative propagation. Retain the historical benchmark. Closure by the independent review function is pending.
+
+\note{\textit{Scope of the findings.} HW-01 and HW-02 concern the explicit path generator. The analytical option prices use integrated variance and do not call that generator. Review each consumer before assigning impact. No production exposure inventory or loss estimate was available.}

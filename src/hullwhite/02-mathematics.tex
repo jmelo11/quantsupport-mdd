@@ -1,0 +1,188 @@
+\sheet{II\quad Theoretical and mathematical framework}{Conventions and assumptions}
+\Sec{6}
+Time is measured in years from the valuation date. Rates and volatilities enter the equations as decimals. Unless stated otherwise, values are per unit of notional.
+\begin{tbl}{P{37mm}P{112mm}}
+\textbf{Symbol} & \textbf{Meaning}\\\midrule
+$t,u,T,S$ & Valuation or integration time, exercise date $T$ and later payment date $S$. Calendar dates are converted to year fractions.\\
+$P(t,S),\ D(S)$ & Price of a unit zero-coupon bond and its initial value $P(0,S)$.\\
+$f_0(t)$ & Instantaneous initial forward rate $-\partial_t\log D(t)$.\\
+$r_t,\ x_t,\ \phi(t)$ & Short rate, zero-mean Gaussian factor and deterministic shift.\\
+$a,\ \sigma(t)$ & Mean reversion in inverse years and absolute short-rate volatility in rate units per square-root year.\\
+$B(t,S),\ V(t)$ & Bond loading in years and variance of $x_t$ under $\QQ$.\\
+$T_i,\ \bar\sigma_i,\ \nu_i$ & Calibration expiry, constant fitted volatility to that expiry and volatility over the preceding interval.\\
+$N,\ K,\ \delta,\ F$ & Notional, strike, accrual year fraction and simple forward or forward swap rate, according to the instrument.\\
+$q_i,\ \Phi,\ \varphi$ & Market volatility quote, standard normal distribution function and density. A superscript $+$ denotes the positive part.\\
+\end{tbl}
+
+\Sec{7}
+The one-factor Hull--White model extends a mean-reverting Gaussian short rate by allowing a time-dependent drift to reproduce a given term structure \paperref{1}, \paperref{2}. Under the risk-neutral measure, the money market account discounts future cash flows. A change to the bond maturing at exercise as numeraire makes the associated forward bond price a martingale. These two representations give independent ways to check the valuation formulas \paperref{3}, \paperref{4}.
+
+\Sec{8}
+The initial discount factors are positive and $D(0)=1$. Assume sufficient smoothness where derivatives are used, deterministic square-integrable volatility and a constant $a>0$. The initial Gaussian factor is zero. The curve used to discount also projects the calibration cash flows. Counterparty default, funding costs, stochastic basis and transaction costs are excluded.
+
+The calibration specifies one expiry variance per selected instrument. It presumes that market quotes have been screened for liquidity, consistent conventions and a common valuation time. A unique variance requires a premium sensitive to volatility. Deep in-the-money options may supply little information despite a small residual.
+
+\sheet{II\quad Theoretical and mathematical framework}{Dynamics under the pricing measure}
+\Sec{9}
+\Sub{1}
+Under the money market measure $\QQ$ the instantaneous short rate follows
+\begin{equation}\label{eq:sde}
+ \unit r_t=[\theta(t)-a r_t]\,\unit t+\sigma(t)\,\unit W_t^{\QQ},
+ \qquad r_0=f_0(0).
+\end{equation}
+Here $\theta(t)$ is the drift intercept. In the alternative convention $a[m(t)-r_t]$, the corresponding mean level is $m(t)=\theta(t)/a$. Mixing these conventions multiplies the drift input by the wrong factor \paperref{4}.
+
+\Sub{2}
+For a payoff $Y_S$ at $S$, define $M_t=\exp(\int_0^t r_u\,\unit u)$. In the absence of arbitrage the value at $t$ is $M_t\EE^{\QQ}[Y_S/M_S\mid\mathcal F_t]$, where $\mathcal F_t$ is the information available at $t$. Accordingly, $P(t,S)=\EE_t^\QQ[\exp(-\int_t^S r_u\,\unit u)]$. These are pricing expectations. A forecast of realised rates requires a physical measure and a market price of risk.
+
+\Sub{3}
+Writing $r_t=x_t+\phi(t)$ separates the stochastic factor from the initial curve. Comparing drift and diffusion terms in \eqref{eq:sde} yields
+\begin{equation}\label{eq:ou}
+ \unit x_t=-a x_t\,\unit t+\sigma(t)\,\unit W_t^{\QQ},\qquad
+ x_0=0,\qquad \theta(t)=\phi'(t)+a\phi(t).
+\end{equation}
+
+\Sub{4}
+Let $B(u,t)=(1-e^{-a(t-u)})/a$. The unique deterministic shift consistent with the curve, up to changes on a set of zero measure, is
+\begin{equation}\label{eq:shift}
+ \phi(t)=f_0(t)+\int_0^t\sigma^2(u)e^{-a(t-u)}B(u,t)\,\unit u .
+\end{equation}
+For constant $\sigma$, the integral is $\sigma^2 B(0,t)^2/2$. Differentiation gives $\theta(t)=f'_0(t)+a f_0(t)+V(t)$, with $V(t)$ defined on the next page. The variance term enters the drift intercept. The shift contains a covariance with the integrated short rate. Section~\ref{sec:44} derives both identities.
+
+\Sub{5}
+Multiplying \eqref{eq:ou} by $e^{at}$ and integrating from $s$ to $t$ gives the exact transition
+\begin{equation}\label{eq:transition}
+ r_t=\phi(t)+e^{-a(t-s)}[r_s-\phi(s)]
+       +\int_s^t e^{-a(t-u)}\sigma(u)\,\unit W_u^\QQ .
+\end{equation}
+The stochastic integral is Gaussian and independent of $\mathcal F_s$. Its variance determines the scale of a single normal draw for an exact step.
+
+\sheet{II\quad Theoretical and mathematical framework}{Moments and bonds}
+\spacingfactor{1.015}
+\Sub{6}
+Conditioning \eqref{eq:transition} on the state at $s$ removes the stochastic integral,
+\begin{equation}
+ \EE_s^\QQ[r_t]=\phi(t)+e^{-a(t-s)}[r_s-\phi(s)].
+\end{equation}
+Thus a level shock loses half its effect over $\log(2)/a$ years. For $a=0.10$, the half-life is about 6.93 years. The unconditional mean is $\phi(t)$.
+
+\Sub{7}
+By the Itô isometry, with $H(h)=(1-e^{-2ah})/(2a)$,
+\begin{equation}\label{eq:variance}
+ V(s,t)=\VV_s^\QQ(r_t)=\int_s^t \sigma^2(u)e^{-2a(t-u)}\,\unit u,
+ \qquad V(t)=V(0,t).
+\end{equation}
+If volatility is constant over $[s,t]$, then $V(s,t)=\sigma^2 H(t-s)$. This variance has units of a squared rate. It does not depend on the observed value of $r_s$.
+
+\Sub{8}
+For $s\leq t$ the common shocks prior to $s$ give
+\begin{equation}
+ \CC^\QQ(r_s,r_t)=e^{-a(t-s)}V(s),\qquad
+ \CC^\QQ\!\left(x_t,\int_0^t x_v\,\unit v\right)=\phi(t)-f_0(t).
+\end{equation}
+A single source of instantaneous shocks implies rank-one instantaneous covariance across non-matured discount bonds.
+
+\Sub{9}
+A unit bond has exponential-affine form $P(t,S)=A(t,S)e^{-B(t,S)r_t}$. The state loading arises by integrating $e^{-a(v-t)}$ from $t$ to $S$. The remaining term is deterministic because future innovation variance is known at $t$.
+
+\Sub{10}
+Combining the conditional Gaussian expectation with the initial curve gives
+\begin{equation}\label{eq:bond}
+ P(t,S)=\frac{D(S)}{D(t)}\exp\!\left[B(t,S)(f_0(t)-r_t)-\tfrac12 B(t,S)^2V(t)\right].
+\end{equation}
+At $t=0$ the exponent vanishes. At $t=S$ the ratio is one and the loading is zero. These two identities impose independent boundary conditions on an implementation.
+
+\Sub{11}
+Substitute the affine form into the pricing equation with terminal value one. The coefficient of $r_t$ gives $\partial_t B=aB-1$, $B(S,S)=0$. Integrating produces the loading in \S9.4. The constant term gives $\partial_t\log A=\theta B-\tfrac12\sigma^2 B^2$ and $A(S,S)=1$. Equation~\eqref{eq:bond} supplies the solution for $A$ by removing $e^{-Br_t}$.
+
+\sheet{II\quad Theoretical and mathematical framework}{Bond options and calibration}
+\spacingfactor{1.045}
+\Sub{12}
+For exercise at $T$, the density process of $\QQ^T$ relative to $\QQ$ is $P(t,T)/(D(T)M_t)$ for $t\le T$. Since the bond has diffusion $-\sigma(t)B(t,T)$ relative to its price, $\unit W_t^T=\unit W_t^\QQ+\sigma(t)B(t,T)\unit t$. The short-rate drift under $\QQ^T$ decreases by $\sigma^2(t)B(t,T)$. A common $Z\sim N(0,1)$ under $\QQ^T$ gives \paperref{4}
+\begin{equation}\label{eq:forward}
+ P(T,S)=\frac{D(S)}{D(T)}e^{-w Z-w^2/2},\qquad w=B(T,S)\sqrt{V(T)}.
+\end{equation}
+
+\Sub{13}
+For positive bond strike $X$ and $w>0$ define $d_\pm=\log[D(S)/(XD(T))]/w\pm w/2$. Integrating the positive payoff in \eqref{eq:forward} yields the time-zero values
+\begin{equation}\label{eq:puts}
+\begin{aligned}
+ C_{\rm bond}&=D(S)\Phi(d_+)-XD(T)\Phi(d_-),\\
+ P_{\rm put}&=XD(T)\Phi(-d_-)-D(S)\Phi(-d_+).
+\end{aligned}
+\end{equation}
+The identity $C_{\rm bond}-P_{\rm put}=D(S)-XD(T)$ also checks discounting and the sign of each normal probability.
+
+\Sub{14}
+Let $\sigma(u)=\nu_i$ on $[T_{i-1},T_i)$, with $T_0=0$. Each overlap $[l,h]$ with a transition ending at $t$ contributes $\nu_i^2 e^{-2a(t-h)}H(h-l)$ to \eqref{eq:variance}. Split at every change of volatility. The last fitted value extends past the last expiry in the implementation. That extension has no market observation beyond the basket.
+
+\Sub{15}
+The time-zero premium of each calibration option expiring at $T_i$ depends on pre-expiry volatility through $V_i=V(T_i)$. A constant fit $\bar\sigma_i$ therefore fixes $V_i=\bar\sigma_i^2 H(T_i)$. Set $\Delta_i=T_i-T_{i-1}$, $\rho_i=e^{-2a\Delta_i}$ and $V_0=0$. Splitting \eqref{eq:variance} at $T_{i-1}$ gives
+\begin{equation}\label{eq:boot}
+ V_i=\rho_i V_{i-1}+\nu_i^2 H(\Delta_i),\qquad
+ \nu_i=\sqrt{\frac{V_i-\rho_i V_{i-1}}{H(\Delta_i)}}.
+\end{equation}
+The engine requires a strictly positive numerator. A negative numerator makes the selected pair of targets infeasible at this $a$.
+
+\Sub{16}
+As $a\to0$, $B(t,S)\to S-t$ and $H(h)\to h$. As $w\to0$, the bond put tends to $\norm{XD(T)-D(S)}$. At a zero increment the limiting interval volatility is zero and the local derivative is singular. Section~\ref{sec:20} distinguishes these mathematical limits from the supported input domain.
+
+\sheet{II\quad Theoretical and mathematical framework}{From model state to premium}
+\Sec{10}
+The short rate is Gaussian and may be negative. Discount bonds remain positive. A negative forward is therefore feasible in the model even though the unshifted Black quote convention requires a positive forward and strike. Under the exercise-date measure every future payment bond depends on the same normal variable. Increasing $a$ shortens the effective duration of a shock and, at fixed volatility, reduces the variance entering the bond option.
+
+Fitting the deterministic shift fixes the initial curve. Fitting the volatility schedule fixes the chosen option premiums. The former property holds for many volatility schedules. The latter does not identify a unique mean-reversion speed or a full volatility smile.
+
+\Sec{11}
+\lead{Simple caplet and floorlet.} Under a single curve, $1+\delta L_T=1/P(T,S)$. Discounting the caplet payment from $S$ to $T$ changes it to $N\norm{1-(1+\delta K)P(T,S)}$. Provided $1+\delta K>0$, set $X=1/(1+\delta K)$. It follows that
+\begin{equation}\label{eq:cap}
+ \begin{aligned}
+ C_{\rm caplet}&=N(1+\delta K)P_{\rm put}(T,S,X),\\
+ C_{\rm floorlet}&=N(1+\delta K)C_{\rm bond}(T,S,X).
+ \end{aligned}
+\end{equation}
+Their difference is $N[D(T)-(1+\delta K)D(S)]$, the value of the corresponding forward rate agreement (FRA). Earlier fixing changes the bond-option loading but preserves this parity for a simple forward paid at accrual end. Delayed payment requires a payment-measure adjustment.
+
+\lead{European payer swaption.} For payment dates $S_j>T$ and accruals $\delta_j$, let $c_j=K\delta_j+\mathbf 1_{\{j=m\}}$ for $j=1,\ldots,m$. The exercise value per unit is $\norm{1-\sum_j c_jP(T,S_j)}$. With nonnegative cash flows and at least one positive term, the coupon bond decreases strictly in the short rate. Solve
+\begin{equation}\label{eq:jam}
+ \sum_{j=1}^m c_j P(T,S_j\mid r^*)=1,\qquad X_j=P(T,S_j\mid r^*).
+\end{equation}
+Every component put is exercised on the same event $r_T>r^*$. Jamshidian's decomposition \paperref{5} therefore prices the payer as $N\sum_j c_jP_{\rm put}(T,S_j,X_j)$. Mixed-sign cash flows require a separate check of monotonicity and the exercise region. A one-payment swaption reduces to \eqref{eq:cap}.
+
+\lead{Receiver and parity.} A receiver option pays the opposite positive part. Since $y^+-(-y)^+=y$, payer less receiver must equal $N[D(T)-\sum_j c_j D(S_j)]$. The sign of this amount changes with the forward swap rate relative to the strike. It supplies a useful trade-level check independent of the volatility input.
+
+\note{\textit{Validation implication.} A comparison using the same decomposition on both sides could miss an incorrect exercise region. Test A2 integrates the original positive swap payoff directly under $\QQ^T$.}
+
+\sheet{II\quad Theoretical and mathematical framework}{Market sensitivities}
+\Sec{12}
+\lead{State exposure.} Differentiating \eqref{eq:bond} with the curve held fixed gives $\partial_r P=-BP$ and $\partial^2_r P=B^2P$. A long bond loses value when the state rises and has positive convexity. This derivative isolates a state move. A market quote bump can also change the discount factors, forwards and calibrated volatilities.
+
+\lead{Quote sensitivity of the constant fit.} Write the unit model price as $p_i(\bar\sigma_i)$ and the quote-derived target as $m_i(q_i)$. If $p'_i\ne0$, differentiating $p_i=m_i$ gives
+\begin{equation}
+ \frac{\partial\bar\sigma_i}{\partial q_i}=\frac{m_i'(q_i)}{p_i'(\bar\sigma_i)},\qquad
+ g_i=\frac{\partial V_i}{\partial q_i}=2\bar\sigma_i H(T_i)\frac{\partial\bar\sigma_i}{\partial q_i}.
+\end{equation}
+The code refits each $\bar\sigma_i$ after increasing its sampled quote by $10^{-6}$ in decimal units. This forward difference approximates the first derivative. Bisection error is amplified when the price barely changes with volatility.
+
+\lead{Caplet vega.} Under a constant fit, differentiating the put formula yields the unit price response to a change in absolute short-rate volatility,
+\begin{equation*}
+ \partial_{\bar\sigma}p=(1+\delta K)D(S)\varphi(d_+)B(T,S)\sqrt{H(T)} .
+\end{equation*}
+This derivative is positive under the stated assumptions. As the strike moves far from the forward the density becomes small, which makes the inversion poorly conditioned.
+
+\lead{Risk of the interval schedule.} Differentiating \eqref{eq:boot} at fixed dates, strikes, curve and mean reversion yields a lower bidiagonal Jacobian $J$,
+\begin{equation}\label{eq:jac}
+ J_{ij}=\frac{\partial\nu_i}{\partial q_j}
+ =\frac{g_i\mathbf 1_{\{j=i\}}-\rho_i g_{i-1}\mathbf 1_{\{j=i-1\}}}
+ {2\nu_i H(\Delta_i)},\qquad g_0=0.
+\end{equation}
+Raising the first quote increases the variance carried into the next interval. To preserve the second target, the second interval volatility must decrease. The magnitude grows as the available incremental variance approaches zero.
+
+\lead{Risk of a portfolio.} If a trade has value $U$ and $Q_k$ is a quoted surface node, the schedule contribution is
+\begin{equation}
+ \left.\frac{\partial U}{\partial Q_k}\right|_{\rm schedule}
+ =\sum_{i,j}\frac{\partial U}{\partial\nu_i}J_{ij}\frac{\partial q_j}{\partial Q_k}.
+\end{equation}
+Interpolation may connect one sampled quote to several market nodes. The automatic differentiation interface evaluates the sampled volatilities at the recorded effective strikes. Curve-induced recalibration, moving at-the-money strikes and changes in $a$ require separate full revaluations. Do not infer a complete hedge from the interval Jacobian alone.
+
+\note{\textit{Units.} A one percentage point change to a Black quote is $0.01$. A one basis point change to a normal volatility is $0.0001$ in rate units per square-root year. Quote sensitivities must carry the quotation convention and the bump size.}

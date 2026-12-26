@@ -69,7 +69,7 @@ def opening():
         r"26-B2 and 26-B3 use the entire Hull--White volatility schedule. Each new interval contributes the variance required at its end after allowing for the variance carried forward. The maximum absolute error allowed is USD 10 per million.",
         r"\division",
         r"\textbf{How to locate a test}\par",
-        rf"Pages 2--4 give the test families, decision rule and coverage map. Pages 5--23 show every price, risk and control measurement. The appendix on pages 24--{23 + len(BATCHES)} lists contract and boundary cases, including {repaired} previously failing tests that now pass. See page 7 of each paper for the change history.",
+        rf"Pages 2--4 cover test design. Pages 5--23 report measurements. Pages 24--{23 + len(BATCHES)} cover regressions, including {repaired} repaired cases. \textbf{{Separate supplement.}} MDD-26 v0.5 adds 32 checks outside these totals. Five fail in the path generator. See its sections 32 and 35.",
         r"\division",
         r"\reviewnote",
     ]
@@ -113,7 +113,7 @@ def protocol():
         r"\pdfbookmark[1]{How to review a test}{protocol}",
         r"\supertitle{Evidence and governance}",
         r"\section*{How to review a test}",
-        r"Each identifier combines the document number, the test group and the observation. For example, 26-B2 is the second observation in the final schedule test for Hull--White calibration. The corresponding MDD specifies the inputs on page 5 and interprets the results on page 6.",
+        r"Each identifier combines the document number, the test group and the observation. For example, 26-B2 is the second final-schedule price for Hull--White calibration. MDD-26 gives the inputs in section 21 and the repricing results in section 27.",
         r"\division",
         r"\textbf{Decision rule}\par",
         r"Given reference $b$, measured output $y$ and absolute tolerance $L$ in the same units, record the signed difference and use the unrounded values to decide.",
@@ -132,7 +132,7 @@ def protocol():
         r"\division",
         r"{\small\textit{Additional evidence.} "
         + str(len((OUTPUT / "passed.txt").read_text().splitlines()))
-        + " Rust library tests passed. The papers cite 75 distinct tests. All 39 worked-example calculations reconcile. These checks are outside the "
+        + " Rust library tests passed. The base manifest cites 75 distinct tests. All 39 worked-example calculations reconcile. These checks are outside the "
         + str(len(TESTS))
         + r" measured comparisons above.\par}",
         r"\smallskip\hrule\smallskip",

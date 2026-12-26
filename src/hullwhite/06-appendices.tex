@@ -1,0 +1,129 @@
+\sheet{VII\quad References and appendices}{Supervisory and technical sources}
+\Sec{42}
+The sources below provide review criteria for documentation, effective challenge and ongoing monitoring. Their legal applicability depends on the adopting entity, jurisdiction and intended use. No regulatory approval is claimed. Links open the official texts.
+
+\lead{United States.} Board of Governors of the Federal Reserve System, Federal Deposit Insurance Corporation and Office of the Comptroller of the Currency (17 April 2026).
+\href{https://www.federalreserve.gov/supervisionreg/srletters/SR2602.htm}{\textit{Revised Guidance on Model Risk Management}, SR 26-2}.
+The \href{https://www.federalreserve.gov/supervisionreg/srletters/SR2602a1.pdf}{interagency attachment}, \S\S IV--VI, covers development and use, validation and monitoring, and governance. This paper separates the intended use (\jump{3}), conceptual and numerical evidence (\jump{22}--\jump{35}) and proposed controls (\jump{38}--\jump{40}).
+
+\lead{United Kingdom.} Prudential Regulation Authority (16 April 2026).
+\href{https://www.bankofengland.co.uk/-/media/boe/files/prudential-regulation/supervisory-statement/2026/liaf0126app5.pdf}{\textit{Model risk management principles for banks}, SS1/23}. Principle 3.5(a)--(b), pp.~22--23, covers reproducibility, input data, methods, testing rationale and limitations. Principles 4.1--4.5 concern independent validation. Principles 5.2--5.3 address restrictions and escalation. See \jump{35}, \jump{38} and \jump{45}--\jump{46} for the corresponding evidence.
+
+\Sec{43}
+{\small
+\begin{enumerate}[label={[\arabic*]},leftmargin=2.2em,itemsep=6pt]
+\item\label{ref:1} J. Hull and A. White (1990). \href{https://doi.org/10.1093/rfs/3.4.573}{Pricing Interest-Rate-Derivative Securities}. \textit{Review of Financial Studies} 3(4), 573--592. Original term-structure-consistent model. DOI 10.1093/rfs/3.4.573.
+\item\label{ref:2} J. Hull and A. White (1993). \href{https://doi.org/10.2307/2331288}{One-Factor Interest-Rate Models and the Valuation of Interest-Rate Derivative Securities}. \textit{Journal of Financial and Quantitative Analysis} 28(2), 235--254. One-factor construction and numerical valuation. DOI 10.2307/2331288.
+\item\label{ref:3} D. Brigo and F. Mercurio (2006). \href{https://doi.org/10.1007/978-3-540-34604-3_3}{\textit{Interest Rate Models -- Theory and Practice}}, 2nd ed., Springer, Ch.~3, \S3.3. Extended Vasicek dynamics and bond options.
+\item\label{ref:4} OpenGamma Quantitative Research (9 May 2012). \href{https://quant.opengamma.io/Hull-White-One-Factor-Model-OpenGamma.pdf}{\textit{Hull-White One Factor Model: Results and Implementation}}, v1.1. Sections 3--5, equations (6)--(8), Lemma 1 and Theorem 1. Measure change, common Gaussian variable, integrated volatility and optionlets.
+\item\label{ref:5} F. Jamshidian (1989). \href{https://doi.org/10.1111/j.1540-6261.1989.tb02413.x}{An Exact Bond Option Formula}. \textit{Journal of Finance} 44(1), 205--209. Coupon-bond decomposition in a one-factor setting. DOI 10.1111/j.1540-6261.1989.tb02413.x.
+\item\label{ref:6} F. Black (1976). \href{https://doi.org/10.1016/0304-405X(76)90024-6}{The pricing of commodity contracts}. \textit{Journal of Financial Economics} 3(1--2), 167--179. Forward option quotation formula. DOI 10.1016/0304-405X(76)90024-6.
+\item\label{ref:7} A. Brace, D. G\k{a}tarek and M. Musiela (1997). \href{https://doi.org/10.1111/1467-9965.00028}{The Market Model of Interest Rate Dynamics}. \textit{Mathematical Finance} 7(2), 127--155. Black cap and floor pricing conventions. DOI 10.1111/1467-9965.00028.
+\end{enumerate}}
+\note{The interval reconstruction, sensitivity propagation and thresholds describe this implementation. The cited papers provide the theoretical basis. They do not prescribe the software settings.}
+
+\sheet{VII\quad References and appendices}{Derivation of the model restrictions}
+\Sec{44}
+\lead{Initial curve.} Integrating the solution for $x$ and exchanging integration order gives
+\begin{equation}
+ I_x(t)=\int_0^t x_v\,\unit v=\int_0^t\sigma(u)B(u,t)\,\unit W_u^\QQ,\qquad
+ G(t)=\VV[I_x(t)]=\int_0^t\sigma^2(u)B(u,t)^2\,\unit u .
+\end{equation}
+For a centred Gaussian variable $\EE[e^{-I_x}]=e^{G/2}$. The observed discount factor therefore requires
+\begin{equation}
+ \log D(t)=-\int_0^t\phi(u)\,\unit u+\tfrac12G(t),\qquad
+ \phi(t)=f_0(t)+\tfrac12 G'(t).
+\end{equation}
+The derivative of the loading is $\partial_t B(u,t)=e^{-a(t-u)}$ and $B(t,t)=0$. This gives \eqref{eq:shift}. Writing $C(t)=G'(t)/2$, differentiation gives $C'(t)=-aC(t)+V(t)$. Substituting $\phi=f_0+C$ in \eqref{eq:ou} produces $\theta=f_0'+af_0+V$. This also explains why substituting $V/2$ for $C$ in a simulated short rate changes the fitted curve.
+
+\lead{Conditional discount bond.} Given $x_t$, the future integral of $x$ has mean $B(t,S)x_t$ and variance $G(t,S)=\int_t^S\sigma^2(u)B(u,S)^2\,\unit u$. For $u\le t$, the identity $B(u,S)=B(u,t)+e^{-a(t-u)}B(t,S)$ implies
+\begin{equation}
+ G(S)-G(t)-G(t,S)=2B(t,S)C(t)+B(t,S)^2V(t).
+\end{equation}
+Use $\log P(t,S)=-\int_t^S\phi(v)\unit v-B(t,S)x_t+G(t,S)/2$ and substitute $x_t=r_t-f_0(t)-C(t)$. The covariance terms cancel, leaving \eqref{eq:bond}.
+
+\lead{Bond put integral.} In \eqref{eq:forward} the condition $P(T,S)<X$ is $Z>d_-$. Completing the square gives $e^{-wz-w^2/2}\varphi(z)=\varphi(z+w)$. Integration above $d_-$ gives $\Phi(-d_+)$ for the bond term and $\Phi(-d_-)$ for the strike term. Multiplication by $D(T)$ produces the put in \eqref{eq:puts}.
+
+\lead{Independent path moments.} Let $r(z)$ be the vector of grid rates returned for innovations $z$ and $e_i$ the $i$th unit vector. Equation~\eqref{eq:sim} is affine, so $r(z)=r(0)+\sum_i[r(e_i)-r(0)]z_i$. For the terminal rate or a trapezoidal integral $Y$ with fixed initial rate,
+\begin{equation}
+ \EE[Y]=Y(0),\qquad \VV(Y)=\sum_i\big[Y(e_i)-Y(0)\big]^2 .
+\end{equation}
+Independent unit-variance innovations justify this sum. For the integral, normality then gives the D4 discount factor without a sampling interval. A nonlinear path transformation would require a different test.
+
+\note{\textit{Quadrature in A1 and A2.} Bracket the change of payoff sign in $[-10,10]$ standard deviations. Locate it by 60 bisections and integrate from the exercise boundary to 10. With positive cash flows the normalised payoff is bounded by one, so the omitted upper tail costs less than USD~$10^{-16}$ per million in these cases.}
+
+\sheet{VII\quad References and appendices}{Traceability to official job logs}
+\spacingfactor{1.015}
+\Sec{45}
+The 20 U rows cover the complete Rust \texttt{models::hullwhite} module in the selected job. Four I rows identify additional integration tests. Each ID links to the executable assertion at the pinned revision. The number in the identifier is its source line for this edition. The full names, source paths and job links are recorded in \nolinkurl{evidence/hullwhite/test-map.csv}.
+
+\begingroup\footnotesize\renewcommand{\arraystretch}{1.27}\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\linewidth}{@{}lP{56mm}Yl@{}}
+\toprule
+\textbf{ID} & \textbf{Control} & \textbf{Principal acceptance condition} & \textbf{Result}\\
+\midrule
+@tests@
+\bottomrule
+\end{tabularx}\par\endgroup
+
+\lead{What the records establish.} A pass means every assertion in that test completed successfully. The table summarises the principal condition. The job output does not report a separate numerical residual for every assertion. The measured errors in \jump{23}--\jump{33} come from separate local calculations.
+
+\lead{Coverage of the search.} The archived Rust log extract contains 44 passing names matching Hull--White, including the 20 module tests and two swaption integration tests shown here. Two Python test names match. That search is descriptive. Other tests may exercise the same implementation through shared components.
+
+\note{\textit{Evidence sources.} \href{@rustjob@}{Rust build, step 8} and \href{@pythonjob@}{Python 3.12 on Ubuntu, steps 6 and 8}. The notebook execution is listed separately in \jump{34}. See \nolinkurl{evidence/hullwhite/github-actions.json} for the filtered records.}
+
+\sheet{VII\quad References and appendices}{Traceability of development checks}
+\lead{Local numerical inventory.} Match each test to the procedure and result in the indicated section. The risk column explains the failure that the comparison is intended to reveal. The native source is \nolinkurl{validation/native/examples/hullwhite.rs}. The supplementary comparison function is \nolinkurl{validation/hullwhite/run.py} \texttt{compare}.
+
+\begin{tbl}{P{31mm}P{44mm}P{71mm}}
+\textbf{IDs and section} & \textbf{Implementation} & \textbf{Risk and reference}\\\midrule
+T1--T4\quad\jump{23} & \texttt{pricing} & Incorrect initial curve, drift or discounting. Check \eqref{eq:bond}, \eqref{eq:puts} and \eqref{eq:cap}.\\[3pt]
+F1--F2\quad\jump{24} & \texttt{pricing} & Wrong strike sign or flat volatility response in \eqref{eq:cap}.\\[3pt]
+A1--A2\quad\jump{25} & \texttt{pricing}, \texttt{payer\_value} & Wrong payoff or exercise region. Integrate \eqref{eq:integral} under the forward measure.\\[3pt]
+X1--X3\quad\jump{26} & \texttt{basket}, external data & Independent bond put values at fixed parameters. Compare with \eqref{eq:cap}.\\[3pt]
+26-A1--A3\newline 26-B1--B3\quad\jump{27} & Original register\newline \texttt{calibration} & Failure to reprice the Black targets before or after assembly. Compare \eqref{eq:quotes} with \eqref{eq:boot}.\\[3pt]
+V1--V3\quad\jump{27} & \texttt{basket}, \texttt{variance\_kernel} & Incorrect inherited variance or start times in \eqref{eq:boot}.\\[3pt]
+J1--J2\quad\jump{28} & \texttt{basket}, \texttt{fit} & Omitted dependence on the previous quote in \eqref{eq:jac}.\\[3pt]
+L1--L3\quad\jump{29} & \texttt{pricing} & Discontinuity at limiting inputs or incorrect integration across a knot. See \S9.16.\\[3pt]
+S1--S3\quad\jump{30} & \texttt{pricing}, \texttt{basket} & Domain failure or acceptance of impossible variance increments in \eqref{eq:boot}.\\[3pt]
+N1--N4\quad\jump{31} & \texttt{simulation}, \texttt{payer\_value} & Grid dependence. Compare \eqref{eq:variance} with discrete moments and refine \eqref{eq:integral}.\\[3pt]
+D1--D4\quad\jump{32} & \texttt{simulation} & Incorrect shift in \eqref{eq:sim}. See HW-01.\\[3pt]
+K1\quad\jump{32} & \texttt{basket} & Wrong time segment for volatility. See HW-02.\\[3pt]
+G1\quad\jump{33} & \texttt{basket}, \texttt{fit} & Input order changes the selected schedule.\\
+\end{tbl}
+
+\lead{Remediation history.} The six 26-A and 26-B records retain the original limit and the prior decision. See HW-03 for previous exceptions. The 32 supplemental checks are new in version 0.5. Earlier results for these rows are NA.
+
+\note{The original six rows are in \nolinkurl{evidence/validation.csv}. The supplement is in \nolinkurl{evidence/hullwhite/results.csv}. The two files are disjoint by ID. The register of 373 checks already includes the six original rows.}
+
+\sheet{VII\quad References and appendices}{Reproduction and change record}
+\Sec{46}
+\lead{Reconcile the archived paper.} Use Python 3.12, the repository requirements, pdfLaTeX, Latin Modern and TikZ. From the documentation repository root run the following commands. The first command checks source digests and recomputes all supplementary decisions from the archived values.
+\begin{quote}\small\ttfamily
+python3 validation/hullwhite/run.py -{}-verify\\
+python3 tools/build.py 26\\
+python3 tools/verify.py
+\end{quote}
+
+\lead{Repeat the native calculation.} Use clean checkouts at the revisions on page~1. Place \texttt{quantsupport} and \texttt{quantsupport-python} beside the documentation repository. Install the validation requirements and make Cargo and its locked dependencies available. The recorded environment was Linux x86-64, Python 3.12.14 and Rust 1.101.0. Use a separate working copy to preserve the published evidence.
+\begin{quote}\small\ttfamily
+python3 -m pip install -r validation/requirements.txt\\
+python3 validation/run.py\\
+python3 validation/hullwhite/run.py
+\end{quote}
+The first driver regenerates the base register, including the six calibration comparisons in \nolinkurl{validation/adjustments.py}. The second compiles the dedicated Rust example and writes the supplemental results. Exit status 3 means measurements completed with exceptions. This edition produced that status on D1--D4 and K1. A successful archive verification only confirms faithful reporting.
+
+\lead{External prices.} The second driver reads the fixed comparison values in \nolinkurl{validation/hullwhite/external.csv}. To regenerate them outside the project use the procedure in \jump{26}, keeping the recorded expiry, payment time and equivalent constant volatility for each put. No external pricing package is needed to verify the archive.
+
+\lead{Official checkouts.} The workflow links in \jump{34} identify the tested merge commits. For audit purposes compare tree identifiers with the corresponding pull-request heads.
+\begin{tbl}{ll}
+Rust & \texttt{@rustmerge@}\\
+Python & \texttt{@pythonmerge@}\\
+\end{tbl}
+
+\Sec{47}
+\textbf{0.4\quad 26 December 2026.} Published individual and assembled prices after the interval correction. The earlier baseline used Rust \texttt{32a57a7d} and Python \texttt{ed8c7afd}.
+
+\textbf{0.5\quad 26 December 2026.} Expanded the mathematical specification, added official job records, 32 supplementary checks and two open simulation findings. The reviewed engine and binding revisions are unchanged. Independent validation remains pending.
+\label{last}
+\end{document}

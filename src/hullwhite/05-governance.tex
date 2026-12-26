@@ -1,0 +1,41 @@
+\sheet{VI\quad Model risk and governance}{Limitations and permitted use}
+\spacingfactor{1.045}
+\Sec{36}
+\lead{One factor.} With a common Brownian motion, instantaneous yield changes at different maturities have perfectly correlated shocks whenever the loadings are nonzero. A portfolio with offsetting durations and exposure to changes in slope may therefore display too little risk. Increasing the number of volatility intervals does not add another factor.
+
+\lead{Strike and tenor.} One variance at a given expiry cannot fit an arbitrary cross-section of strikes and swap tenors. Changing the calibration basket can change the price of an unquoted option. Beyond the last expiry the schedule repeats its last volatility. Neither that extrapolation nor the choice of mean reversion is supported by a fit residual.
+
+\lead{Contract and curve.} A simple forward and a compounded overnight payoff have different information at reset. Differences in accrual day counts, payment delay, projection curves and relative strikes can move prices even when both computations use the same volatility. Reconcile cash flows before comparing premiums.
+
+\Sec{37}
+The following qualitative priorities apply to this development review. Portfolio materiality, risk tier and capital impact require a separate institutional assessment.
+\begin{tbl}{P{31mm}P{55mm}P{60mm}}
+\textbf{Risk} & \textbf{Evidence or exposure} & \textbf{Proposed response}\\\midrule
+Path bias & Five failed checks and a measurable discount error. & Block affected use. Identify dependent positions and repeat valuation after correction.\\[2pt]
+Unobserved smile and slope & No held-out strike or tenor series. & Compare prices and hedges with a smile model and a second rate factor.\\[2pt]
+Unstable fit & Near-zero incremental variance or instrument vega. & Shock inputs on both sides, review the Jacobian and withhold unstable schedules.\\[2pt]
+Contract mismatch & Relative strike or accrual rule differs by interface. & Match effective strikes, schedules and projected amounts to confirmations.\\
+\end{tbl}
+
+\Sec{38}
+Restrict analytical use to development and independent review of admissible single-curve cases. Require independent price verification before adding a product, index or expiry range. Do not rely on the assessed path generator for discounting or path-dependent exposure. If a scheduled calibration fails, quarantine the result. A previously approved fallback would require a separate decision and a dated record of the valuation impact.
+
+\sheet{VI\quad Model risk and governance}{Monitoring and revalidation}
+\Sec{39}
+\lead{Proposed monitoring process.} Agree materiality limits and ownership before first use. Archive the curves, calibration basket, rejected inputs and diagnostics with the valuation date, software revision and successful run identifier. Review results by currency, option expiry, underlying tenor and strike.
+
+\begin{tbl}{P{34mm}P{53mm}P{59mm}}
+\textbf{Owner and timing} & \textbf{Measurement} & \textbf{Trigger and action}\\\midrule
+Development at each build & Fit residuals, schedule residuals, interval starts and positive variance increments. & Stop on solver failure, a nonpositive increment or final error above $10^{-8}$ per unit. Preserve the offending basket.\\[3pt]
+Valuation control weekly & Reprice every target. Obtain independent at-the-money premiums at three intervening expiries per tenor. & Flag target errors above 0.1 bp of notional. Escalate a held-out price more than 2 bp beyond the bid--ask range for two consecutive weeks.\\[3pt]
+Market risk after a large move & Compare interval changes, derivative signs and fully recalibrated sensitivities. & Investigate discontinuities, adverse hedge changes and switches in the source of the calibration quote.\\[3pt]
+Independent validation at review & Aggregate signed bias, absolute errors, tail errors and breach frequency by segment. & Assess repeated directional bias, sparse observations and challenger differences. Reconsider permitted use.\\
+\end{tbl}
+
+For bid $b$, ask $o$ and value $p$, measure the outside-spread distance as $10^4\max(b-p,p-o,0)/N$ basis points of notional. Keep held-out observations out of all fitting and interpolation inputs. The 2 bp trigger is a proposal. Calibrate it to liquidity and the institution's loss tolerance before adoption.
+
+\Sec{40}
+Record changes to curve construction, calibration inputs, day counts, solver settings, numerical schemes and risk propagation. Reprice the frozen benchmark before and after each material change. Show affected positions, explain differences and obtain independent review of the revised scope. A new path generator requires renewed assessment of discount factors and conditional moments, including volatility boundaries.
+
+\Sec{41}
+The analytical calibration reproduces the selected synthetic premiums. The path generator fails two independent model requirements. The present evidence supports further analytical review. Market performance, remediation of the generator and formal approval remain open. No unrestricted production use is recommended.

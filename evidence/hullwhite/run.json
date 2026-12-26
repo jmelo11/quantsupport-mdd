@@ -1,0 +1,21 @@
+{
+  "utc": "2026-12-26T17:21:12+00:00",
+  "engine": "cf113f7fb3a077482f9bd4e3616cb0431cce926f",
+  "python": "3.12.14",
+  "rust": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+  "system": "Linux",
+  "machine": "x86_64",
+  "files": {
+    "validation/hullwhite/run.py": "84043951224972a1f4b52e4588fbc6e28b9868864d0b4c96cae0dcce4c5d3b5c",
+    "validation/native/examples/hullwhite.rs": "f0c2f54c4aa2df6bb573907670ec9978145577f574b662c0c7d2b3c02faf4462",
+    "validation/native/Cargo.toml": "31b2fa1ed7c61f9648a85f8c22ff73074f24406918dd0c5e018fcbc1d9c84db2",
+    "validation/native/Cargo.lock": "660d23304ad03f8190c2043ed610365e793ca1f3775ed787c6238f478204d37c",
+    "validation/hullwhite/external.csv": "d0ac40579f99dac7927fdb78ddf80064730d6921e18e08c9f1ec209ca2738c77",
+    "evidence/hullwhite/github-actions.json": "4946c61a119bb392adf185189955ddb66dcdb9711e9715f1cc8354019d8bda2c",
+    "evidence/native.tsv": "c5c72ba020aada57db7d7bc27f808ce8b5cf06a758859572148f64e5038cba73",
+    "evidence/validation.csv": "c72da709739cbd46e85ee432a7001fa38202289a52b3832863e19e8876eab526",
+    "validation/baseline.csv": "20c0176570b833539b0a98a3c9ea336cdc209b2b8fd0eb33058ebbb067b02a36",
+    "evidence/hullwhite/measurements.tsv": "77cb36cb9ba32c576beed058bd239dd4f19ea93d06eb7284626569277a2f3d81",
+    "evidence/hullwhite/results.csv": "81390d79a9fb478aaeefed1153243f776175241cfe788bd320bf319765435af5"
+  }
+}

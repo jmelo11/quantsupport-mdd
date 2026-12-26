@@ -1,0 +1,104 @@
+\sheet{III\quad Market data and calibration}{Inputs and quotation conventions}
+\Sec{13}
+The direct interface reads a list of quote identifiers and a selected market level. The configured interface selects instruments and samples a volatility surface or cube. Both require the instrument definitions. A surface alone cannot reconstruct a missing option schedule.
+
+\begin{tbl}{P{27mm}P{55mm}P{64mm}}
+\textbf{Input} & \textbf{Required information} & \textbf{Control before calibration}\\\midrule
+Discount curve & Reference date, day counter, positive discount factors and interpolation rule. & Reconcile dates to the quote set. Check the last underlying payment and the forward difference points.\\[2pt]
+Instrument & Currency, index, expiry, tenor, option type and strike rule. & Compare actual cash-flow dates to the confirmation. Retain one target per positive expiry.\\[2pt]
+Quote & Source, timestamp, bid, ask, selected level and volatility type. & Check freshness and units. Reject crossed quotes. Preserve rejected observations and the reason.\\[2pt]
+Surface or cube & Expiry, strike and, for a cube, underlying tenor. & Check selected nodes, interpolation weights and extrapolation. Match the quote convention.\\[2pt]
+Model & Mean reversion, use of a fixed or calibrated volatility, permitted horizon. & Require a documented parameter owner and sensitivity analysis. Exclude unsupported products.\\
+\end{tbl}
+
+\Sec{14}
+\lead{Time and accrual.} The curve day counter sets the calibration times. For a caplet the implementation sets $\delta=S-T$ from those times and $F=(D(T)/D(S)-1)/\delta$. This approximation can differ from a contractual index accrual. The synthetic identifiers contain SOFR and 3M. The calculation is for a simple forward rate, with no overnight compounding or historical fixings.
+
+\lead{Swap cash flows.} Generate annual payments from exercise to the quoted end date, truncating the last period where necessary. Use the curve day counter for each accrual. With $\mathcal A=\sum_j\delta_jD(S_j)$, the swap forward is $[D(T)-D(S_m)]/\mathcal A$. This simplified schedule has no separate projection curve or business-day adjustment.
+
+\lead{Quote conversion.} A Black quote of 21\% means 0.21, while a normal quote of 100 basis points means 0.01. When the volatility type is missing, the target pricer defaults to Black. Require an explicit convention in the market snapshot. Reject any source whose type differs from the selected instrument.
+
+\lead{Strike convention.} An absolute strike is used directly. At the money means $K=F$. A relative calibration input $p$ resolves to $F+p$. The caplet trade pricer applies $F(1+p)$ to a projected rate. At $F=4\%$ and $p=0.01$ these produce 5.00\% and 4.04\%. Supply an absolute strike when reconciling the two interfaces. See the \Source{rust}{src/volatility/volatilityindexing.rs}{7}{strike definition} and \Source{rust}{src/pricers/rates/optionlet.rs}{261}{optionlet calculation}.
+
+\sheet{III\quad Market data and calibration}{From quotes to interval volatilities}
+\Sec{15}
+Fix $a$ before solving. Here $a=0.10$ per year is a synthetic input. With one fitted volatility per expiry, the premiums alone do not identify $a$. Set $q_i$ to the observed Black relative volatility or normal absolute volatility. The output $\nu_i$ is always an absolute short-rate volatility. For example, $0.01$ means 100 basis points per square-root year.
+
+\lead{Estimation from a historical time series.} NA. This procedure extracts risk-neutral parameters from current option prices. It has no time-series likelihood, estimation window or historical residual distribution.
+
+\Sec{16}
+\lead{Translate the quote.} For $T>0$, write $b=q_B\sqrt{T}$, $n=q_N\sqrt{T}$. The undiscounted rate call under the Black convention \paperref{6}, \paperref{7} and under the normal convention is respectively
+\begin{equation}\label{eq:quotes}
+\begin{aligned}
+ c_B&=F\Phi(d_1)-K\Phi(d_2), & d_{1,2}&=\frac{\log(F/K)}{b}\pm\frac b2,\\
+ c_N&=(F-K)\Phi(d)+n\varphi(d), & d&=(F-K)/n.
+\end{aligned}
+\end{equation}
+The normal or Bachelier value is the expectation of $\norm{F+nZ-K}$ for $Z\sim N(0,1)$. Both formulas require a positive quoted standard deviation. The Black formula also requires $F,K>0$. Multiply the selected value by $\delta D(S)$ for a caplet or $\mathcal A$ for a payer swaption to obtain the unit target $m_i$. A volatility identified as a straddle quote supplies an implied volatility. The code prices one call side, so a straddle premium cannot be substituted for $m_i$.
+
+\lead{Fit each expiry.} Resolve the strike, retrieve the quote and solve $p_i(\bar\sigma_i)=m_i$ using \eqref{eq:puts}--\eqref{eq:jam}. Sort by actual expiry. Compute the target variances and recover $\nu_i$ with \eqref{eq:boot}. Reprice with the entire schedule by integrating \eqref{eq:variance} and using the equivalent constant $\sqrt{V(0,T_i)/H(T_i)}$ in each single-expiry formula.
+
+\Sec{17}
+Retain the quote identifier, dates, forward, strike, market volatility, fitted constant volatility, unit target, individual price, schedule price and signed schedule residual. Also retain interval starts, volatilities and the quote Jacobian. Compare residuals at full precision before multiplying by notional for reporting.
+
+\lead{Review flags.} A small positive variance increment can produce unstable quote risk. Examine the carried variance as a fraction of $V_i$, changes in $\nu_i$, sensitivity to $a$ and errors at omitted expiries. An exact calibration alone gives no information on the last two diagnostics. Sections~\ref{sec:27} and \ref{sec:28} show the measured price and risk errors.
+
+\sheet{IV\quad Numerical implementation}{Algorithms and safeguards}
+\Sec{18}
+\lead{Volatility root.} The \Source{rust}{src/math/solvers/bisection.rs}{49}{bisection solver} requires a sign change between $10^{-8}$ and $2$ in absolute volatility. The maximum is 200 iterations. Success requires an absolute unit-price residual below $10^{-12}$ and finite solution and residual. For USD one million the stopping tolerance corresponds to USD~$10^{-6}$. The final schedule check is separately enforced at $10^{-8}$ per unit.
+
+\lead{Swaption exercise boundary.} The inner bisection starts at rates $-0.5$ and $0.5$, doubles each bound as required up to 60 times and performs 200 bisections. It returns no separate convergence status. In the boundary objective a failed lookup of $A$ contributes zero. Validate the curve domain first and independently recompute \eqref{eq:jam}. A successful outer fit does not ensure the inner exercise boundary is sound.
+
+\Sec{19}
+Each entry below links to the reviewed revision. The application-specific trade pricers need their own contract and convention checks.
+\begin{tbl}{P{44mm}P{105mm}}
+\textbf{Source entry} & \textbf{Responsibility}\\\midrule
+\Source{rust}{src/models/hullwhite/hullwhitemodel.rs}{109}{HullWhite analytics} & Affine bond, bond put and call, caplet and payer swaption using an explicit constant volatility.\\
+\Source{rust}{src/models/hullwhite/hullwhitecalibration.rs}{696}{Calibration sequence} & Construct targets, solve base and bumped fits, \Source{rust}{src/models/hullwhite/hullwhitecalibration.rs}{516}{recover intervals}, check final prices and store results.\\
+\Source{rust}{src/models/hullwhite/parameters.rs}{85}{Parameter resolution} & Check dates and ordering. Connect the sampled market volatilities to the schedule using \Source{rust}{src/models/hullwhite/parameters.rs}{161}{automatic differentiation}.\\
+\Source{rust}{src/models/hullwhite/parameters.rs}{293}{Transition variance} & Split the integral at each volatility boundary.\\
+\Source{rust}{src/models/hullwhite/hullwhitemodel.rs}{416}{Short-rate generation} & Simulate the Gaussian state by an Euler step. See \jump{32}.\\
+\Source{python}{src/pricing/context/dispatch.rs}{296}{Python pricing context} & Dispatch fixed or calibrated swaptions. The Hull--White cap and caplet trade interfaces require fixed volatility.\\
+\end{tbl}
+
+\Sec{20}
+Piecewise variance uses \texttt{expm1} to reduce cancellation and replaces $H(h)$ by $h$ for $|a|<10^{-12}$. Several scalar formulas divide by $a$ or $w$ directly. Enforce positive finite $a$, option time, bond strike and volatility before invoking them. For the affine coefficient use $f_h(t)=-\log[D(t+h)/D(t)]/h$ with $h=1/365$. Near the origin the drift estimate needs curve coverage to $t+2h$.
+
+Stop on missing data, inconsistent quotation type, duplicate effective expiries, infeasible variance increments or excess residuals. Record the offending inputs. A failure on a reused model instance may leave a previous result accessible. Discard that instance and block distribution of dependent prices.
+
+\sheet{IV\quad Numerical implementation}{Worked calibration}
+\Sec{21}
+\lead{A three-caplet basket.} On 15 January 2026 use flat continuously compounded 4\% discounting, ACT/365, $K=4\%$, $N=\mathrm{USD}\ 1\,000\,000$ and $a=0.10$. The three rows use mid Black quotes. Day offsets give exact model times after division by 365. The last three columns distinguish the equivalent constant volatility, total variance and interval volatility.
+\begin{tbl}{lrrrrrr}
+Expiry & Reset days & Pay days & $q_B$ & $\bar\sigma_i$ & $10^4 V_i$ & $\nu_i$\\\midrule
+6M & 181 & 273 & 21\% & 0.00864476 & 0.352804 & 0.00864476\\
+1Y & 365 & 455 & 26\% & 0.01094730 & 1.086196 & 0.01264895\\
+18M & 546 & 638 & 25\% & 0.01076898 & 1.499347 & 0.01045173\\
+\end{tbl}
+\lead{One-year premium.} For the second row, $\delta=90/365$, $D(S)=0.951359739$ and $F=0.0401979104$. Equation~\eqref{eq:quotes} gives $d_1=0.148982924$ and $d_2=-0.111017076$. The target $N\delta D(S)c_B$ is USD~996.333992. Bisection gives $\bar\sigma_2=0.01094730055$.
+
+\lead{Second interval.} The first interval contributes $3.1896801\times10^{-5}$ after decay to one year. The remaining variance is added over $184/365$ years. Consequently,
+\begin{equation}
+ \nu_2=\sqrt{\frac{0.000108619605-0.000031896801}{0.479529892}}
+       \simeq 0.01264895 .
+\end{equation}
+The second interval must supply more volatility than the average over the full first year. Applying the fitted constant from the expiry onward would allocate uncertainty to the wrong period.
+
+\begin{center}
+\begin{tikzpicture}[x=3.95cm,y=0.063cm,font=\small]
+\draw[thin] (0,132)--(0,75)--(3,75);
+\foreach \y in {80,100,120} {
+  \draw[thin] (-.025,\y)--(0,\y) node[left=3pt]{\y};
+  \draw[black!30,thin] (0,\y)--(3,\y);}
+\foreach \x/\v in {0/0,0.992/6M,2/1Y,2.992/18M}
+  \draw (\x,75)--(\x,73) node[below]{\v};
+\draw[line width=1.1pt] (0,86.448)--(.992,86.448) (.992,126.489)--(2,126.489) (2,104.517)--(2.992,104.517);
+\draw[densely dashed,thin,black!55] (.992,75)--(.992,126.489) (2,75)--(2,126.489);
+\foreach \x/\y in {.992/86.448,2/109.473,2.992/107.690} \fill (\x,\y) circle (2pt);
+\node[fill=white,inner sep=1pt] at (.49,93) {86.45};
+\node[fill=white,inner sep=1pt] at (1.49,114) {126.49};
+\node[fill=white,inner sep=1pt] at (2.49,94) {104.52};
+\end{tikzpicture}
+\par{\small\textit{Figure 1.} Annualised absolute volatility in basis points. Lines show each interval $\nu_i$. Dots show $\bar\sigma_i$ fitted from time zero to each expiry.}
+\end{center}
+\lead{Normal quote illustration.} With $F=K=4\%$, $q_N=0.01$, $T=1$, $\delta=0.25$ and $D(S)=0.96$, the normal target is $10^6(0.96)(0.25)(0.01)/\sqrt{2\pi}=\mathrm{USD}\ 957.46$ after rounding. This separate illustration changes both the quote and cash-flow assumptions.

@@ -66,6 +66,9 @@ def table(width, labels, rows):
 
 def document(record):
     key = record["id"]
+    if key == "26":
+        from hullwhite import document as hullwhite_document
+        return hullwhite_document()
     title, method, running = TITLES[key]
     is_contract = key == "23"
     doc_type = "Contract specification" if is_contract else "Model development document"
@@ -140,20 +143,24 @@ def compile_one(record):
         "-file-line-error", f"-output-directory={BUILD}", source.name,
     ]
     # Hyperref reads the outline from the previous pass.
-    for _ in range(2):
+    for _ in range(3 if key == "26" else 2):
         process = subprocess.run(command, cwd=LATEX, capture_output=True,
                                  encoding="utf-8", errors="replace")
         if process.returncode:
             raise RuntimeError(f"{stem}:\n{process.stdout[-1350:]}")
     log = (BUILD/(stem+".log")).read_text(errors="replace")
-    warnings = re.findall(r"^.*(?:Overfull|Missing character|LaTeX Font Warning|pdfTeX warning).*$",log,re.M)
+    warnings = re.findall(r"^.*(?:Overfull|Missing character|LaTeX Font Warning|pdfTeX warning|undefined references|multiply defined).*$",log,re.M)
     if warnings:
         raise RuntimeError(f"{stem}: {warnings[:6]}")
     with fitz.open(target) as pdf:
-        if len(pdf) != 7 or len(pdf.get_toc()) != 18:
+        pages = len(pdf)
+        if key == "26":
+            from hullwhite import check_outline
+            check_outline(pdf)
+        elif pages != 7 or len(pdf.get_toc()) != 18:
             raise RuntimeError(f"{stem}: review pagination and section headings")
     shutil.copyfile(target, DOCS / target.name)
-    print(f"{key}  {len(record['math'])+1} equations, seven pages", flush=True)
+    print(f"{key}  {pages} pages", flush=True)
 
 
 def main():

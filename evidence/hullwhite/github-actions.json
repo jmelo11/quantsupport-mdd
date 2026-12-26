@@ -1,0 +1,317 @@
+{
+  "scope": "GitHub Actions evidence for the two pinned pull request heads. Job logs report test outcomes only. They do not certify MDD numerical comparisons or independent approval.",
+  "selection": "Case-insensitive match hull_?white on fully qualified test names in the specified Rust and Python jobs. The notebook is counted separately. The selection is not a complete dependency analysis.",
+  "source": "GitHub Actions run metadata, job listings and selected job logs. Timestamps are UTC to whole seconds. The PR merge commit from each checkout log was verified via GitHub Git commits against git rev-parse HEAD^{tree} in the corresponding clean local repository.",
+  "rust": {
+    "repo": "jmelo11/quantsupport",
+    "pr": 162,
+    "workflow": "Rust",
+    "run_number": 318,
+    "conclusion": "success",
+    "created_at": "2026-12-26T16:46:15Z",
+    "event": "pull_request",
+    "head_sha": "cf113f7fb3a077482f9bd4e3616cb0431cce926f",
+    "html_url": "https://github.com/jmelo11/quantsupport/actions/runs/51977546427",
+    "id": 51977546427,
+    "run_attempt": 1,
+    "run_started_at": "2026-12-26T16:46:15Z",
+    "status": "completed",
+    "updated_at": "2026-12-26T16:51:15Z",
+    "checkout_sha": "b2fb596cc50781420868d50df21f76c4fd136346",
+    "checkout_tree": "1d71150289df8d2a7997aab2224506b4cc2ae9a2",
+    "head_tree": "1d71150289df8d2a7997aab2224506b4cc2ae9a2",
+    "jobs_passed": 1,
+    "jobs_total": 1,
+    "job_id": 160706267821,
+    "job": "build",
+    "job_url": "https://github.com/jmelo11/quantsupport/actions/runs/51977546427/job/160706267821",
+    "test_step": 8,
+    "unit_summary": {
+      "utc": "2026-12-26T16:50:46Z",
+      "detail": "test result: ok. 961 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 57.59s"
+    },
+    "doctest_summary": {
+      "utc": "2026-12-26T16:50:56Z",
+      "detail": "test result: ok. 80 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.31s"
+    },
+    "tests": [
+      {
+        "name": "core::pricerconfiguration::tests::deserializes_tree_pricer_with_typed_hull_white_model",
+        "utc": "2026-12-26T16:49:49Z",
+        "status": "PASS"
+      },
+      {
+        "name": "models::hullwhite::hullwhitecalibration::tests::calibrate_with_configuration_errors_without_surface",
+        "utc": "2026-12-26T16:49:49Z",
+        "status": "PASS"
+      },
+      {
+        "name": "models::hullwhite::hullwhitecalibration::tests::calibrate_with_configuration_rejects_vol_convention_mismatch",
+        "utc": "2026-12-26T16:49:49Z",
+        "status": "PASS"
+      },
+      {
+        "name": "models::hullwhite::hullwhitecalibration::tests::calibrate_with_flat_surface_matches_quote_calibration",
+        "utc": "2026-12-26T16:49:49Z",
+        "status": "PASS"
+      },
+      {
+        "name": "models::hullwhite::hullwhitecalibration::tests::calibration_basket_filters_expiry_and_tenor",
+        "utc": "2026-12-26T16:49:49Z",
+        "status": "PASS"
+      },
+      {
+        "name": "models::hullwhite::hullwhitecalibration::tests::calibration_reports_independent_and_final_schedule_prices",
+        "utc": "2026-12-26T16:49:49Z",
+        "status": "PASS"
+      },
+      {
+        "name": "models::hullwhite::hullwhitecalibration::tests::impossible_expiry_variances_are_rejected",
+        "utc": "2026-12-26T16:49:49Z",
+        "status": "PASS"
+      },
+      {
+        "name": "models::hullwhite::hullwhitecalibration::tests::interval_volatilities_include_the_previous_quote_in_risk",
+        "utc": "2026-12-26T16:49:49Z",
+        "status": "PASS"
+      },
+      {
+        "name": "models::hullwhite::hullwhitecalibration::tests::normal_and_black_quotes_calibrate_to_same_sigma",
+        "utc": "2026-12-26T16:49:49Z",
+        "status": "PASS"
+      },
+      {
+        "name": "models::hullwhite::hullwhitecalibration::tests::strike_override_dedupes_pillars_and_resolves_moneyness",
+        "utc": "2026-12-26T16:49:49Z",
+        "status": "PASS"
+      },
+      {
+        "name": "models::hullwhite::hullwhitemodel::tests::all_generators_reject_misaligned_buffers_before_writing",
+        "utc": "2026-12-26T16:49:49Z",
+        "status": "PASS"
+      },
+      {
+        "name": "models::hullwhite::hullwhitemodel::tests::analytic_factor_limits",
+        "utc": "2026-12-26T16:49:49Z",
+        "status": "PASS"
+      },
+      {
+        "name": "models::hullwhite::hullwhitemodel::tests::bond_call_put_parity",
+        "utc": "2026-12-26T16:49:49Z",
+        "status": "PASS"
+      },
+      {
+        "name": "models::hullwhite::hullwhitemodel::tests::caplet_boundary_conditions_and_monotonicity",
+        "utc": "2026-12-26T16:49:49Z",
+        "status": "PASS"
+      },
+      {
+        "name": "models::hullwhite::hullwhitemodel::tests::caplet_floorlet_parity_matches_fra_value",
+        "utc": "2026-12-26T16:49:49Z",
+        "status": "PASS"
+      },
+      {
+        "name": "models::hullwhite::hullwhitemodel::tests::generate_requires_volatility",
+        "utc": "2026-12-26T16:49:49Z",
+        "status": "PASS"
+      },
+      {
+        "name": "models::hullwhite::hullwhitemodel::tests::single_period_swaption_degenerates_to_caplet",
+        "utc": "2026-12-26T16:49:49Z",
+        "status": "PASS"
+      },
+      {
+        "name": "models::hullwhite::hullwhitemodel::tests::swaption_boundary_conditions",
+        "utc": "2026-12-26T16:49:49Z",
+        "status": "PASS"
+      },
+      {
+        "name": "models::hullwhite::hullwhitemodel::tests::zcb_price_reproduces_curve_at_time_zero",
+        "utc": "2026-12-26T16:49:49Z",
+        "status": "PASS"
+      },
+      {
+        "name": "models::hullwhite::parameters::piecewise_hull_white_variance_splits_transition_boundaries",
+        "utc": "2026-12-26T16:49:49Z",
+        "status": "PASS"
+      },
+      {
+        "name": "models::lgm::lgmcomponents::tests::calibrated_matches_hull_white_schedule",
+        "utc": "2026-12-26T16:49:49Z",
+        "status": "PASS"
+      },
+      {
+        "name": "models::hullwhite::hullwhitemodel::tests::generated_paths_reproduce_curve_and_moments",
+        "utc": "2026-12-26T16:49:49Z",
+        "status": "PASS"
+      },
+      {
+        "name": "pricers::fixedincome::backwardfourierevolutionbondpricer::tests::backward_fourier_zero_coupon_matches_hull_white_bond_option_formula",
+        "utc": "2026-12-26T16:49:49Z",
+        "status": "PASS"
+      },
+      {
+        "name": "pricers::rates::closedformblackcapletpricer::lifecycle_tests::hull_white_rejects_invalid_parameters_and_handles_degenerate_limits",
+        "utc": "2026-12-26T16:50:41Z",
+        "status": "PASS"
+      },
+      {
+        "name": "pricers::rates::closedformhullwhitecapletpricer::tests::caplet_and_floorlet_match_scalar_hull_white_bond_options",
+        "utc": "2026-12-26T16:50:41Z",
+        "status": "PASS"
+      },
+      {
+        "name": "pricers::rates::closedformhullwhitecapletpricer::tests::compounded_index_cannot_be_replicated_by_a_caplet_bond_option",
+        "utc": "2026-12-26T16:50:41Z",
+        "status": "PASS"
+      },
+      {
+        "name": "pricers::rates::closedformhullwhitecapletpricer::tests::delayed_payment_preserves_accrual_and_adjusts_the_forward",
+        "utc": "2026-12-26T16:50:41Z",
+        "status": "PASS"
+      },
+      {
+        "name": "pricers::rates::closedformhullwhitecapletpricer::tests::earlier_fixing_shortens_the_option_and_reduces_the_bond_loading",
+        "utc": "2026-12-26T16:50:41Z",
+        "status": "PASS"
+      },
+      {
+        "name": "pricers::rates::closedformhullwhitecapletpricer::tests::hw_caplet_put_call_parity",
+        "utc": "2026-12-26T16:50:41Z",
+        "status": "PASS"
+      },
+      {
+        "name": "pricers::rates::closedformhullwhitecapletpricer::tests::hw_caplet_sensitivities_bump_and_reprice",
+        "utc": "2026-12-26T16:50:41Z",
+        "status": "PASS"
+      },
+      {
+        "name": "pricers::rates::closedformhullwhitecappricer::tests::quarterly_cap_and_floor_match_sums_of_hull_white_bond_options",
+        "utc": "2026-12-26T16:50:41Z",
+        "status": "PASS"
+      },
+      {
+        "name": "pricers::rates::closedformhullwhitecappricer::tests::quarterly_cap_curve_risk_matches_central_difference",
+        "utc": "2026-12-26T16:50:41Z",
+        "status": "PASS"
+      },
+      {
+        "name": "pricers::rates::closedformhullwhiteswaptionpricer::tests::calibrated_model_reports_missing_market_data",
+        "utc": "2026-12-26T16:50:41Z",
+        "status": "PASS"
+      },
+      {
+        "name": "pricers::rates::closedformhullwhiteswaptionpricer::tests::calibrated_surface_and_cube_use_shared_piecewise_variance",
+        "utc": "2026-12-26T16:50:42Z",
+        "status": "PASS"
+      },
+      {
+        "name": "pricers::rates::closedformhullwhiteswaptionpricer::tests::calibration_quote_sensitivities_match_bump_and_recalibrate",
+        "utc": "2026-12-26T16:50:42Z",
+        "status": "PASS"
+      },
+      {
+        "name": "pricers::rates::closedformhullwhiteswaptionpricer::tests::compounded_index_cannot_be_replicated_by_a_swaption_bond_portfolio",
+        "utc": "2026-12-26T16:50:42Z",
+        "status": "PASS"
+      },
+      {
+        "name": "pricers::rates::closedformhullwhiteswaptionpricer::tests::configuration_accepts_shared_fixed_and_calibrated_models",
+        "utc": "2026-12-26T16:50:42Z",
+        "status": "PASS"
+      },
+      {
+        "name": "pricers::rates::closedformhullwhiteswaptionpricer::tests::curve_sensitivity_matches_bump_and_reprice",
+        "utc": "2026-12-26T16:50:42Z",
+        "status": "PASS"
+      },
+      {
+        "name": "pricers::rates::closedformhullwhiteswaptionpricer::tests::dual_curve_discounting_reports_both_curve_sensitivities",
+        "utc": "2026-12-26T16:50:42Z",
+        "status": "PASS"
+      },
+      {
+        "name": "pricers::rates::closedformhullwhiteswaptionpricer::tests::dual_curve_parity_matches_projected_coupons_discounted_at_collateral_rates",
+        "utc": "2026-12-26T16:50:42Z",
+        "status": "PASS"
+      },
+      {
+        "name": "pricers::rates::closedformhullwhiteswaptionpricer::tests::invalid_model_parameters_are_rejected",
+        "utc": "2026-12-26T16:50:42Z",
+        "status": "PASS"
+      },
+      {
+        "name": "pricers::rates::closedformhullwhiteswaptionpricer::tests::payer_price_matches_hull_white_model",
+        "utc": "2026-12-26T16:50:42Z",
+        "status": "PASS"
+      },
+      {
+        "name": "pricers::rates::closedformhullwhiteswaptionpricer::tests::receiver_payer_parity_holds",
+        "utc": "2026-12-26T16:50:42Z",
+        "status": "PASS"
+      },
+      {
+        "name": "pricers::rates::closedformhullwhiteswaptionpricer::tests::short_side_negates_price",
+        "utc": "2026-12-26T16:50:42Z",
+        "status": "PASS"
+      }
+    ]
+  },
+  "python": {
+    "repo": "jmelo11/quantsupport-python",
+    "pr": 4,
+    "workflow": "Build",
+    "run_number": 9,
+    "conclusion": "success",
+    "created_at": "2026-12-26T16:55:12Z",
+    "event": "pull_request",
+    "head_sha": "b270290c36b34856fa15c81f3c981b32b8792442",
+    "html_url": "https://github.com/jmelo11/quantsupport-python/actions/runs/51978618589",
+    "id": 51978618589,
+    "run_attempt": 1,
+    "run_started_at": "2026-12-26T16:55:12Z",
+    "status": "completed",
+    "updated_at": "2026-12-26T17:03:12Z",
+    "checkout_sha": "53b46829d0b398cdb3bfdfdffcb2055954053a57",
+    "checkout_tree": "0b7b775aec0e867a91757f256c2cf2a6c61a2013",
+    "head_tree": "0b7b775aec0e867a91757f256c2cf2a6c61a2013",
+    "jobs_passed": 22,
+    "jobs_total": 22,
+    "job_id": 160709672637,
+    "job": "Python 3.12 / ubuntu-22.04",
+    "job_url": "https://github.com/jmelo11/quantsupport-python/actions/runs/51978618589/job/160709672637",
+    "test_step": 6,
+    "core_sha": "cf113f7fb3a077482f9bd4e3616cb0431cce926f",
+    "unit_summary": [
+      {
+        "utc": "2026-12-26T16:58:54Z",
+        "detail": "Ran 233 tests in 9.521s"
+      },
+      {
+        "utc": "2026-12-26T16:58:54Z",
+        "detail": "OK (skipped=1)"
+      }
+    ],
+    "skip": {
+      "utc": "2026-12-26T16:58:52Z",
+      "detail": "test_notebook_tracebacks_follow_the_active_color_theme (test_errors.StructuredErrorTests.test_notebook_tracebacks_follow_the_active_color_theme) ... skipped 'IPython and ipykernel are required for notebook rendering'"
+    },
+    "notebook_step": 8,
+    "notebook": {
+      "utc": "2026-12-26T17:00:44Z",
+      "detail": "Passed: hullwhite/simulations.ipynb (6 code cells)"
+    },
+    "tests": [
+      {
+        "name": "test_dict_and_scripting.DictAndScriptTests.test_script_inherits_context_hull_white_model",
+        "utc": "2026-12-26T16:58:52Z",
+        "status": "PASS"
+      },
+      {
+        "name": "test_market_conventions.RateOptionTests.test_fixed_hull_white_cap_and_short_caplet_offset_without_a_surface",
+        "utc": "2026-12-26T16:58:53Z",
+        "status": "PASS"
+      }
+    ]
+  }
+}

@@ -1,189 +1,810 @@
-\documentclass[12pt,a4paper]{article}
+% Compiled from src/hullwhite and the archived evidence. Edit those inputs.
+\documentclass[11pt,a4paper]{article}
 \input{preamble}
+\usepackage{tikz}
 \newcommand{\docnumber}{MDD-26}
 \newcommand{\doctype}{Model development document}
-\newcommand{\shorttitle}{Hull–White calibration}
-\hypersetup{pdftitle={MDD-26 | Hull–White Calibration | Instrument fits and piecewise volatility reconstruction}}
+\newcommand{\shorttitle}{Hull--White one-factor model}
+\hypersetup{pdftitle={MDD-26 | Hull–White One-Factor Model | Calibration, pricing and validation evidence},bookmarksopen=false}
+\setlength{\parskip}{5pt}
+\titleformat{\section}{\normalfont\Large\bfseries}{\thesection}{.65em}{}
+\titlespacing*{\section}{0pt}{11pt}{4pt}
+\titleformat{\subsection}{\normalfont\large\bfseries}{\thesubsection}{.7em}{}
+\titlespacing*{\subsection}{0pt}{9pt}{3pt}
+\fancyfoot[L]{\small\itshape Draft for independent validation\quad\textnormal{\textbar}\quad Version 0.5}
+\fancyfoot[R]{\small\thepage\enspace/\enspace\pageref*{last}}
+\newcommand{\sheet}[2]{\clearpage\noindent\toplabel{#1}\hfill{\small\itshape #2}\par\vspace{1pt}}
+\newcommand{\note}[1]{\par\medskip\hrule height .35pt\vspace{4pt}{\small #1\par}}
+\newcommand{\lead}[1]{\par\smallskip\textbf{#1}\enspace}
+\newcommand{\jump}[1]{\hyperref[sec:#1]{\S\hspace{1pt}#1}}
+\newcommand{\paperref}[1]{\hyperref[ref:#1]{[#1]}}
+\newcommand{\unit}{\mathrm{d}}
+\newcommand{\EE}{\mathbb E}
+\newcommand{\QQ}{\mathbb Q}
+\newcommand{\VV}{\operatorname{Var}}
+\newcommand{\CC}{\operatorname{Cov}}
+\newcommand{\norm}[1]{\left(#1\right)^{+}}
+\newcommand{\spacingfactor}[1]{\linespread{#1}\selectfont}
+\newenvironment{tbl}[1]{\par\begingroup\small\renewcommand{\arraystretch}{1.22}\setlength{\tabcolsep}{4pt}\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}#1@{}}\toprule}{\bottomrule\end{tabular*}\par\endgroup}
+\raggedbottom
+\linespread{1.045}
 \begin{document}
-\paperheading{Hull–White Calibration}{Instrument fits and piecewise volatility reconstruction}
-\section{Purpose and intended use}
-The model estimates absolute short-rate volatilities from market option prices for use in callable bond valuation and simulation. The calibration report distinguishes the error of each individual fit from the repricing error when the complete volatility schedule is applied to the same instrument.
-\modelsection{Economic description}
-The calibration instruments are caplets and European payer swaptions. A caplet fixes at the start of an accrual period and pays the positive excess of the rate over the strike at the end, scaled by the accrual fraction. A payer swaption gives the holder the right to pay fixed and receive floating on the underlying swap.
-\modelsection{Scope of implementation}
-At fixed mean reversion, one caplet or swaption per expiry determines a target factor variance. Successive variance increments determine the interval volatilities. The final schedule must reprice every target.
-\modelsection{Model assumptions}
-A Gaussian factor reverts to its mean at a constant speed. A deterministic shift fits the initial curve. A caplet is equivalent to a scaled put on a zero-coupon bond. Jamshidian's decomposition of a swaption requires a unique critical short rate for the equivalent coupon bond.
-\division
-\revisionnote{\nolinkurl{HullWhite}, \nolinkurl{HullWhiteTimeDependentVolatility}, \nolinkurl{HullWhiteCalibrationQuality}}{cf113f7fb3a077482f9bd4e3616cb0431cce926f}
-\nextpage
-\supertitle{Methodology}
-\section{Mathematical specification}
-\begin{equation}
-  C_B=F\Phi(d_1)-K\Phi(d_2),\quad d_{1,2}=\frac{\ln(F/K)}{v_B\sqrt{T}}\pm\frac{v_B\sqrt{T}}{2}
+\thispagestyle{first}
+\begin{center}
+\vspace*{4mm}
+{\LARGE\bfseries Hull--White One-Factor Model\par}\vspace{3pt}
+{\large\itshape Calibration to European interest rate options\par}
+{\small\textsc{Model development document}\enspace$\cdot$\enspace 26 December 2026}
+\end{center}
+\section{Document Control}\label{sec:1}
+\begin{tbl}{P{31mm}P{118mm}}
+Review status & Development evidence ready for review. Independent validation and approval for use are pending.\\
+Scope & Single-curve calibration, bond options, caplets, payer swaptions and the short-rate path generator.\\
+Rust engine & \href{https://github.com/jmelo11/quantsupport/tree/cf113f7fb3a077482f9bd4e3616cb0431cce926f}{\texttt{cf113f7fb3a077482f9bd4e3616cb0431cce926f}}\\
+Python bindings & \href{https://github.com/jmelo11/quantsupport-python/tree/b270290c36b34856fa15c81f3c981b32b8792442}{\texttt{b270290c36b34856fa15c81f3c981b32b8792442}}\\
+Accountability & QuantSupport development evidence. The adopting institution has yet to designate a model owner, validator and approval authority.\\
+\end{tbl}
+
+\section{Executive Summary}\label{sec:2}
+The model converts option premiums into a term structure of absolute short-rate volatilities. One Gaussian factor drives every maturity. The calibration holds mean reversion fixed and recovers the variance contributed by each successive interval.
+
+\lead{Analytical valuation.} The final schedule reproduces three synthetic caplet premiums to within USD~$4.76\times10^{-7}$ per million. Direct integration also confirms the value of a one-year option on a three-year swap. An exact fit to three selected quotes cannot establish accuracy at other strikes or tenors.
+
+\lead{Simulation restriction.} Five local checks fail. The five-year expected short rate is 6.16 basis points too low, and a step ending at the first volatility change uses the next interval's volatility. Withhold this generator from curve-consistent valuation until both findings are closed. The analytical calibration uses a separate variance calculation.
+
+\lead{Evidence.} The official Rust and Python workflows succeeded. Of 38 local numerical and decision checks, 33 passed. The two sets of results address different assertions. See \jump{32} for the failed tests and \jump{34} for the run records.
+
+\medskip
+\begin{tbl}{lrlr}
+\textbf{Review guide} & \textbf{Page} & \textbf{Evidence and decisions} & \textbf{Page} \\
+\midrule
+I\quad Scope and choice & \pageref{sec:1} & V\quad Tests and findings & \pageref{sec:22} \\
+II\quad Model and pricing & \pageref{sec:6} & VI\quad Model risk and controls & \pageref{sec:36}\\
+III\quad Data and calibration & \pageref{sec:13} & VII\quad References and derivations & \pageref{sec:42}\\
+IV\quad Implementation & \pageref{sec:18} & Test inventory and reproduction & \pageref{sec:45}\\
+\end{tbl}
+
+\sheet{I\quad Model identification and scope}{Scope of the decision}
+\section{Model Purpose and Intended Use}\label{sec:3}
+The model takes a discount curve, a fixed mean-reversion speed and a selected set of option quotations. It estimates the short-rate volatility on successive time intervals. A user can then price another European exercise at a different expiry, value an option at a different strike or measure exposure to a calibration quote. Each use depends on the accuracy of the assumed covariance structure.
+
+The primary question for validation is whether a single schedule explains the selected premiums and gives defensible prices between them. The second question is whether each consuming engine uses that schedule and the initial curve consistently. The path generator is assessed separately because its discretisation can introduce bias even when the analytical prices are correct.
+
+\section{Product and Market Description}\label{sec:4}
+\lead{Caplet.} The holder receives $N\delta(L_T-K)^+$ at $S$ on a simple rate fixed at $T$ for $[T,S]$. The option provides protection against a rate increase. The calibration treats the reset and accrual start as coincident and the payment as due at accrual end. An overnight rate compounded over the accrual period has a different payoff.
+
+\lead{European payer swaption.} At $T$ the holder may enter a swap paying fixed $K$ and receiving floating. The underlying swap starts on the exercise date with no spot lag. The model discounts its positive value at exercise. The annuity converts an option on the forward swap rate to a premium. Cash settlement under a different annuity requires separate treatment.
+
+\lead{Product boundaries.} MDD-32 and MDD-33 address individual rate options and caps. MDD-08 covers the European swaption pricer. MDD-10 and MDD-34 cover callable bond engines. This paper evaluates the shared model and the calibration instruments. Early exercise, call schedules and credit spreads belong to their product reviews.
+
+\section{Model Selection and Justification}\label{sec:5}
+The one-factor specification permits analytical bond options and a direct check of the variance implied by each expiry. A discount curve alone cannot give option values. Black and normal quotations give individual premiums but leave the joint evolution of the term structure unspecified.
+
+For a portfolio sensitive to changes in slope, a two-factor Gaussian challenger can move short and long yields differently. For material smile risk, compare a strike-dependent model against held-out strikes. The added parameters require additional liquid quotes. No empirical model selection study or hedge performance comparison has been submitted.
+
+\note{\textit{Scope decision.} Limit the present review to the stated analytical instruments and controlled simulations. A separate assessment is needed for use in financial reporting, hedging, exposure or regulatory capital.}
+\sheet{II\quad Theoretical and mathematical framework}{Conventions and assumptions}
+\section{Notation and Definitions}\label{sec:6}
+Time is measured in years from the valuation date. Rates and volatilities enter the equations as decimals. Unless stated otherwise, values are per unit of notional.
+\begin{tbl}{P{37mm}P{112mm}}
+\textbf{Symbol} & \textbf{Meaning}\\\midrule
+$t,u,T,S$ & Valuation or integration time, exercise date $T$ and later payment date $S$. Calendar dates are converted to year fractions.\\
+$P(t,S),\ D(S)$ & Price of a unit zero-coupon bond and its initial value $P(0,S)$.\\
+$f_0(t)$ & Instantaneous initial forward rate $-\partial_t\log D(t)$.\\
+$r_t,\ x_t,\ \phi(t)$ & Short rate, zero-mean Gaussian factor and deterministic shift.\\
+$a,\ \sigma(t)$ & Mean reversion in inverse years and absolute short-rate volatility in rate units per square-root year.\\
+$B(t,S),\ V(t)$ & Bond loading in years and variance of $x_t$ under $\QQ$.\\
+$T_i,\ \bar\sigma_i,\ \nu_i$ & Calibration expiry, constant fitted volatility to that expiry and volatility over the preceding interval.\\
+$N,\ K,\ \delta,\ F$ & Notional, strike, accrual year fraction and simple forward or forward swap rate, according to the instrument.\\
+$q_i,\ \Phi,\ \varphi$ & Market volatility quote, standard normal distribution function and density. A superscript $+$ denotes the positive part.\\
+\end{tbl}
+
+\section{Theoretical Foundations}\label{sec:7}
+The one-factor Hull--White model extends a mean-reverting Gaussian short rate by allowing a time-dependent drift to reproduce a given term structure \paperref{1}, \paperref{2}. Under the risk-neutral measure, the money market account discounts future cash flows. A change to the bond maturing at exercise as numeraire makes the associated forward bond price a martingale. These two representations give independent ways to check the valuation formulas \paperref{3}, \paperref{4}.
+
+\section{Model Assumptions}\label{sec:8}
+The initial discount factors are positive and $D(0)=1$. Assume sufficient smoothness where derivatives are used, deterministic square-integrable volatility and a constant $a>0$. The initial Gaussian factor is zero. The curve used to discount also projects the calibration cash flows. Counterparty default, funding costs, stochastic basis and transaction costs are excluded.
+
+The calibration specifies one expiry variance per selected instrument. It presumes that market quotes have been screened for liquidity, consistent conventions and a common valuation time. A unique variance requires a premium sensitive to volatility. Deep in-the-money options may supply little information despite a small residual.
+
+\sheet{II\quad Theoretical and mathematical framework}{Dynamics under the pricing measure}
+\section{Mathematical Specification}\label{sec:9}
+\subsection{Short-Rate Dynamics}
+Under the money market measure $\QQ$ the instantaneous short rate follows
+\begin{equation}\label{eq:sde}
+ \unit r_t=[\theta(t)-a r_t]\,\unit t+\sigma(t)\,\unit W_t^{\QQ},
+ \qquad r_0=f_0(0).
 \end{equation}
-Black volatility $v_B$ gives the undiscounted call value for positive forward rate $F$ and strike $K$. Here $T$ is time to expiry and $\Phi$ is the standard normal cumulative distribution function.
-\division
-\begin{equation}
-  C_N=(F-K)\Phi(d)+v_N\sqrt{T}\,\varphi(d),\quad d=\frac{F-K}{v_N\sqrt{T}}
+Here $\theta(t)$ is the drift intercept. In the alternative convention $a[m(t)-r_t]$, the corresponding mean level is $m(t)=\theta(t)/a$. Mixing these conventions multiplies the drift input by the wrong factor \paperref{4}.
+
+\subsection{Risk-Neutral Measure}
+For a payoff $Y_S$ at $S$, define $M_t=\exp(\int_0^t r_u\,\unit u)$. In the absence of arbitrage the value at $t$ is $M_t\EE^{\QQ}[Y_S/M_S\mid\mathcal F_t]$, where $\mathcal F_t$ is the information available at $t$. Accordingly, $P(t,S)=\EE_t^\QQ[\exp(-\int_t^S r_u\,\unit u)]$. These are pricing expectations. A forecast of realised rates requires a physical measure and a market price of risk.
+
+\subsection{Ornstein–Uhlenbeck Representation}
+Writing $r_t=x_t+\phi(t)$ separates the stochastic factor from the initial curve. Comparing drift and diffusion terms in \eqref{eq:sde} yields
+\begin{equation}\label{eq:ou}
+ \unit x_t=-a x_t\,\unit t+\sigma(t)\,\unit W_t^{\QQ},\qquad
+ x_0=0,\qquad \theta(t)=\phi'(t)+a\phi(t).
 \end{equation}
-The Bachelier formula uses normal volatility $v_N$ and the standard normal density $\varphi$. It admits negative rates when expiry time and volatility are positive.
-\division
-\begin{equation}
-  P_i^{\mathrm{HW}}(a,\sigma_i)=w_i\,C_i=P_i^{\mathrm{market}}
+
+\subsection{Deterministic Shift and Initial Term Structure Fitting}
+Let $B(u,t)=(1-e^{-a(t-u)})/a$. The unique deterministic shift consistent with the curve, up to changes on a set of zero measure, is
+\begin{equation}\label{eq:shift}
+ \phi(t)=f_0(t)+\int_0^t\sigma^2(u)e^{-a(t-u)}B(u,t)\,\unit u .
 \end{equation}
-For each instrument $i$, the weight $w_i$ converts the Black or Bachelier value into a market price. The solver varies constant short-rate volatility $\sigma_i$ while holding $a$ fixed.
-\division
-\begin{equation}
-  \nu_i^2=\frac{V_i-e^{-2a\Delta_i}V_{i-1}}{H(\Delta_i)},\quad V_i=\sigma_i^2H(T_i),\quad H(t)=\frac{1-e^{-2at}}{2a}
+For constant $\sigma$, the integral is $\sigma^2 B(0,t)^2/2$. Differentiation gives $\theta(t)=f'_0(t)+a f_0(t)+V(t)$, with $V(t)$ defined on the next page. The variance term enters the drift intercept. The shift contains a covariance with the integrated short rate. Section~\ref{sec:44} derives both identities.
+
+\subsection{Exact Solution of the Stochastic Differential Equation}
+Multiplying \eqref{eq:ou} by $e^{at}$ and integrating from $s$ to $t$ gives the exact transition
+\begin{equation}\label{eq:transition}
+ r_t=\phi(t)+e^{-a(t-s)}[r_s-\phi(s)]
+       +\int_s^t e^{-a(t-u)}\sigma(u)\,\unit W_u^\QQ .
 \end{equation}
-The interval volatility $\nu_i$ applies from $T_{i-1}$ to $T_i$, with $\Delta_i=T_i-T_{i-1}$ and $T_0=V_0=0$. The numerator removes variance carried from the previous expiry. At $a=0$, use $H(t)=t$.
-\modelsection{Worked example}
-A USD $1\,000\,000$ caplet expires in one year. The strike and forward rate are both 4\%. Normal volatility is 0.01 per square root of a year, the accrual year fraction is 0.25 and the payment discount factor is 0.96. Calculate the target price.
+The stochastic integral is Gaussian and independent of $\mathcal F_s$. Its variance determines the scale of a single normal draw for an exact step.
+
+\sheet{II\quad Theoretical and mathematical framework}{Moments and bonds}
+\spacingfactor{1.015}
+\subsection{Conditional Expectation}
+Conditioning \eqref{eq:transition} on the state at $s$ removes the stochastic integral,
+\begin{equation}
+ \EE_s^\QQ[r_t]=\phi(t)+e^{-a(t-s)}[r_s-\phi(s)].
+\end{equation}
+Thus a level shock loses half its effect over $\log(2)/a$ years. For $a=0.10$, the half-life is about 6.93 years. The unconditional mean is $\phi(t)$.
+
+\subsection{Conditional Variance}
+By the Itô isometry, with $H(h)=(1-e^{-2ah})/(2a)$,
+\begin{equation}\label{eq:variance}
+ V(s,t)=\VV_s^\QQ(r_t)=\int_s^t \sigma^2(u)e^{-2a(t-u)}\,\unit u,
+ \qquad V(t)=V(0,t).
+\end{equation}
+If volatility is constant over $[s,t]$, then $V(s,t)=\sigma^2 H(t-s)$. This variance has units of a squared rate. It does not depend on the observed value of $r_s$.
+
+\subsection{Covariance Structure}
+For $s\leq t$ the common shocks prior to $s$ give
+\begin{equation}
+ \CC^\QQ(r_s,r_t)=e^{-a(t-s)}V(s),\qquad
+ \CC^\QQ\!\left(x_t,\int_0^t x_v\,\unit v\right)=\phi(t)-f_0(t).
+\end{equation}
+A single source of instantaneous shocks implies rank-one instantaneous covariance across non-matured discount bonds.
+
+\subsection{Affine Term Structure Representation}
+A unit bond has exponential-affine form $P(t,S)=A(t,S)e^{-B(t,S)r_t}$. The state loading arises by integrating $e^{-a(v-t)}$ from $t$ to $S$. The remaining term is deterministic because future innovation variance is known at $t$.
+
+\subsection{Zero-Coupon Bond Pricing}
+Combining the conditional Gaussian expectation with the initial curve gives
+\begin{equation}\label{eq:bond}
+ P(t,S)=\frac{D(S)}{D(t)}\exp\!\left[B(t,S)(f_0(t)-r_t)-\tfrac12 B(t,S)^2V(t)\right].
+\end{equation}
+At $t=0$ the exponent vanishes. At $t=S$ the ratio is one and the loading is zero. These two identities impose independent boundary conditions on an implementation.
+
+\subsection{Derivation of the A(t,T) and B(t,T) Functions}
+Substitute the affine form into the pricing equation with terminal value one. The coefficient of $r_t$ gives $\partial_t B=aB-1$, $B(S,S)=0$. Integrating produces the loading in \S9.4. The constant term gives $\partial_t\log A=\theta B-\tfrac12\sigma^2 B^2$ and $A(S,S)=1$. Equation~\eqref{eq:bond} supplies the solution for $A$ by removing $e^{-Br_t}$.
+
+\sheet{II\quad Theoretical and mathematical framework}{Bond options and calibration}
+\spacingfactor{1.045}
+\subsection{Forward Measure Transformation}
+For exercise at $T$, the density process of $\QQ^T$ relative to $\QQ$ is $P(t,T)/(D(T)M_t)$ for $t\le T$. Since the bond has diffusion $-\sigma(t)B(t,T)$ relative to its price, $\unit W_t^T=\unit W_t^\QQ+\sigma(t)B(t,T)\unit t$. The short-rate drift under $\QQ^T$ decreases by $\sigma^2(t)B(t,T)$. A common $Z\sim N(0,1)$ under $\QQ^T$ gives \paperref{4}
+\begin{equation}\label{eq:forward}
+ P(T,S)=\frac{D(S)}{D(T)}e^{-w Z-w^2/2},\qquad w=B(T,S)\sqrt{V(T)}.
+\end{equation}
+
+\subsection{Zero-Coupon Bond Options}
+For positive bond strike $X$ and $w>0$ define $d_\pm=\log[D(S)/(XD(T))]/w\pm w/2$. Integrating the positive payoff in \eqref{eq:forward} yields the time-zero values
+\begin{equation}\label{eq:puts}
+\begin{aligned}
+ C_{\rm bond}&=D(S)\Phi(d_+)-XD(T)\Phi(d_-),\\
+ P_{\rm put}&=XD(T)\Phi(-d_-)-D(S)\Phi(-d_+).
+\end{aligned}
+\end{equation}
+The identity $C_{\rm bond}-P_{\rm put}=D(S)-XD(T)$ also checks discounting and the sign of each normal probability.
+
+\subsection{Time-Dependent Volatility}
+Let $\sigma(u)=\nu_i$ on $[T_{i-1},T_i)$, with $T_0=0$. Each overlap $[l,h]$ with a transition ending at $t$ contributes $\nu_i^2 e^{-2a(t-h)}H(h-l)$ to \eqref{eq:variance}. Split at every change of volatility. The last fitted value extends past the last expiry in the implementation. That extension has no market observation beyond the basket.
+
+\subsection{Piecewise-Constant Volatility Calibration}
+The time-zero premium of each calibration option expiring at $T_i$ depends on pre-expiry volatility through $V_i=V(T_i)$. A constant fit $\bar\sigma_i$ therefore fixes $V_i=\bar\sigma_i^2 H(T_i)$. Set $\Delta_i=T_i-T_{i-1}$, $\rho_i=e^{-2a\Delta_i}$ and $V_0=0$. Splitting \eqref{eq:variance} at $T_{i-1}$ gives
+\begin{equation}\label{eq:boot}
+ V_i=\rho_i V_{i-1}+\nu_i^2 H(\Delta_i),\qquad
+ \nu_i=\sqrt{\frac{V_i-\rho_i V_{i-1}}{H(\Delta_i)}}.
+\end{equation}
+The engine requires a strictly positive numerator. A negative numerator makes the selected pair of targets infeasible at this $a$.
+
+\subsection{Limiting Behaviour and Special Cases}
+As $a\to0$, $B(t,S)\to S-t$ and $H(h)\to h$. As $w\to0$, the bond put tends to $\norm{XD(T)-D(S)}$. At a zero increment the limiting interval volatility is zero and the local derivative is singular. Section~\ref{sec:20} distinguishes these mathematical limits from the supported input domain.
+
+\sheet{II\quad Theoretical and mathematical framework}{From model state to premium}
+\section{Model Properties}\label{sec:10}
+The short rate is Gaussian and may be negative. Discount bonds remain positive. A negative forward is therefore feasible in the model even though the unshifted Black quote convention requires a positive forward and strike. Under the exercise-date measure every future payment bond depends on the same normal variable. Increasing $a$ shortens the effective duration of a shock and, at fixed volatility, reduces the variance entering the bond option.
+
+Fitting the deterministic shift fixes the initial curve. Fitting the volatility schedule fixes the chosen option premiums. The former property holds for many volatility schedules. The latter does not identify a unique mean-reversion speed or a full volatility smile.
+
+\section{Pricing Methodology}\label{sec:11}
+\lead{Simple caplet and floorlet.} Under a single curve, $1+\delta L_T=1/P(T,S)$. Discounting the caplet payment from $S$ to $T$ changes it to $N\norm{1-(1+\delta K)P(T,S)}$. Provided $1+\delta K>0$, set $X=1/(1+\delta K)$. It follows that
+\begin{equation}\label{eq:cap}
+ \begin{aligned}
+ C_{\rm caplet}&=N(1+\delta K)P_{\rm put}(T,S,X),\\
+ C_{\rm floorlet}&=N(1+\delta K)C_{\rm bond}(T,S,X).
+ \end{aligned}
+\end{equation}
+Their difference is $N[D(T)-(1+\delta K)D(S)]$, the value of the corresponding forward rate agreement (FRA). Earlier fixing changes the bond-option loading but preserves this parity for a simple forward paid at accrual end. Delayed payment requires a payment-measure adjustment.
+
+\lead{European payer swaption.} For payment dates $S_j>T$ and accruals $\delta_j$, let $c_j=K\delta_j+\mathbf 1_{\{j=m\}}$ for $j=1,\ldots,m$. The exercise value per unit is $\norm{1-\sum_j c_jP(T,S_j)}$. With nonnegative cash flows and at least one positive term, the coupon bond decreases strictly in the short rate. Solve
+\begin{equation}\label{eq:jam}
+ \sum_{j=1}^m c_j P(T,S_j\mid r^*)=1,\qquad X_j=P(T,S_j\mid r^*).
+\end{equation}
+Every component put is exercised on the same event $r_T>r^*$. Jamshidian's decomposition \paperref{5} therefore prices the payer as $N\sum_j c_jP_{\rm put}(T,S_j,X_j)$. Mixed-sign cash flows require a separate check of monotonicity and the exercise region. A one-payment swaption reduces to \eqref{eq:cap}.
+
+\lead{Receiver and parity.} A receiver option pays the opposite positive part. Since $y^+-(-y)^+=y$, payer less receiver must equal $N[D(T)-\sum_j c_j D(S_j)]$. The sign of this amount changes with the forward swap rate relative to the strike. It supplies a useful trade-level check independent of the volatility input.
+
+\note{\textit{Validation implication.} A comparison using the same decomposition on both sides could miss an incorrect exercise region. Test A2 integrates the original positive swap payoff directly under $\QQ^T$.}
+
+\sheet{II\quad Theoretical and mathematical framework}{Market sensitivities}
+\section{Risk Measures and Sensitivities}\label{sec:12}
+\lead{State exposure.} Differentiating \eqref{eq:bond} with the curve held fixed gives $\partial_r P=-BP$ and $\partial^2_r P=B^2P$. A long bond loses value when the state rises and has positive convexity. This derivative isolates a state move. A market quote bump can also change the discount factors, forwards and calibrated volatilities.
+
+\lead{Quote sensitivity of the constant fit.} Write the unit model price as $p_i(\bar\sigma_i)$ and the quote-derived target as $m_i(q_i)$. If $p'_i\ne0$, differentiating $p_i=m_i$ gives
+\begin{equation}
+ \frac{\partial\bar\sigma_i}{\partial q_i}=\frac{m_i'(q_i)}{p_i'(\bar\sigma_i)},\qquad
+ g_i=\frac{\partial V_i}{\partial q_i}=2\bar\sigma_i H(T_i)\frac{\partial\bar\sigma_i}{\partial q_i}.
+\end{equation}
+The code refits each $\bar\sigma_i$ after increasing its sampled quote by $10^{-6}$ in decimal units. This forward difference approximates the first derivative. Bisection error is amplified when the price barely changes with volatility.
+
+\lead{Caplet vega.} Under a constant fit, differentiating the put formula yields the unit price response to a change in absolute short-rate volatility,
 \begin{equation*}
-  P_{\mathrm{target}}=1\,000\,000\cdot0.96\cdot0.25\cdot\frac{0.01}{\sqrt{2\pi}}\simeq957.46
+ \partial_{\bar\sigma}p=(1+\delta K)D(S)\varphi(d_+)B(T,S)\sqrt{H(T)} .
 \end{equation*}
-The individual fit should reproduce USD 957.46 for this notional. Measure and explain any difference after repricing with the complete volatility schedule.
-\division
-\par\smallskip\hrule height .35pt\vspace{5pt}
-{\footnotesize\textit{Further reading.} J. Hull and A. White (1990). Pricing interest-rate-derivative securities. \emph{The Review of Financial Studies}, 3(4), 573--592.\par}
-\nextpage
-\supertitle{Implementation}
-\section{Inputs and data quality controls}
-\begingroup\modeltable
-\begin{tabularx}{\linewidth}{@{}P{0.204\linewidth}YY@{}}
-\toprule
-\textbf{Input} & \textbf{Definition and units} & \textbf{Proposed control} \\
-\midrule
-Initial curve & Discount factors by maturity, reference date and day-count convention. & Align reference dates and check coverage through the last underlying payment. \\[3pt]
-Option basket & Option expiry, underlying tenor and an absolute strike or offset from the forward rate. & When multiple strikes are available, select one strike rule for each expiry and tenor. \\[3pt]
-Quoted volatility & Direct market quote or interpolated surface or cube value under the Black or normal convention. & Check the quote convention against the source. Verify units and observation dates. \\[3pt]
-Mean reversion & Fixed positive parameter $a$, measured in inverse years. & Document the choice and assess the price impact of alternative values. \\[3pt]
-\bottomrule
-\end{tabularx}\par\endgroup
-\modelsection{Conventions}
-Times are year fractions under the curve's day-count convention. Black volatility is relative. Normal volatility is in rate units per square root of a year. For a caplet, multiply the option value on the rate by the payment discount factor and accrual fraction. For a swaption, use the swap annuity with annual fixed payments. Both prices are per unit of notional.
-\modelsection{Calculation procedure}
-\begin{enumerate}
-\item Select the basket, resolve strikes against forward rates and retrieve the volatilities. Translate each quote to a target price using its quotation convention.
-\item Fit each volatility by bisection on $[0.00000001,2]$ with a limit of 200 iterations and an absolute price tolerance of $10^{-12}$. Reject nonfinite results and failed fits.
-\item Recover positive incremental variances in expiry order. Reprice the entire basket. Reject a residual above $10^{-8}$ per unit of notional in absolute value.
-\end{enumerate}
-\modelsection{Sensitivities and interpretation}
-Increase each input volatility by 0.000001 and refit its equivalent constant volatility. The chain rule maps the resulting variance sensitivity to the interval ending at that expiry and the next interval. Hold strikes and curves fixed. Interpolation distributes exposure across market quotes.
-\nextpage
-\supertitle{Model review}
-\section{Limitations and mitigating controls}
-\begingroup\modeltable
-\begin{tabularx}{\linewidth}{@{}P{0.355\linewidth}Y@{}}
-\toprule
-\textbf{Limitation} & \textbf{Impact and proposed control} \\
-\midrule
-Two quotes at one expiry may imply different variances. & Select one instrument per expiry. Reject nonpositive incremental variance and review the quotes. \\[3pt]
-Black requires positive forward rates and strikes. Input validation is incomplete. & Check that inputs are finite and positive where required. Use compatible normal quotes for negative rates. \\[3pt]
-The swaption decomposition assumes monotonicity and omits the inner solver's status. & Verify curve coverage and the critical-rate residual. Check negative-coupon cases by numerical integration. \\[3pt]
-\bottomrule
-\end{tabularx}\par\endgroup
-\modelsection{Implementation tests}
-The following tests passed on the source revision identified on page~1.
-\verifiedcase{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/models/hullwhite/hullwhitecalibration.rs\#L1118}{normal_and_black_quotes_calibrate_to_same_sigma}{Compares fitted short-rate volatilities from normal and Black quotes with the same market price.}
-\verifiedcase{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/models/hullwhite/hullwhitecalibration.rs\#L849}{calibration_reports_independent_and_final_schedule_prices}{Checks all market targets under the independent fits and the final schedule, including the start of each interval.}
-\modelsection{Ongoing monitoring}
-For each expiry, record the market price, the individual fit and the price under the full schedule. If the final residual exceeds the approved band, review basket selection, quotation conventions and mean reversion before using the schedule.
-\modelsection{Implementation references}
-\codefile{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/models/hullwhite/hullwhitecalibration.rs}{src/models/hullwhite/hullwhitecalibration.rs}
-\codefile{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/models/hullwhite/hullwhitemodel.rs}{src/models/hullwhite/hullwhitemodel.rs}
-\codefile{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/models/hullwhite/parameters.rs}{src/models/hullwhite/parameters.rs}
-\division
-\reviewnote
-\nextpage
-\supertitle{Quantitative evidence}
-\section{Financial reasonableness tests}
-\textbf{6 of 6 comparisons passed.} Each test passes if $|\text{observed}-\text{reference}|$ is at most the stated absolute limit in the row's unit. Values are rounded for display only.
-\division
-\textbf{26-A\quad Fit at each expiry}\par
-{\small On 15 Jan 2026 price USD 1 million three-month SOFR caplets at a 4\% strike. Use a flat continuous 4\% ACT/365 curve and Black volatilities of 21\%, 26\% and 25\%. Compute the discounted Black call separately and compare each constant-volatility Hull–White fit at mean reversion 0.10.\par}
-\smallskip
-\begingroup\footnotesize\setlength{\tabcolsep}{3.3pt}
-\renewcommand{\arraystretch}{1.25}
-\begin{tabularx}{\linewidth}{@{}lYlrrrrl@{}}
-\toprule
-\textbf{ID} & \textbf{Test} & \textbf{Unit} & \textbf{Reference} & \textbf{Observed} & $|\Delta|$ & \textbf{Limit} & \textbf{Result} \\
-\midrule
-26-A1 & 6M caplet & USD & $603.2923$ & $603.2923$ & $4.75\!\times\!10^{-7}$ & $0.01$ & Pass \\
-26-A2 & 1Y caplet & USD & $996.334$ & $996.334$ & $2.75\!\times\!10^{-7}$ & $0.01$ & Pass \\
-26-A3 & 18M caplet & USD & $1169.174$ & $1169.174$ & $4.2\!\times\!10^{-7}$ & $0.01$ & Pass \\
-\bottomrule
-\end{tabularx}\par\endgroup
-\division
-\textbf{26-B\quad Repricing with the final schedule}\par
-{\small Keep the same dates, quotes and strike. Revalue each contract with integrated variance from the assembled schedule. Apply a proposed materiality limit of 0.1 bp of notional, or USD 10 per million, to each expiry.\par}
-\smallskip
-\begingroup\footnotesize\setlength{\tabcolsep}{3.3pt}
-\renewcommand{\arraystretch}{1.25}
-\begin{tabularx}{\linewidth}{@{}lYlrrrrl@{}}
-\toprule
-\textbf{ID} & \textbf{Test} & \textbf{Unit} & \textbf{Reference} & \textbf{Observed} & $|\Delta|$ & \textbf{Limit} & \textbf{Result} \\
-\midrule
-26-B1 & 6M caplet & USD & $603.2923$ & $603.2923$ & $4.75\!\times\!10^{-7}$ & $10$ & Pass \\
-26-B2 & 1Y caplet & USD & $996.334$ & $996.334$ & $2.75\!\times\!10^{-7}$ & $10$ & Pass \\
-26-B3 & 18M caplet & USD & $1169.174$ & $1169.174$ & $4.2\!\times\!10^{-7}$ & $10$ & Pass \\
-\bottomrule
-\end{tabularx}\par\endgroup
-\division
-{\footnotesize\textit{Decision basis.} These synthetic cases test the stated implementation. Limits are proposed development criteria. A zero limit requires exact agreement. Full results are in \nolinkurl{evidence/validation.csv}.\par}
-\nextpage
-\supertitle{Review and follow-up}
-\section{Interpretation and independent checks}
-\textbf{26-A}\quad One cent per million is the numerical fit criterion. Each row uses only its own fitted short-rate volatility. The fits alone do not establish that the schedule reprices the basket.\par
-\textbf{26-B}\quad Each interval starts at the preceding reset. The variance carried from that date plus the new interval variance must reproduce the target at the next expiry. Check every residual after assembly.\par
-\division
-\textit{Worked example on page 2.} The example is recomputed separately from the pricing engine. Its rounding allowance reflects the precision of the published result.\par
-\begingroup\small\setlength{\tabcolsep}{5pt}\renewcommand{\arraystretch}{1.2}
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrl@{}}
-\toprule Example & Published & Recomputed & $|\Delta|$ & Limit & Result \\ \midrule
-26 & 957.46 & 957.461472963 & $0.00147$ & $0.005$ & Pass \\
+This derivative is positive under the stated assumptions. As the strike moves far from the forward the density becomes small, which makes the inversion poorly conditioned.
+
+\lead{Risk of the interval schedule.} Differentiating \eqref{eq:boot} at fixed dates, strikes, curve and mean reversion yields a lower bidiagonal Jacobian $J$,
+\begin{equation}\label{eq:jac}
+ J_{ij}=\frac{\partial\nu_i}{\partial q_j}
+ =\frac{g_i\mathbf 1_{\{j=i\}}-\rho_i g_{i-1}\mathbf 1_{\{j=i-1\}}}
+ {2\nu_i H(\Delta_i)},\qquad g_0=0.
+\end{equation}
+Raising the first quote increases the variance carried into the next interval. To preserve the second target, the second interval volatility must decrease. The magnitude grows as the available incremental variance approaches zero.
+
+\lead{Risk of a portfolio.} If a trade has value $U$ and $Q_k$ is a quoted surface node, the schedule contribution is
+\begin{equation}
+ \left.\frac{\partial U}{\partial Q_k}\right|_{\rm schedule}
+ =\sum_{i,j}\frac{\partial U}{\partial\nu_i}J_{ij}\frac{\partial q_j}{\partial Q_k}.
+\end{equation}
+Interpolation may connect one sampled quote to several market nodes. The automatic differentiation interface evaluates the sampled volatilities at the recorded effective strikes. Curve-induced recalibration, moving at-the-money strikes and changes in $a$ require separate full revaluations. Do not infer a complete hedge from the interval Jacobian alone.
+
+\note{\textit{Units.} A one percentage point change to a Black quote is $0.01$. A one basis point change to a normal volatility is $0.0001$ in rate units per square-root year. Quote sensitivities must carry the quotation convention and the bump size.}
+\sheet{III\quad Market data and calibration}{Inputs and quotation conventions}
+\section{Market Data Requirements}\label{sec:13}
+The direct interface reads a list of quote identifiers and a selected market level. The configured interface selects instruments and samples a volatility surface or cube. Both require the instrument definitions. A surface alone cannot reconstruct a missing option schedule.
+
+\begin{tbl}{P{27mm}P{55mm}P{64mm}}
+\textbf{Input} & \textbf{Required information} & \textbf{Control before calibration}\\\midrule
+Discount curve & Reference date, day counter, positive discount factors and interpolation rule. & Reconcile dates to the quote set. Check the last underlying payment and the forward difference points.\\[2pt]
+Instrument & Currency, index, expiry, tenor, option type and strike rule. & Compare actual cash-flow dates to the confirmation. Retain one target per positive expiry.\\[2pt]
+Quote & Source, timestamp, bid, ask, selected level and volatility type. & Check freshness and units. Reject crossed quotes. Preserve rejected observations and the reason.\\[2pt]
+Surface or cube & Expiry, strike and, for a cube, underlying tenor. & Check selected nodes, interpolation weights and extrapolation. Match the quote convention.\\[2pt]
+Model & Mean reversion, use of a fixed or calibrated volatility, permitted horizon. & Require a documented parameter owner and sensitivity analysis. Exclude unsupported products.\\
+\end{tbl}
+
+\section{Market Conventions}\label{sec:14}
+\lead{Time and accrual.} The curve day counter sets the calibration times. For a caplet the implementation sets $\delta=S-T$ from those times and $F=(D(T)/D(S)-1)/\delta$. This approximation can differ from a contractual index accrual. The synthetic identifiers contain SOFR and 3M. The calculation is for a simple forward rate, with no overnight compounding or historical fixings.
+
+\lead{Swap cash flows.} Generate annual payments from exercise to the quoted end date, truncating the last period where necessary. Use the curve day counter for each accrual. With $\mathcal A=\sum_j\delta_jD(S_j)$, the swap forward is $[D(T)-D(S_m)]/\mathcal A$. This simplified schedule has no separate projection curve or business-day adjustment.
+
+\lead{Quote conversion.} A Black quote of 21\% means 0.21, while a normal quote of 100 basis points means 0.01. When the volatility type is missing, the target pricer defaults to Black. Require an explicit convention in the market snapshot. Reject any source whose type differs from the selected instrument.
+
+\lead{Strike convention.} An absolute strike is used directly. At the money means $K=F$. A relative calibration input $p$ resolves to $F+p$. The caplet trade pricer applies $F(1+p)$ to a projected rate. At $F=4\%$ and $p=0.01$ these produce 5.00\% and 4.04\%. Supply an absolute strike when reconciling the two interfaces. See the \href{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/volatility/volatilityindexing.rs\#L7}{strike definition} and \href{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/pricers/rates/optionlet.rs\#L261}{optionlet calculation}.
+
+\sheet{III\quad Market data and calibration}{From quotes to interval volatilities}
+\section{Parameter Specification}\label{sec:15}
+Fix $a$ before solving. Here $a=0.10$ per year is a synthetic input. With one fitted volatility per expiry, the premiums alone do not identify $a$. Set $q_i$ to the observed Black relative volatility or normal absolute volatility. The output $\nu_i$ is always an absolute short-rate volatility. For example, $0.01$ means 100 basis points per square-root year.
+
+\lead{Estimation from a historical time series.} NA. This procedure extracts risk-neutral parameters from current option prices. It has no time-series likelihood, estimation window or historical residual distribution.
+
+\section{Calibration Methodology}\label{sec:16}
+\lead{Translate the quote.} For $T>0$, write $b=q_B\sqrt{T}$, $n=q_N\sqrt{T}$. The undiscounted rate call under the Black convention \paperref{6}, \paperref{7} and under the normal convention is respectively
+\begin{equation}\label{eq:quotes}
+\begin{aligned}
+ c_B&=F\Phi(d_1)-K\Phi(d_2), & d_{1,2}&=\frac{\log(F/K)}{b}\pm\frac b2,\\
+ c_N&=(F-K)\Phi(d)+n\varphi(d), & d&=(F-K)/n.
+\end{aligned}
+\end{equation}
+The normal or Bachelier value is the expectation of $\norm{F+nZ-K}$ for $Z\sim N(0,1)$. Both formulas require a positive quoted standard deviation. The Black formula also requires $F,K>0$. Multiply the selected value by $\delta D(S)$ for a caplet or $\mathcal A$ for a payer swaption to obtain the unit target $m_i$. A volatility identified as a straddle quote supplies an implied volatility. The code prices one call side, so a straddle premium cannot be substituted for $m_i$.
+
+\lead{Fit each expiry.} Resolve the strike, retrieve the quote and solve $p_i(\bar\sigma_i)=m_i$ using \eqref{eq:puts}--\eqref{eq:jam}. Sort by actual expiry. Compute the target variances and recover $\nu_i$ with \eqref{eq:boot}. Reprice with the entire schedule by integrating \eqref{eq:variance} and using the equivalent constant $\sqrt{V(0,T_i)/H(T_i)}$ in each single-expiry formula.
+
+\section{Calibration Diagnostics}\label{sec:17}
+Retain the quote identifier, dates, forward, strike, market volatility, fitted constant volatility, unit target, individual price, schedule price and signed schedule residual. Also retain interval starts, volatilities and the quote Jacobian. Compare residuals at full precision before multiplying by notional for reporting.
+
+\lead{Review flags.} A small positive variance increment can produce unstable quote risk. Examine the carried variance as a fraction of $V_i$, changes in $\nu_i$, sensitivity to $a$ and errors at omitted expiries. An exact calibration alone gives no information on the last two diagnostics. Sections~\ref{sec:27} and \ref{sec:28} show the measured price and risk errors.
+
+\sheet{IV\quad Numerical implementation}{Algorithms and safeguards}
+\section{Numerical Methods}\label{sec:18}
+\lead{Volatility root.} The \href{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/math/solvers/bisection.rs\#L49}{bisection solver} requires a sign change between $10^{-8}$ and $2$ in absolute volatility. The maximum is 200 iterations. Success requires an absolute unit-price residual below $10^{-12}$ and finite solution and residual. For USD one million the stopping tolerance corresponds to USD~$10^{-6}$. The final schedule check is separately enforced at $10^{-8}$ per unit.
+
+\lead{Swaption exercise boundary.} The inner bisection starts at rates $-0.5$ and $0.5$, doubles each bound as required up to 60 times and performs 200 bisections. It returns no separate convergence status. In the boundary objective a failed lookup of $A$ contributes zero. Validate the curve domain first and independently recompute \eqref{eq:jam}. A successful outer fit does not ensure the inner exercise boundary is sound.
+
+\section{Software Implementation}\label{sec:19}
+Each entry below links to the reviewed revision. The application-specific trade pricers need their own contract and convention checks.
+\begin{tbl}{P{44mm}P{105mm}}
+\textbf{Source entry} & \textbf{Responsibility}\\\midrule
+\href{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/models/hullwhite/hullwhitemodel.rs\#L109}{HullWhite analytics} & Affine bond, bond put and call, caplet and payer swaption using an explicit constant volatility.\\
+\href{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/models/hullwhite/hullwhitecalibration.rs\#L696}{Calibration sequence} & Construct targets, solve base and bumped fits, \href{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/models/hullwhite/hullwhitecalibration.rs\#L516}{recover intervals}, check final prices and store results.\\
+\href{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/models/hullwhite/parameters.rs\#L85}{Parameter resolution} & Check dates and ordering. Connect the sampled market volatilities to the schedule using \href{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/models/hullwhite/parameters.rs\#L161}{automatic differentiation}.\\
+\href{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/models/hullwhite/parameters.rs\#L293}{Transition variance} & Split the integral at each volatility boundary.\\
+\href{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/models/hullwhite/hullwhitemodel.rs\#L416}{Short-rate generation} & Simulate the Gaussian state by an Euler step. See \jump{32}.\\
+\href{https://github.com/jmelo11/quantsupport-python/blob/b270290c36b34856fa15c81f3c981b32b8792442/src/pricing/context/dispatch.rs\#L296}{Python pricing context} & Dispatch fixed or calibrated swaptions. The Hull--White cap and caplet trade interfaces require fixed volatility.\\
+\end{tbl}
+
+\section{Numerical Stability and Error Handling}\label{sec:20}
+Piecewise variance uses \texttt{expm1} to reduce cancellation and replaces $H(h)$ by $h$ for $|a|<10^{-12}$. Several scalar formulas divide by $a$ or $w$ directly. Enforce positive finite $a$, option time, bond strike and volatility before invoking them. For the affine coefficient use $f_h(t)=-\log[D(t+h)/D(t)]/h$ with $h=1/365$. Near the origin the drift estimate needs curve coverage to $t+2h$.
+
+Stop on missing data, inconsistent quotation type, duplicate effective expiries, infeasible variance increments or excess residuals. Record the offending inputs. A failure on a reused model instance may leave a previous result accessible. Discard that instance and block distribution of dependent prices.
+
+\sheet{IV\quad Numerical implementation}{Worked calibration}
+\section{Worked Numerical Examples}\label{sec:21}
+\lead{A three-caplet basket.} On 15 January 2026 use flat continuously compounded 4\% discounting, ACT/365, $K=4\%$, $N=\mathrm{USD}\ 1\,000\,000$ and $a=0.10$. The three rows use mid Black quotes. Day offsets give exact model times after division by 365. The last three columns distinguish the equivalent constant volatility, total variance and interval volatility.
+\begin{tbl}{lrrrrrr}
+Expiry & Reset days & Pay days & $q_B$ & $\bar\sigma_i$ & $10^4 V_i$ & $\nu_i$\\\midrule
+6M & 181 & 273 & 21\% & 0.00864476 & 0.352804 & 0.00864476\\
+1Y & 365 & 455 & 26\% & 0.01094730 & 1.086196 & 0.01264895\\
+18M & 546 & 638 & 25\% & 0.01076898 & 1.499347 & 0.01045173\\
+\end{tbl}
+\lead{One-year premium.} For the second row, $\delta=90/365$, $D(S)=0.951359739$ and $F=0.0401979104$. Equation~\eqref{eq:quotes} gives $d_1=0.148982924$ and $d_2=-0.111017076$. The target $N\delta D(S)c_B$ is USD~996.333992. Bisection gives $\bar\sigma_2=0.01094730055$.
+
+\lead{Second interval.} The first interval contributes $3.1896801\times10^{-5}$ after decay to one year. The remaining variance is added over $184/365$ years. Consequently,
+\begin{equation}
+ \nu_2=\sqrt{\frac{0.000108619605-0.000031896801}{0.479529892}}
+       \simeq 0.01264895 .
+\end{equation}
+The second interval must supply more volatility than the average over the full first year. Applying the fitted constant from the expiry onward would allocate uncertainty to the wrong period.
+
+\begin{center}
+\begin{tikzpicture}[x=3.95cm,y=0.063cm,font=\small]
+\draw[thin] (0,132)--(0,75)--(3,75);
+\foreach \y in {80,100,120} {
+  \draw[thin] (-.025,\y)--(0,\y) node[left=3pt]{\y};
+  \draw[black!30,thin] (0,\y)--(3,\y);}
+\foreach \x/\v in {0/0,0.992/6M,2/1Y,2.992/18M}
+  \draw (\x,75)--(\x,73) node[below]{\v};
+\draw[line width=1.1pt] (0,86.448)--(.992,86.448) (.992,126.489)--(2,126.489) (2,104.517)--(2.992,104.517);
+\draw[densely dashed,thin,black!55] (.992,75)--(.992,126.489) (2,75)--(2,126.489);
+\foreach \x/\y in {.992/86.448,2/109.473,2.992/107.690} \fill (\x,\y) circle (2pt);
+\node[fill=white,inner sep=1pt] at (.49,93) {86.45};
+\node[fill=white,inner sep=1pt] at (1.49,114) {126.49};
+\node[fill=white,inner sep=1pt] at (2.49,94) {104.52};
+\end{tikzpicture}
+\par{\small\textit{Figure 1.} Annualised absolute volatility in basis points. Lines show each interval $\nu_i$. Dots show $\bar\sigma_i$ fitted from time zero to each expiry.}
+\end{center}
+\lead{Normal quote illustration.} With $F=K=4\%$, $q_N=0.01$, $T=1$, $\delta=0.25$ and $D(S)=0.96$, the normal target is $10^6(0.96)(0.25)(0.01)/\sqrt{2\pi}=\mathrm{USD}\ 957.46$ after rounding. This separate illustration changes both the quote and cash-flow assumptions.
+\sheet{V\quad Testing and validation evidence}{Design and financial identities}
+\spacingfactor{1}
+\section{Testing Strategy}\label{sec:22}
+The review tests three claims separately. The analytical formulas must respect the cash flows and the initial curve. The interval schedule must preserve every target and its local quote risk. Finally, a path generator intended for valuation must reproduce the risk-neutral moments and discount factors implied by that same model.
+
+\lead{Evidence sets.} Tests 26-A1 through 26-B3 come from the financial register. The 32 additional checks in this paper use a separate native executable and reference calculations. Each row represents one decision. Repeated inputs, numerical refinements and adjacent expiries are dependent observations. The count measures coverage only.
+
+\lead{Decision rule.} For reference $b$ and observation $y$, pass if $|y-b|\leq L$ at full precision. Relative error is $|y-b|/|b|$, or NA if $b=0$. Absolute limits $L$ use the row's unit. Flag 1 means the stated condition holds. Zero tolerance requires exact equality. All limits are development criteria pending independent approval. Tables round for display.
+
+\lead{Common analytical case.} Unless overridden, use the flat 4\% curve from \jump{21}, $a=0.10$, constant $\sigma=0.01$, $N=\mathrm{USD}\ 10^6$, $K=4\%$, $T=1$ and $S=1.25$. This exact quarter-year differs from the dated one-year caplet in the calibration basket.
+
+\section{Theoretical Consistency Tests}\label{sec:23}
+T1 checks $P(0,5)$ against $e^{-0.20}$ to detect an incorrect affine adjustment. T2 checks the drift intercept at two years against $0.004+V(2)$ in rate units per year. Their limits allow for finite differences on a log-linear curve. T3 checks a one-year call less put on a four-year bond at $X=0.90$. T4 compares caplet less floorlet with the FRA. Both parities are in USD with $10^{-13}$ per unit allowed for subtraction and rounding.
+\par\begingroup\footnotesize\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1.19}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrl@{}}
+\toprule ID & Reference & Observed & Abs. error & Rel. error & Limit & Status \\ \midrule
+T1 & $0.818730753$ & $0.818730753$ & $1.11\!\times\!10^{-14}$ & $1.36\!\times\!10^{-14}$ & $10^{-10}$ & PASS \\
+T2 & $0.00416483998$ & $0.00416483998$ & $3.46\!\times\!10^{-16}$ & $8.31\!\times\!10^{-14}$ & $10^{-9}$ & PASS \\
+T3 & $-12566.7063$ & $-12566.7063$ & $1.46\!\times\!10^{-11}$ & $1.16\!\times\!10^{-15}$ & $10^{-7}$ & PASS \\
+T4 & $47.7204066$ & $47.7204066$ & $1.51\!\times\!10^{-10}$ & $3.15\!\times\!10^{-12}$ & $10^{-7}$ & PASS \\
 \bottomrule\end{tabular*}\par\endgroup
-\modelsection{Proposed external validation}
-\textbf{Not run.} The following review needs independent records. The proposed thresholds require approval before use.\par
-\begingroup\modeltable
-\begin{tabularx}{\linewidth}{@{}P{0.22\linewidth}Y@{}}
+
+\section{Financial Reasonableness Tests}\label{sec:24}
+F1 raises the strike to 5\%. The premium should fall but remain positive. The payoff never rises and falls strictly wherever the original caplet pays. F2 triples $\sigma$ at the original strike. Convexity requires a higher premium. A reversed sign or a volatility input that the pricer ignores would fail these checks.
+\par\begingroup\footnotesize\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1.19}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrl@{}}
+\toprule ID & Reference & Observed & Abs. error & Rel. error & Limit & Status \\ \midrule
+F1 & $1$ & $1$ & $0$ & $0$ & $0$ & PASS \\
+F2 & $1$ & $1$ & $0$ & $0$ & $0$ & PASS \\
+\bottomrule\end{tabular*}\par\endgroup
+
+The base value is USD~925.003903. The higher strike gives USD~177.656371 and the volatility shock gives USD~2,726.749969. Both directions agree with the payoff.
+
+\sheet{V\quad Testing and validation evidence}{Independent price calculations}
+\section{Analytical Benchmark Tests}\label{sec:25}
+\lead{Question.} Do the bond-option formula and the exercise-boundary decomposition reproduce the original contingent payment? A1 values the common caplet. A2 values a physically settled payer swaption with exercise at one year and annual payments at years 2, 3 and 4. Strike, curve, mean reversion and volatility are unchanged.
+
+\lead{Reference calculation.} Under $\QQ^T$, use \eqref{eq:forward} to construct all payment bonds from the same standard normal variable. The positive swap value is integrated directly. For A1 use a single payment at $1.25$ with coefficient $1.01$. For A2 use coefficients $0.04,0.04,1.04$. The independent calculation uses neither the library's bond-option distribution function nor a sum of puts.
+
+\begin{equation}\label{eq:integral}
+ U=ND(T)\int_{-\infty}^{\infty}
+ \left[1-\sum_j c_j\frac{D(S_j)}{D(T)}e^{-w_j z-w_j^2/2}\right]^+
+ \varphi(z)\,\unit z .
+\end{equation}
+
+Apply composite Simpson integration over the positive region with 4,096 subintervals. Test N4 repeats the swaption integral with 2,048. The USD~$10^{-5}$ pricing tolerance allocates ten times the refinement limit and is well below one cent per million.
+\par\begingroup\footnotesize\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1.19}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrl@{}}
+\toprule ID & Reference & Observed & Abs. error & Rel. error & Limit & Status \\ \midrule
+A1 & $925.003903$ & $925.003903$ & $5.94\!\times\!10^{-10}$ & $6.42\!\times\!10^{-13}$ & $10^{-5}$ & PASS \\
+A2 & $10231.6201$ & $10231.6201$ & $5.43\!\times\!10^{-9}$ & $5.31\!\times\!10^{-13}$ & $10^{-5}$ & PASS \\
+\bottomrule\end{tabular*}\par\endgroup
+
+The largest discrepancy is about USD~$5.43\times10^{-9}$. This supports the positive-coupon decomposition at the tested point. Both calculations assume the same Gaussian forward bond distribution.
+
+\section{Independent Benchmarking}\label{sec:26}
+\lead{External implementation.} On 26 December 2026 a separate calculation used QuantLib 1.44.1 to price three zero-coupon bond puts. Set the flat curve, date, day counter, $a$ and payment times as in \jump{21}. For each expiry supply the full-precision equivalent constant volatility, $X=(1+\delta K)^{-1}$ and scale the result by $N(1+\delta K)$. Compare the external premium with the assembled schedule in USD.
+
+\par\begingroup\footnotesize\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1.19}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrl@{}}
+\toprule ID & Reference & Observed & Abs. error & Rel. error & Limit & Status \\ \midrule
+X1 & $603.292335$ & $603.292335$ & $8.64\!\times\!10^{-12}$ & $1.43\!\times\!10^{-14}$ & $10^{-6}$ & PASS \\
+X2 & $996.333991$ & $996.333991$ & $4.38\!\times\!10^{-11}$ & $4.39\!\times\!10^{-14}$ & $10^{-6}$ & PASS \\
+X3 & $1169.17443$ & $1169.17443$ & $2.09\!\times\!10^{-11}$ & $1.79\!\times\!10^{-14}$ & $10^{-6}$ & PASS \\
+\bottomrule\end{tabular*}\par\endgroup
+X1, X2 and X3 correspond to 6M, 1Y and 18M. The USD~$10^{-6}$ tolerance allows for double-precision evaluation of two nearly offsetting terms and equals the fit tolerance on this notional. Full-precision external outputs are archived as data.
+
+\note{\textit{Independence boundary.} The external calculation shares the fitted inputs. It checks pricing conditional on those inputs. It cannot verify parameter selection or market representativeness. Independent desk premiums and an independent validation decision remain outstanding.}
+
+\sheet{V\quad Testing and validation evidence}{Repricing and quote risk}
+\section{Calibration and Repricing Tests}\label{sec:27}
+\lead{Two prices per expiry.} Recompute the three Black premiums in \jump{21} using a separate normal distribution function. Compare the individual constant fits (26-A) and the final schedule (26-B) against those targets in USD. Rows 1, 2 and 3 denote 6M, 1Y and 18M. The second comparison detects any loss of fit when successive variances are combined.
+\par\begingroup\footnotesize\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1.19}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrl@{}}
+\toprule ID & Reference & Observed & Abs. error & Rel. error & Limit & Status \\ \midrule
+26-A1 & $603.292335$ & $603.292335$ & $4.75\!\times\!10^{-7}$ & $7.88\!\times\!10^{-10}$ & $0.01$ & PASS \\
+26-A2 & $996.333992$ & $996.333991$ & $2.75\!\times\!10^{-7}$ & $2.76\!\times\!10^{-10}$ & $0.01$ & PASS \\
+26-A3 & $1169.17443$ & $1169.17443$ & $4.2\!\times\!10^{-7}$ & $3.59\!\times\!10^{-10}$ & $0.01$ & PASS \\
+26-B1 & $603.292335$ & $603.292335$ & $4.75\!\times\!10^{-7}$ & $7.88\!\times\!10^{-10}$ & $10$ & PASS \\
+26-B2 & $996.333992$ & $996.333991$ & $2.75\!\times\!10^{-7}$ & $2.76\!\times\!10^{-10}$ & $10$ & PASS \\
+26-B3 & $1169.17443$ & $1169.17443$ & $4.2\!\times\!10^{-7}$ & $3.59\!\times\!10^{-10}$ & $10$ & PASS \\
+\bottomrule\end{tabular*}\par\endgroup
+
+The original register sets a one-cent numerical limit for A and a 0.1 basis point materiality screen for B, equal to USD~10 per million. The engine also enforces a tighter final tolerance of USD~0.01 per million against its internal market price. All six errors are below USD~$5\times10^{-7}$.
+
+\lead{Recover interval volatility.} V1--V3 integrate the exponential variance kernel independently using 512 Simpson subintervals per segment. Holding the fitted constants fixed isolates errors in carry and interval weights. A $10^{-12}$ absolute volatility limit is ample for numerical integration of this smooth kernel and far smaller than a quoted basis point.
+\par\begingroup\footnotesize\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1.19}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrl@{}}
+\toprule ID & Reference & Observed & Abs. error & Rel. error & Limit & Status \\ \midrule
+V1 & $0.00864476202$ & $0.00864476202$ & $0$ & $0$ & $10^{-12}$ & PASS \\
+V2 & $0.0126489475$ & $0.0126489475$ & $3.47\!\times\!10^{-18}$ & $2.74\!\times\!10^{-16}$ & $10^{-12}$ & PASS \\
+V3 & $0.0104517288$ & $0.0104517288$ & $1.04\!\times\!10^{-17}$ & $9.96\!\times\!10^{-16}$ & $10^{-12}$ & PASS \\
+\bottomrule\end{tabular*}\par\endgroup
+
+\section{Sensitivity Validation Tests}\label{sec:28}
+J1 and J2 bump each Black quote in both directions, rebuild all three intervals and compare all nine central derivatives with the stored Jacobian. Rows in this matrix are intervals and columns are quotes, in expiry order.
+\begin{equation*}
+ J=\begin{pmatrix}
+0.0410946 & 0.0000000 & 0.0000000 \\
+-0.0249982 & 0.0685081 & 0.0000000 \\
+0.0000000 & -0.0762648 & 0.1205968
+ \end{pmatrix}.
+\end{equation*}
+The observation is the largest absolute discrepancy over the nine entries, in absolute volatility per unit Black quote. The target is zero. J1 uses $h=10^{-4}$ and J2 uses $h=5\times10^{-5}$.
+\par\begingroup\footnotesize\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1.19}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrl@{}}
+\toprule ID & Reference & Observed & Abs. error & Rel. error & Limit & Status \\ \midrule
+J1 & $0$ & $2.19637338\!\times\!10^{-5}$ & $2.2\!\times\!10^{-5}$ & NA & $5\!\times\!10^{-5}$ & PASS \\
+J2 & $0$ & $2.22516226\!\times\!10^{-5}$ & $2.23\!\times\!10^{-5}$ & NA & $5\!\times\!10^{-5}$ & PASS \\
+\bottomrule\end{tabular*}\par\endgroup
+
+The limit allows for solver precision and the one-sided bump. A one percentage point move permits $0.005$ basis points of local volatility error. Both maxima occur in row 3, column 2, where the negative derivative reflects variance carried from the previous expiry.
+
+\sheet{V\quad Testing and validation evidence}{Boundary, stress and numerical checks}
+\section{Boundary and Limiting Case Tests}\label{sec:29}
+L1 reduces $\sigma$ to $10^{-8}$ and compares the caplet to its discounted intrinsic value in USD. The USD~$10^{-6}$ limit allows for cancellation of bond values. L2 and L3 integrate variance from 0.75 to 1.25 years, with volatility rising from 1\% to 2\% at year one. L2 sets $a=0$ in the variance routine. L3 uses $a=0.10$. The $10^{-15}$ absolute variance limit allows rounding but detects omission of either quarter-year segment.
+\par\begingroup\footnotesize\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1.19}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrl@{}}
+\toprule ID & Reference & Observed & Abs. error & Rel. error & Limit & Status \\ \midrule
+L1 & $47.7204066$ & $47.7204066$ & $8.55\!\times\!10^{-11}$ & $1.79\!\times\!10^{-12}$ & $10^{-6}$ & PASS \\
+L2 & $0.000125$ & $0.000125$ & $0$ & $0$ & $10^{-15}$ & PASS \\
+L3 & $0.000120737154$ & $0.000120737154$ & $0$ & $0$ & $10^{-15}$ & PASS \\
+\bottomrule\end{tabular*}\par\endgroup
+
+Calibration at exactly zero mean reversion is outside the domain of the scalar option formulas. The L2 result concerns the variance routine only.
+
+\section{Stress and Scenario Tests}\label{sec:30}
+S1 and S2 reset the flat rate and the strike together to $-1\%$ and $10\%$, respectively. Both prices must agree with direct Gaussian integration in USD, under the same limit as A1. This checks an admissible negative strike and a high-rate environment without passing a negative rate into the Black formula.
+
+S3 reduces only the final quote in the basket from 25\% to 5\%. The earlier variance carried to 18M then exceeds the target. Only rejection for a nonpositive increment returns flag 1.
+\par\begingroup\footnotesize\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1.19}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrl@{}}
+\toprule ID & Reference & Observed & Abs. error & Rel. error & Limit & Status \\ \midrule
+S1 & $948.738594$ & $948.738594$ & $5.95\!\times\!10^{-10}$ & $6.28\!\times\!10^{-13}$ & $10^{-5}$ & PASS \\
+S2 & $994.656703$ & $994.656703$ & $4.84\!\times\!10^{-10}$ & $4.87\!\times\!10^{-13}$ & $10^{-5}$ & PASS \\
+S3 & $1$ & $1$ & $0$ & $0$ & $0$ & PASS \\
+\bottomrule\end{tabular*}\par\endgroup
+
+\section{Convergence and Numerical Accuracy Tests}\label{sec:31}
+N1--N3 use 20, 200 and 2,000 uniform Euler steps to five years. The sum of squared terminal responses to unit innovations is the exact variance of the discrete linear recursion. Compare with \eqref{eq:variance}. A first-order variance error motivates a relative bound of $0.5/n$ for $n$ steps in this case, or 2.5\%, 0.25\% and 0.025\%. The table reports the equivalent absolute variance limits.
+
+N4 compares the two quadrature grids for A2, in USD. A limit of $10^{-6}$ reserves nine tenths of the A2 error allowance for other numerical effects.
+\par\begingroup\footnotesize\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1.19}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrl@{}}
+\toprule ID & Reference & Observed & Abs. error & Rel. error & Limit & Status \\ \midrule
+N1 & $0.000316060279$ & $0.000322413954$ & $6.35\!\times\!10^{-6}$ & $0.0201$ & $7.9\!\times\!10^{-6}$ & PASS \\
+N2 & $0.000316060279$ & $0.000316686302$ & $6.26\!\times\!10^{-7}$ & $1.98\!\times\!10^{-3}$ & $7.9\!\times\!10^{-7}$ & PASS \\
+N3 & $0.000316060279$ & $0.00031612279$ & $6.25\!\times\!10^{-8}$ & $1.98\!\times\!10^{-4}$ & $7.9\!\times\!10^{-8}$ & PASS \\
+N4 & $10231.6201$ & $10231.6201$ & $8.33\!\times\!10^{-8}$ & $8.14\!\times\!10^{-12}$ & $10^{-6}$ & PASS \\
+\bottomrule\end{tabular*}\par\endgroup
+
+Variance errors fall from 2.0103\% to 0.1981\% and 0.0198\%, consistent with first-order convergence. The mean needs a separate test.
+
+\sheet{V\quad Testing and validation evidence}{Path consistency and statistical testing}
+\section{Statistical Validation and Backtesting}\label{sec:32}
+\lead{Test the mean without sampling noise.} The Euler state is affine in independent standard normal innovations. Setting all innovations to zero gives its exact expected path. For constant volatility the generator updates an auxiliary variance $v_k$ and reports
+\begin{equation}\label{eq:sim}
+ \begin{aligned}
+ x_k&=(1-a\Delta_k)x_{k-1}+\sigma(t_k)\sqrt{\Delta_k}\,Z_k,\\
+ v_k&=e^{-2a\Delta_k}v_{k-1}+\sigma^2(t_k)H(\Delta_k),\\
+ r_k^{\rm code}&=f_h(t_k)+x_k+\tfrac12 v_k .
+ \end{aligned}
+\end{equation}
+D1--D3 compare the five-year mean on the three grids in \jump{31} to $0.04+\sigma^2 B(0,5)^2/2$. The tolerance $10^{-6}$ in rate units is 0.01 basis points. The constant curve removes forward interpolation error apart from rounding.
+
+\lead{Test the discount factor.} D4 integrates the generated rates by the trapezoidal rule on the finest grid. The resulting Gaussian integral $I$ has exact exponential moment $\exp[-\EE(I)+\VV(I)/2]$. Compare that value to $D(5)$. The $10^{-5}$ allowance is USD~10 per million of redemption value. Section~\ref{sec:44} gives the calculation of both moments.
+
+\lead{Test a volatility boundary.} K1 takes a single Euler step from zero to the first basket expiry. The difference between the two terminal rates for draws $+1$ and $-1$, divided by $2\sqrt{T_1}$, should recover the volatility over the elapsed interval. A $10^{-12}$ limit covers subtraction error. This test isolates the volatility index used in the step.
+\par\begingroup\footnotesize\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1.19}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrl@{}}
+\toprule ID & Reference & Observed & Abs. error & Rel. error & Limit & Status \\ \midrule
+D1 & $0.0407740906$ & $0.0401580301$ & $6.16\!\times\!10^{-4}$ & $0.0151$ & $10^{-6}$ & \textbf{FAIL} \\
+D2 & $0.0407740906$ & $0.0401580301$ & $6.16\!\times\!10^{-4}$ & $0.0151$ & $10^{-6}$ & \textbf{FAIL} \\
+D3 & $0.0407740906$ & $0.0401580301$ & $6.16\!\times\!10^{-4}$ & $0.0151$ & $10^{-6}$ & \textbf{FAIL} \\
+D4 & $0.818730753$ & $0.819547051$ & $8.16\!\times\!10^{-4}$ & $9.97\!\times\!10^{-4}$ & $10^{-5}$ & \textbf{FAIL} \\
+K1 & $0.00864476202$ & $0.0126489475$ & $4\!\times\!10^{-3}$ & $0.463$ & $10^{-12}$ & \textbf{FAIL} \\
+\bottomrule\end{tabular*}\par\endgroup
+
+\lead{Interpretation.} The mean error is $-6.1606$ basis points on every grid. D4 overvalues a five-year unit discount bond by $0.000816298$, or USD~816.30 per million. K1 selects 126.49 instead of 86.45 basis points per square-root year. These are deterministic discrepancies. Adding paths cannot remove them.
+
+\lead{Grid refinement.} The implied five-year discount factors for 20, 200 and 2,000 steps are 0.819571139, 0.819549274 and 0.819547051. They stabilise above $D(5)=0.818730753$. The D4 decision uses only the finest grid. The other two values help distinguish integration error from the persistent shift error.
+
+\lead{Historical backtesting.} A physical-measure forecast backtest is \textbf{NA} because this model prices under $\QQ$. A historical comparison of held-out option premiums is applicable and \textbf{NOT EXECUTED}. No independently sourced time series of tradable quotes was provided. The monitoring plan in \jump{39} specifies what to collect.
+
+\sheet{V\quad Testing and validation evidence}{Regression history and official execution}
+\section{Regression and Integration Tests}\label{sec:33}
+\lead{Prior defect.} The prior schedule applied independent fitted constants at their own expiries. Later instruments then inherited incorrect variance. The corrected engine starts each interval at the preceding expiry and uses \eqref{eq:boot}. The same three final-schedule checks give the following premiums in USD.
+\begin{tbl}{lrrll}
+ID & Prior value & Current value & Prior & Current \\\midrule
+26-B1 & 603.292335 & 603.292335 & PASS & PASS \\
+26-B2 & 791.742217 & 996.333991 & FAIL & PASS \\
+26-B3 & 1039.571288 & 1169.174430 & FAIL & PASS \\
+\end{tbl}
+
+G1 reverses the order of the three input quotes. Sorting by expiry should produce exactly the same interval volatility vector. The test records the largest absolute change.
+\par\begingroup\footnotesize\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1.19}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrl@{}}
+\toprule ID & Reference & Observed & Abs. error & Rel. error & Limit & Status \\ \midrule
+G1 & $0$ & $0$ & $0$ & NA & $0$ & PASS \\
+\bottomrule\end{tabular*}\par\endgroup
+
+\lead{Integration.} The Rust trade tests I854 and I912 exercise surface and cube pricing and sensitivity transmission. Python I344 checks that offsetting fixed-volatility positions cancel. I970 checks the model configuration inherited by a scripted payment. The script uses a separate simulation implementation. Its success cannot resolve D1--K1.
+
+\section{Official Test Execution Results}\label{sec:34}
+Latest completed pull-request runs for the revisions in \jump{1}, 26 December 2026 UTC. Each link opens the workflow or the selected job. Both ran on merge checkouts whose Git trees match their respective source heads.
+\begin{tbl}{P{36mm}P{55mm}P{55mm}}
+\textbf{Workflow} & \textbf{Recorded execution} & \textbf{Evidence in the job log}\\\midrule
+\href{https://github.com/jmelo11/quantsupport/actions/runs/51977546427}{Rust \#318}\newline PR 162, attempt 1 & 16:46:15--16:51:15\newline \href{https://github.com/jmelo11/quantsupport/actions/runs/51977546427/job/160706267821}{Job 160706267821}, step 8 & 961 unit and 80 documentation tests passed. All 20 model-module tests passed.\\[2pt]
+\href{https://github.com/jmelo11/quantsupport-python/actions/runs/51978618589}{Python Build \#9}\newline PR 4, attempt 1 & 16:55:12--17:03:12\newline \href{https://github.com/jmelo11/quantsupport-python/actions/runs/51978618589/job/160709672637}{Job 160709672637}, steps 6, 8 & All 22 jobs passed. Python 3.12 on Ubuntu ran 233 tests, 232 passed and one was skipped.\\
+\end{tbl}
+The Python skip concerns traceback colours without IPython and a kernel. The six-cell Hull--White simulation notebook passed at 17:00:44 UTC. Job logs record assertions and status. Values in the numerical tables were measured locally.
+
+\lead{Why the simulation test passed.} Rust U693 uses 20,000 paths, seed 42, 24 steps and a two-year horizon. It compares the mean to $f_0+v/2$ with absolute tolerance $0.0005$, variance with 5\% relative tolerance and discounting with 1\%. Its mean target repeats the implementation assumption. D1--D4 instead use the analytical curve restriction.
+
+\note{\textit{Official execution of the 38 MDD checks.} \textbf{NOT EXECUTED} in repository CI. Local supplement recorded 2026-12-26 17:21:12 UTC. No sign-off by an independent validator is on file.}
+
+\sheet{V\quad Testing and validation evidence}{Disposition of exceptions}
+\spacingfactor{1.06}
+\section{Findings and Remediation}\label{sec:35}
+\lead{HW-01\quad Incorrect deterministic shift in generated rates.}\hfill\textbf{OPEN}
+
+D1--D4 show that the \href{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/models/hullwhite/hullwhitemodel.rs\#L433}{Euler generator} adds half the auxiliary variance $v_k$ in \eqref{eq:sim} to the forward. At finite step size $v_k$ also differs from the variance of the Euler state. The continuous model requires the covariance in \eqref{eq:shift}. For the flat five-year case, the two adjustments are approximately 1.58 and 7.74 basis points. A finer grid leaves this difference intact.
+
+\textit{Required remediation.} Use the integrated covariance for the actual volatility schedule. Specify whether the discretised generator fits discount factors exactly on its grid or converges to them. Replace the self-referential mean target in U693. Retain the analytical expectation as a regression check outside the generator.
+
+\textit{Closure evidence.} Development should rerun D1--D4 and demonstrate the mean, variance and discount factor at several maturities on flat and sloped curves. Independent validation should repeat those checks and sample path-dependent exposures before authorising any affected use.
+
+\medskip\lead{HW-02\quad Volatility assigned to the wrong interval.}\hfill\textbf{OPEN}
+
+K1 identifies a step ending exactly at a schedule change. Sampling the right endpoint assigns the next interval's volatility to time already elapsed. In the worked basket this increases the first innovation loading by 46.32\%. A step spanning more than one volatility segment is also exposed to this approximation.
+
+\textit{Required remediation.} Split a step at every volatility change and apply the coefficient of each elapsed subinterval, or sample an exact Gaussian transition using the integrated variance. If an exact transition replaces Euler, update K1 to expect $\nu_1\sqrt{H(T_1)/T_1}$ for its present normalisation.
+
+\textit{Closure evidence.} Test steps just before, on and after a volatility change and steps crossing multiple changes. Verify both rising and falling volatility schedules. Compare transition moments with the segmented integral, including when a step starts at a change.
+
+\medskip\lead{HW-03\quad Loss of fit after schedule assembly.}\hfill\textbf{RETESTED}
+
+Historical failures 26-B2 and 26-B3 have passed at the current revision. V1--V3 check the variance recovery, S3 rejects an impossible basket and J1--J2 check the derivative propagation. Retain the historical benchmark. Closure by the independent review function is pending.
+
+\note{\textit{Scope of the findings.} HW-01 and HW-02 concern the explicit path generator. The analytical option prices use integrated variance and do not call that generator. Review each consumer before assigning impact. No production exposure inventory or loss estimate was available.}
+\sheet{VI\quad Model risk and governance}{Limitations and permitted use}
+\spacingfactor{1.045}
+\section{Model Limitations and Weaknesses}\label{sec:36}
+\lead{One factor.} With a common Brownian motion, instantaneous yield changes at different maturities have perfectly correlated shocks whenever the loadings are nonzero. A portfolio with offsetting durations and exposure to changes in slope may therefore display too little risk. Increasing the number of volatility intervals does not add another factor.
+
+\lead{Strike and tenor.} One variance at a given expiry cannot fit an arbitrary cross-section of strikes and swap tenors. Changing the calibration basket can change the price of an unquoted option. Beyond the last expiry the schedule repeats its last volatility. Neither that extrapolation nor the choice of mean reversion is supported by a fit residual.
+
+\lead{Contract and curve.} A simple forward and a compounded overnight payoff have different information at reset. Differences in accrual day counts, payment delay, projection curves and relative strikes can move prices even when both computations use the same volatility. Reconcile cash flows before comparing premiums.
+
+\section{Model Risk Assessment}\label{sec:37}
+The following qualitative priorities apply to this development review. Portfolio materiality, risk tier and capital impact require a separate institutional assessment.
+\begin{tbl}{P{31mm}P{55mm}P{60mm}}
+\textbf{Risk} & \textbf{Evidence or exposure} & \textbf{Proposed response}\\\midrule
+Path bias & Five failed checks and a measurable discount error. & Block affected use. Identify dependent positions and repeat valuation after correction.\\[2pt]
+Unobserved smile and slope & No held-out strike or tenor series. & Compare prices and hedges with a smile model and a second rate factor.\\[2pt]
+Unstable fit & Near-zero incremental variance or instrument vega. & Shock inputs on both sides, review the Jacobian and withhold unstable schedules.\\[2pt]
+Contract mismatch & Relative strike or accrual rule differs by interface. & Match effective strikes, schedules and projected amounts to confirmations.\\
+\end{tbl}
+
+\section{Use Restrictions and Compensating Controls}\label{sec:38}
+Restrict analytical use to development and independent review of admissible single-curve cases. Require independent price verification before adding a product, index or expiry range. Do not rely on the assessed path generator for discounting or path-dependent exposure. If a scheduled calibration fails, quarantine the result. A previously approved fallback would require a separate decision and a dated record of the valuation impact.
+
+\sheet{VI\quad Model risk and governance}{Monitoring and revalidation}
+\section{Ongoing Performance Monitoring}\label{sec:39}
+\lead{Proposed monitoring process.} Agree materiality limits and ownership before first use. Archive the curves, calibration basket, rejected inputs and diagnostics with the valuation date, software revision and successful run identifier. Review results by currency, option expiry, underlying tenor and strike.
+
+\begin{tbl}{P{34mm}P{53mm}P{59mm}}
+\textbf{Owner and timing} & \textbf{Measurement} & \textbf{Trigger and action}\\\midrule
+Development at each build & Fit residuals, schedule residuals, interval starts and positive variance increments. & Stop on solver failure, a nonpositive increment or final error above $10^{-8}$ per unit. Preserve the offending basket.\\[3pt]
+Valuation control weekly & Reprice every target. Obtain independent at-the-money premiums at three intervening expiries per tenor. & Flag target errors above 0.1 bp of notional. Escalate a held-out price more than 2 bp beyond the bid--ask range for two consecutive weeks.\\[3pt]
+Market risk after a large move & Compare interval changes, derivative signs and fully recalibrated sensitivities. & Investigate discontinuities, adverse hedge changes and switches in the source of the calibration quote.\\[3pt]
+Independent validation at review & Aggregate signed bias, absolute errors, tail errors and breach frequency by segment. & Assess repeated directional bias, sparse observations and challenger differences. Reconsider permitted use.\\
+\end{tbl}
+
+For bid $b$, ask $o$ and value $p$, measure the outside-spread distance as $10^4\max(b-p,p-o,0)/N$ basis points of notional. Keep held-out observations out of all fitting and interpolation inputs. The 2 bp trigger is a proposal. Calibrate it to liquidity and the institution's loss tolerance before adoption.
+
+\section{Change Management and Revalidation}\label{sec:40}
+Record changes to curve construction, calibration inputs, day counts, solver settings, numerical schemes and risk propagation. Reprice the frozen benchmark before and after each material change. Show affected positions, explain differences and obtain independent review of the revised scope. A new path generator requires renewed assessment of discount factors and conditional moments, including volatility boundaries.
+
+\section{Developer Conclusions}\label{sec:41}
+The analytical calibration reproduces the selected synthetic premiums. The path generator fails two independent model requirements. The present evidence supports further analytical review. Market performance, remediation of the generator and formal approval remain open. No unrestricted production use is recommended.
+\sheet{VII\quad References and appendices}{Supervisory and technical sources}
+\section{Regulatory Framework}\label{sec:42}
+The sources below provide review criteria for documentation, effective challenge and ongoing monitoring. Their legal applicability depends on the adopting entity, jurisdiction and intended use. No regulatory approval is claimed. Links open the official texts.
+
+\lead{United States.} Board of Governors of the Federal Reserve System, Federal Deposit Insurance Corporation and Office of the Comptroller of the Currency (17 April 2026).
+\href{https://www.federalreserve.gov/supervisionreg/srletters/SR2602.htm}{\textit{Revised Guidance on Model Risk Management}, SR 26-2}.
+The \href{https://www.federalreserve.gov/supervisionreg/srletters/SR2602a1.pdf}{interagency attachment}, \S\S IV--VI, covers development and use, validation and monitoring, and governance. This paper separates the intended use (\jump{3}), conceptual and numerical evidence (\jump{22}--\jump{35}) and proposed controls (\jump{38}--\jump{40}).
+
+\lead{United Kingdom.} Prudential Regulation Authority (16 April 2026).
+\href{https://www.bankofengland.co.uk/-/media/boe/files/prudential-regulation/supervisory-statement/2026/liaf0126app5.pdf}{\textit{Model risk management principles for banks}, SS1/23}. Principle 3.5(a)--(b), pp.~22--23, covers reproducibility, input data, methods, testing rationale and limitations. Principles 4.1--4.5 concern independent validation. Principles 5.2--5.3 address restrictions and escalation. See \jump{35}, \jump{38} and \jump{45}--\jump{46} for the corresponding evidence.
+
+\section{Academic and Technical References}\label{sec:43}
+{\small
+\begin{enumerate}[label={[\arabic*]},leftmargin=2.2em,itemsep=6pt]
+\item\label{ref:1} J. Hull and A. White (1990). \href{https://doi.org/10.1093/rfs/3.4.573}{Pricing Interest-Rate-Derivative Securities}. \textit{Review of Financial Studies} 3(4), 573--592. Original term-structure-consistent model. DOI 10.1093/rfs/3.4.573.
+\item\label{ref:2} J. Hull and A. White (1993). \href{https://doi.org/10.2307/2331288}{One-Factor Interest-Rate Models and the Valuation of Interest-Rate Derivative Securities}. \textit{Journal of Financial and Quantitative Analysis} 28(2), 235--254. One-factor construction and numerical valuation. DOI 10.2307/2331288.
+\item\label{ref:3} D. Brigo and F. Mercurio (2006). \href{https://doi.org/10.1007/978-3-540-34604-3_3}{\textit{Interest Rate Models -- Theory and Practice}}, 2nd ed., Springer, Ch.~3, \S3.3. Extended Vasicek dynamics and bond options.
+\item\label{ref:4} OpenGamma Quantitative Research (9 May 2012). \href{https://quant.opengamma.io/Hull-White-One-Factor-Model-OpenGamma.pdf}{\textit{Hull-White One Factor Model: Results and Implementation}}, v1.1. Sections 3--5, equations (6)--(8), Lemma 1 and Theorem 1. Measure change, common Gaussian variable, integrated volatility and optionlets.
+\item\label{ref:5} F. Jamshidian (1989). \href{https://doi.org/10.1111/j.1540-6261.1989.tb02413.x}{An Exact Bond Option Formula}. \textit{Journal of Finance} 44(1), 205--209. Coupon-bond decomposition in a one-factor setting. DOI 10.1111/j.1540-6261.1989.tb02413.x.
+\item\label{ref:6} F. Black (1976). \href{https://doi.org/10.1016/0304-405X(76)90024-6}{The pricing of commodity contracts}. \textit{Journal of Financial Economics} 3(1--2), 167--179. Forward option quotation formula. DOI 10.1016/0304-405X(76)90024-6.
+\item\label{ref:7} A. Brace, D. G\k{a}tarek and M. Musiela (1997). \href{https://doi.org/10.1111/1467-9965.00028}{The Market Model of Interest Rate Dynamics}. \textit{Mathematical Finance} 7(2), 127--155. Black cap and floor pricing conventions. DOI 10.1111/1467-9965.00028.
+\end{enumerate}}
+\note{The interval reconstruction, sensitivity propagation and thresholds describe this implementation. The cited papers provide the theoretical basis. They do not prescribe the software settings.}
+
+\sheet{VII\quad References and appendices}{Derivation of the model restrictions}
+\section{Mathematical Derivations}\label{sec:44}
+\lead{Initial curve.} Integrating the solution for $x$ and exchanging integration order gives
+\begin{equation}
+ I_x(t)=\int_0^t x_v\,\unit v=\int_0^t\sigma(u)B(u,t)\,\unit W_u^\QQ,\qquad
+ G(t)=\VV[I_x(t)]=\int_0^t\sigma^2(u)B(u,t)^2\,\unit u .
+\end{equation}
+For a centred Gaussian variable $\EE[e^{-I_x}]=e^{G/2}$. The observed discount factor therefore requires
+\begin{equation}
+ \log D(t)=-\int_0^t\phi(u)\,\unit u+\tfrac12G(t),\qquad
+ \phi(t)=f_0(t)+\tfrac12 G'(t).
+\end{equation}
+The derivative of the loading is $\partial_t B(u,t)=e^{-a(t-u)}$ and $B(t,t)=0$. This gives \eqref{eq:shift}. Writing $C(t)=G'(t)/2$, differentiation gives $C'(t)=-aC(t)+V(t)$. Substituting $\phi=f_0+C$ in \eqref{eq:ou} produces $\theta=f_0'+af_0+V$. This also explains why substituting $V/2$ for $C$ in a simulated short rate changes the fitted curve.
+
+\lead{Conditional discount bond.} Given $x_t$, the future integral of $x$ has mean $B(t,S)x_t$ and variance $G(t,S)=\int_t^S\sigma^2(u)B(u,S)^2\,\unit u$. For $u\le t$, the identity $B(u,S)=B(u,t)+e^{-a(t-u)}B(t,S)$ implies
+\begin{equation}
+ G(S)-G(t)-G(t,S)=2B(t,S)C(t)+B(t,S)^2V(t).
+\end{equation}
+Use $\log P(t,S)=-\int_t^S\phi(v)\unit v-B(t,S)x_t+G(t,S)/2$ and substitute $x_t=r_t-f_0(t)-C(t)$. The covariance terms cancel, leaving \eqref{eq:bond}.
+
+\lead{Bond put integral.} In \eqref{eq:forward} the condition $P(T,S)<X$ is $Z>d_-$. Completing the square gives $e^{-wz-w^2/2}\varphi(z)=\varphi(z+w)$. Integration above $d_-$ gives $\Phi(-d_+)$ for the bond term and $\Phi(-d_-)$ for the strike term. Multiplication by $D(T)$ produces the put in \eqref{eq:puts}.
+
+\lead{Independent path moments.} Let $r(z)$ be the vector of grid rates returned for innovations $z$ and $e_i$ the $i$th unit vector. Equation~\eqref{eq:sim} is affine, so $r(z)=r(0)+\sum_i[r(e_i)-r(0)]z_i$. For the terminal rate or a trapezoidal integral $Y$ with fixed initial rate,
+\begin{equation}
+ \EE[Y]=Y(0),\qquad \VV(Y)=\sum_i\big[Y(e_i)-Y(0)\big]^2 .
+\end{equation}
+Independent unit-variance innovations justify this sum. For the integral, normality then gives the D4 discount factor without a sampling interval. A nonlinear path transformation would require a different test.
+
+\note{\textit{Quadrature in A1 and A2.} Bracket the change of payoff sign in $[-10,10]$ standard deviations. Locate it by 60 bisections and integrate from the exercise boundary to 10. With positive cash flows the normalised payoff is bounded by one, so the omitted upper tail costs less than USD~$10^{-16}$ per million in these cases.}
+
+\sheet{VII\quad References and appendices}{Traceability to official job logs}
+\spacingfactor{1.015}
+\section{Test Inventory and Traceability Matrix}\label{sec:45}
+The 20 U rows cover the complete Rust \texttt{models::hullwhite} module in the selected job. Four I rows identify additional integration tests. Each ID links to the executable assertion at the pinned revision. The number in the identifier is its source line for this edition. The full names, source paths and job links are recorded in \nolinkurl{evidence/hullwhite/test-map.csv}.
+
+\begingroup\footnotesize\renewcommand{\arraystretch}{1.27}\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\linewidth}{@{}lP{56mm}Yl@{}}
 \toprule
-\textbf{Control} & \textbf{Review protocol} \\
+\textbf{ID} & \textbf{Control} & \textbf{Principal acceptance condition} & \textbf{Result}\\
 \midrule
-Sample & At each weekly calibration, reprice every target under the final volatility schedule. Obtain independent at-the-money premiums at three intervening expiries per tenor. \\[3pt]
-Escalation & Flag final fitted premium errors above 0.1 bp of notional. Escalate held-out premiums outside the quoted range by over 2 bp of notional for two consecutive weeks. \\[3pt]
-Response & Compare the individual fits and final schedule. Review variance increments and mean reversion. Report persistent out-of-sample bias as model risk. \\[3pt]
+\href{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/models/hullwhite/hullwhitecalibration.rs\#L986}{U986} & Missing surface & Reject lookup & PASS \\
+\href{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/models/hullwhite/hullwhitecalibration.rs\#L1184}{U1184} & Inconsistent volatility type & Reject source & PASS \\
+\href{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/models/hullwhite/hullwhitecalibration.rs\#L975}{U975} & Flat surface vs direct quotes & Vol. error below $10^{-10}$ & PASS \\
+\href{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/models/hullwhite/hullwhitecalibration.rs\#L1075}{U1075} & Expiry and tenor filters & One ATM fit, reject missing tenor & PASS \\
+\href{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/models/hullwhite/hullwhitecalibration.rs\#L849}{U849} & Individual fits and schedule & Residual below $10^{-12}$ per unit & PASS \\
+\href{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/models/hullwhite/hullwhitecalibration.rs\#L922}{U922} & Repeated expiry or variance deficit & Reject both baskets & PASS \\
+\href{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/models/hullwhite/hullwhitecalibration.rs\#L900}{U900} & Adjacent interval derivatives & Central error below $10^{-8}$ & PASS \\
+\href{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/models/hullwhite/hullwhitecalibration.rs\#L1118}{U1118} & Normal and Black price equivalence & Vol. error below $10^{-6}$ & PASS \\
+\href{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/models/hullwhite/hullwhitecalibration.rs\#L1005}{U1005} & Strike selection from six nodes & Two sorted ATM pillars & PASS \\
+\href{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/models/hullwhite/hullwhitemodel.rs\#L657}{U657} & Unequal buffer lengths & Error before writing & PASS \\
+\href{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/models/hullwhite/hullwhitemodel.rs\#L641}{U641} & Short and long horizons & Check loading and variance limits & PASS \\
+\href{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/models/hullwhite/hullwhitemodel.rs\#L503}{U503} & Bond put and call parity & Error below $10^{-14}$ per unit & PASS \\
+\href{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/models/hullwhite/hullwhitemodel.rs\#L546}{U546} & Caplet strike and volatility limits & Intrinsic limit and positive vega & PASS \\
+\href{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/models/hullwhite/hullwhitemodel.rs\#L523}{U523} & Caplet less floorlet & FRA error below $10^{-13}$ per unit & PASS \\
+\href{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/models/hullwhite/hullwhitemodel.rs\#L683}{U683} & Missing volatility schedule & Reject path request & PASS \\
+\href{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/models/hullwhite/hullwhitemodel.rs\#L579}{U579} & One-payment payer swaption & Caplet error below $10^{-12}$ per unit & PASS \\
+\href{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/models/hullwhite/hullwhitemodel.rs\#L597}{U597} & Empty and limiting swaption cases & Zero, intrinsic and positive vega & PASS \\
+\href{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/models/hullwhite/hullwhitemodel.rs\#L485}{U485} & Initial curve over 12 input pairs & DF error below $10^{-10}$ & PASS \\
+\href{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/models/hullwhite/parameters.rs\#L319}{U319} & Variance split at one year & Error below $10^{-15}$, also at zero speed & PASS \\
+\href{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/models/hullwhite/hullwhitemodel.rs\#L693}{U693} & Simulated moments and discount & Internal targets only, see §32 & PASS \\
+\href{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/pricers/rates/closedformhullwhiteswaptionpricer.rs\#L854}{I854} & Surface and cube swaption prices & Price error below USD $10^{-8}$ & PASS \\
+\href{https://github.com/jmelo11/quantsupport/blob/cf113f7fb3a077482f9bd4e3616cb0431cce926f/src/pricers/rates/closedformhullwhiteswaptionpricer.rs\#L912}{I912} & Swaption quote sensitivities & Central bump and recalibration & PASS \\
+\href{https://github.com/jmelo11/quantsupport-python/blob/b270290c36b34856fa15c81f3c981b32b8792442/tests/test_dict_and_scripting.py\#L970}{I970} & Scripted pricing & Inherit context model & PASS \\
+\href{https://github.com/jmelo11/quantsupport-python/blob/b270290c36b34856fa15c81f3c981b32b8792442/tests/test_market_conventions.py\#L344}{I344} & Fixed cap and short caplet & Offset without volatility surface & PASS \\
 \bottomrule
 \end{tabularx}\par\endgroup
-\division
-\par\smallskip\hrule height .35pt\vspace{5pt}
-{\footnotesize\textit{Run.} 2026-12-26 UTC. Rust \texttt{cf113f7fb3} and Python bindings \href{https://github.com/jmelo11/quantsupport-python/tree/b270290c36b34856fa15c81f3c981b32b8792442}{\texttt{b270290c36}}.\par
-\textit{Test code.} \nolinkurl{validation/adjustments.py#calibration}\par}
-\nextpage
-\supertitle{Change control}
-\section{Regression and acceptance review}
-{\small Prior values use Rust \texttt{32a57a7d} and Python bindings \texttt{ed8c7afd}. Current values use the revisions on page 6. The test IDs and decision limits on page 5 apply to both runs. New rows have no prior measurement.\par}
-\division
-\textbf{Product and model results}\par\smallskip
-\begingroup\footnotesize\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.15}
-\begin{tabularx}{\linewidth}{@{}lYlrrll@{}}
-\toprule ID & Test & Unit & Prior value & Current value & Prior & Now \\ \midrule
-26-A1 & 6M caplet & USD & $603.2923$ & $603.2923$ & PASS & PASS \\
-26-A2 & 1Y caplet & USD & $996.334$ & $996.334$ & PASS & PASS \\
-26-A3 & 18M caplet & USD & $1169.174$ & $1169.174$ & PASS & PASS \\
-26-B1 & 6M caplet & USD & $603.2923$ & $603.2923$ & PASS & PASS \\
-26-B2 & 1Y caplet & USD & $791.7422$ & $996.334$ & FAIL & PASS \\
-26-B3 & 18M caplet & USD & $1039.571$ & $1169.174$ & FAIL & PASS \\
-\bottomrule\end{tabularx}\par\endgroup
-\division
-\textbf{Checks by validation objective}\par\smallskip
-\begingroup\small\renewcommand{\arraystretch}{1.25}\begin{tabularx}{\linewidth}{@{}YY@{}}
-\toprule Objective & Executed tests \\ \midrule
-Calibration and repricing & 26-A1, 26-A2, 26-A3, 26-B1, 26-B2, 26-B3 \\
-\bottomrule\end{tabularx}\par\endgroup
-\division
-{\small\textit{Decision.} All 6 listed checks passed on the current build. The decision covers the tested inputs. Approval requires the independent review described on page 6.\par}
-\smallskip\hrule\smallskip
-{\footnotesize\textit{Traceability.} Match each ID to the input assumptions and executable test in \nolinkurl{evidence/validation.csv} or \nolinkurl{evidence/reasonableness.csv}. A shared regression counts once in the register.\par}
+
+\lead{What the records establish.} A pass means every assertion in that test completed successfully. The table summarises the principal condition. The job output does not report a separate numerical residual for every assertion. The measured errors in \jump{23}--\jump{33} come from separate local calculations.
+
+\lead{Coverage of the search.} The archived Rust log extract contains 44 passing names matching Hull--White, including the 20 module tests and two swaption integration tests shown here. Two Python test names match. That search is descriptive. Other tests may exercise the same implementation through shared components.
+
+\note{\textit{Evidence sources.} \href{https://github.com/jmelo11/quantsupport/actions/runs/51977546427/job/160706267821}{Rust build, step 8} and \href{https://github.com/jmelo11/quantsupport-python/actions/runs/51978618589/job/160709672637}{Python 3.12 on Ubuntu, steps 6 and 8}. The notebook execution is listed separately in \jump{34}. See \nolinkurl{evidence/hullwhite/github-actions.json} for the filtered records.}
+
+\sheet{VII\quad References and appendices}{Traceability of development checks}
+\lead{Local numerical inventory.} Match each test to the procedure and result in the indicated section. The risk column explains the failure that the comparison is intended to reveal. The native source is \nolinkurl{validation/native/examples/hullwhite.rs}. The supplementary comparison function is \nolinkurl{validation/hullwhite/run.py} \texttt{compare}.
+
+\begin{tbl}{P{31mm}P{44mm}P{71mm}}
+\textbf{IDs and section} & \textbf{Implementation} & \textbf{Risk and reference}\\\midrule
+T1--T4\quad\jump{23} & \texttt{pricing} & Incorrect initial curve, drift or discounting. Check \eqref{eq:bond}, \eqref{eq:puts} and \eqref{eq:cap}.\\[3pt]
+F1--F2\quad\jump{24} & \texttt{pricing} & Wrong strike sign or flat volatility response in \eqref{eq:cap}.\\[3pt]
+A1--A2\quad\jump{25} & \texttt{pricing}, \texttt{payer\_value} & Wrong payoff or exercise region. Integrate \eqref{eq:integral} under the forward measure.\\[3pt]
+X1--X3\quad\jump{26} & \texttt{basket}, external data & Independent bond put values at fixed parameters. Compare with \eqref{eq:cap}.\\[3pt]
+26-A1--A3\newline 26-B1--B3\quad\jump{27} & Original register\newline \texttt{calibration} & Failure to reprice the Black targets before or after assembly. Compare \eqref{eq:quotes} with \eqref{eq:boot}.\\[3pt]
+V1--V3\quad\jump{27} & \texttt{basket}, \texttt{variance\_kernel} & Incorrect inherited variance or start times in \eqref{eq:boot}.\\[3pt]
+J1--J2\quad\jump{28} & \texttt{basket}, \texttt{fit} & Omitted dependence on the previous quote in \eqref{eq:jac}.\\[3pt]
+L1--L3\quad\jump{29} & \texttt{pricing} & Discontinuity at limiting inputs or incorrect integration across a knot. See \S9.16.\\[3pt]
+S1--S3\quad\jump{30} & \texttt{pricing}, \texttt{basket} & Domain failure or acceptance of impossible variance increments in \eqref{eq:boot}.\\[3pt]
+N1--N4\quad\jump{31} & \texttt{simulation}, \texttt{payer\_value} & Grid dependence. Compare \eqref{eq:variance} with discrete moments and refine \eqref{eq:integral}.\\[3pt]
+D1--D4\quad\jump{32} & \texttt{simulation} & Incorrect shift in \eqref{eq:sim}. See HW-01.\\[3pt]
+K1\quad\jump{32} & \texttt{basket} & Wrong time segment for volatility. See HW-02.\\[3pt]
+G1\quad\jump{33} & \texttt{basket}, \texttt{fit} & Input order changes the selected schedule.\\
+\end{tbl}
+
+\lead{Remediation history.} The six 26-A and 26-B records retain the original limit and the prior decision. See HW-03 for previous exceptions. The 32 supplemental checks are new in version 0.5. Earlier results for these rows are NA.
+
+\note{The original six rows are in \nolinkurl{evidence/validation.csv}. The supplement is in \nolinkurl{evidence/hullwhite/results.csv}. The two files are disjoint by ID. The register of 373 checks already includes the six original rows.}
+
+\sheet{VII\quad References and appendices}{Reproduction and change record}
+\section{Reproduction Instructions}\label{sec:46}
+\lead{Reconcile the archived paper.} Use Python 3.12, the repository requirements, pdfLaTeX, Latin Modern and TikZ. From the documentation repository root run the following commands. The first command checks source digests and recomputes all supplementary decisions from the archived values.
+\begin{quote}\small\ttfamily
+python3 validation/hullwhite/run.py -{}-verify\\
+python3 tools/build.py 26\\
+python3 tools/verify.py
+\end{quote}
+
+\lead{Repeat the native calculation.} Use clean checkouts at the revisions on page~1. Place \texttt{quantsupport} and \texttt{quantsupport-python} beside the documentation repository. Install the validation requirements and make Cargo and its locked dependencies available. The recorded environment was Linux x86-64, Python 3.12.14 and Rust 1.101.0. Use a separate working copy to preserve the published evidence.
+\begin{quote}\small\ttfamily
+python3 -m pip install -r validation/requirements.txt\\
+python3 validation/run.py\\
+python3 validation/hullwhite/run.py
+\end{quote}
+The first driver regenerates the base register, including the six calibration comparisons in \nolinkurl{validation/adjustments.py}. The second compiles the dedicated Rust example and writes the supplemental results. Exit status 3 means measurements completed with exceptions. This edition produced that status on D1--D4 and K1. A successful archive verification only confirms faithful reporting.
+
+\lead{External prices.} The second driver reads the fixed comparison values in \nolinkurl{validation/hullwhite/external.csv}. To regenerate them outside the project use the procedure in \jump{26}, keeping the recorded expiry, payment time and equivalent constant volatility for each put. No external pricing package is needed to verify the archive.
+
+\lead{Official checkouts.} The workflow links in \jump{34} identify the tested merge commits. For audit purposes compare tree identifiers with the corresponding pull-request heads.
+\begin{tbl}{ll}
+Rust & \texttt{b2fb596cc50781420868d50df21f76c4fd136346}\\
+Python & \texttt{53b46829d0b398cdb3bfdfdffcb2055954053a57}\\
+\end{tbl}
+
+\section{Version History}\label{sec:47}
+\textbf{0.4\quad 26 December 2026.} Published individual and assembled prices after the interval correction. The earlier baseline used Rust \texttt{32a57a7d} and Python \texttt{ed8c7afd}.
+
+\textbf{0.5\quad 26 December 2026.} Expanded the mathematical specification, added official job records, 32 supplementary checks and two open simulation findings. The reviewed engine and binding revisions are unchanged. Independent validation remains pending.
+\label{last}
 \end{document}

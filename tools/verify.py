@@ -26,7 +26,7 @@ from build import (
 from evidence import ROOT, inventory
 
 
-def check_page(page):
+def check_page(page, internal=False):
     text = page.get_text()
     assert len(text) > 400 and "\ufffd" not in text and "\x00" not in text
     assert "Draft for independent validation" in text
@@ -37,7 +37,8 @@ def check_page(page):
     raster = page.get_pixmap(matrix=fitz.Matrix(1, 1), colorspace=fitz.csRGB)
     rgb = raster.samples
     assert rgb[0::3] == rgb[1::3] == rgb[2::3]
-    assert all(link["kind"] == fitz.LINK_URI for link in page.get_links())
+    allowed = {fitz.LINK_URI, fitz.LINK_GOTO, fitz.LINK_NAMED} if internal else {fitz.LINK_URI}
+    assert all(link["kind"] in allowed for link in page.get_links())
 
 
 def verify_results(page, rows):
@@ -151,6 +152,11 @@ def verify(record):
         re.I,
     )
     assert "{,}" not in tex
+    if key == "26":
+        from hullwhite import verify as verify_hullwhite
+        with fitz.open(DOCS / (stem + ".pdf")) as pdf:
+            verify_hullwhite(pdf, check_page)
+            return len(pdf)
     assert tex.count(r"\begin{equation}") == len(record["math"])
     assert tex.count(r"\begin{equation*}") == 1
     assert len(record["steps"]) == 3 and len(record["checks"]) == 2
@@ -178,6 +184,7 @@ def verify(record):
             line = REFERENCES[path + "#" + name]["line"]
             expected.add(BASE + path + "#L" + str(line))
         assert links == expected and all(SHA in url for url in links), (key, links ^ expected)
+        return len(pdf)
 
 
 def main():
@@ -188,15 +195,15 @@ def main():
     assert {path.stem for path in DOCS.glob("*.pdf")} == names
     assert {path.stem for path in LATEX.glob("*-*.tex")} == names | {"Validation-register"}
     verify_run(records)
+    pages = 0
     for record in records:
         try:
-            verify(record)
+            pages += verify(record)
         except AssertionError as error:
             raise AssertionError(f"Document {record['id']} needs review: {error}") from error
-    count = sum(len(row["math"]) + 1 for row in records)
     print(
-        f"{len(records)} separate papers, {len(records) * 7} pages, {count} displays, "
-        f"{len(REFERENCES)} distinct unit-test references verified."
+        f"{len(records)} separate papers, {pages} pages. "
+        f"Verified {len(REFERENCES)} baseline unit-test references and MDD-26 evidence."
     )
 
 
