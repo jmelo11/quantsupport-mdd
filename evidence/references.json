@@ -1,0 +1,245 @@
+{
+  "commit": "32a57a7d1b445c1809a982e68e9ef58b55e3a3fe",
+  "references": {
+    "src/pricers/cashflows/discountedcashflowpricer.rs#deposit_discounts_interest_and_principal_but_funds_at_par_today": {
+      "line": 874,
+      "test": "pricers::cashflows::discountedcashflowpricer::tests::deposit_discounts_interest_and_principal_but_funds_at_par_today"
+    },
+    "src/pricers/cashflows/discountedcashflowpricer.rs#seasoned_deposit_value_and_risk_exclude_the_settled_advance": {
+      "line": 1359,
+      "test": "pricers::cashflows::discountedcashflowpricer::reporting_tests::seasoned_deposit_value_and_risk_exclude_the_settled_advance"
+    },
+    "src/pricers/cashflows/discountedcashflowpricer.rs#swap_price_equals_the_discounted_signed_cashflow_report": {
+      "line": 995,
+      "test": "pricers::cashflows::discountedcashflowpricer::tests::swap_price_equals_the_discounted_signed_cashflow_report"
+    },
+    "src/pricers/cashflows/discountedcashflowpricer.rs#sofr_swap_reprices_at_par_with_the_solved_fixed_coupon": {
+      "line": 1027,
+      "test": "pricers::cashflows::discountedcashflowpricer::tests::sofr_swap_reprices_at_par_with_the_solved_fixed_coupon"
+    },
+    "src/pricers/cashflows/discountedcashflowpricer.rs#ois_context_prices_historical_and_future_observations": {
+      "line": 910,
+      "test": "pricers::cashflows::discountedcashflowpricer::tests::ois_context_prices_historical_and_future_observations"
+    },
+    "src/instruments/cashflows/floatingratecoupon.rs#overnight_lookback_shift_and_lockout": {
+      "line": 196,
+      "test": "instruments::cashflows::floatingratecoupon::tests::overnight_lookback_shift_and_lockout"
+    },
+    "src/instruments/rates/makebasisswap.rs#test_build_basis_swap_success": {
+      "line": 395,
+      "test": "instruments::rates::makebasisswap::tests::test_build_basis_swap_success"
+    },
+    "src/rates/bootstrapping/multicurvebootstrapper.rs#bootstrap_basis_swap_two_curves": {
+      "line": 1283,
+      "test": "rates::bootstrapping::multicurvebootstrapper::tests::bootstrap_basis_swap_two_curves"
+    },
+    "src/pricers/rates/ratefuturespricer.rs#futures_use_the_contract_day_count_when_the_curve_day_count_varies": {
+      "line": 288,
+      "test": "pricers::rates::ratefuturespricer::tests::futures_use_the_contract_day_count_when_the_curve_day_count_varies"
+    },
+    "src/pricers/rates/ratefuturespricer.rs#rate_sensitivity_ladder_matches_finite_difference": {
+      "line": 393,
+      "test": "pricers::rates::ratefuturespricer::tests::rate_sensitivity_ladder_matches_finite_difference"
+    },
+    "src/pricers/rates/closedformblackcapletpricer.rs#caplet_floorlet_parity_matches_fra_value": {
+      "line": 264,
+      "test": "pricers::rates::closedformblackcapletpricer::tests::caplet_floorlet_parity_matches_fra_value"
+    },
+    "src/pricers/rates/closedformhullwhitecapletpricer.rs#caplet_and_floorlet_match_scalar_hull_white_bond_options": {
+      "line": 212,
+      "test": "pricers::rates::closedformhullwhitecapletpricer::tests::caplet_and_floorlet_match_scalar_hull_white_bond_options"
+    },
+    "src/pricers/rates/closedformblackcappricer.rs#quarterly_cap_and_floor_match_discounted_black_payoffs": {
+      "line": 105,
+      "test": "pricers::rates::closedformblackcappricer::tests::quarterly_cap_and_floor_match_discounted_black_payoffs"
+    },
+    "src/pricers/rates/closedformhullwhitecappricer.rs#quarterly_cap_and_floor_match_sums_of_hull_white_bond_options": {
+      "line": 98,
+      "test": "pricers::rates::closedformhullwhitecappricer::tests::quarterly_cap_and_floor_match_sums_of_hull_white_bond_options"
+    },
+    "src/pricers/rates/closedformhullwhiteswaptionpricer.rs#receiver_payer_parity_holds": {
+      "line": 1087,
+      "test": "pricers::rates::closedformhullwhiteswaptionpricer::tests::receiver_payer_parity_holds"
+    },
+    "src/pricers/rates/closedformhullwhiteswaptionpricer.rs#calibration_quote_sensitivities_match_bump_and_recalibrate": {
+      "line": 867,
+      "test": "pricers::rates::closedformhullwhiteswaptionpricer::tests::calibration_quote_sensitivities_match_bump_and_recalibrate"
+    },
+    "src/pricers/fixedincome/bondpricer.rs#z_spread_price_anchor_round_trip_duration_and_risk": {
+      "line": 1373,
+      "test": "pricers::fixedincome::bondpricer::tests::z_spread_price_anchor_round_trip_duration_and_risk"
+    },
+    "src/pricers/fixedincome/bondpricer.rs#fixed_bond_face_scales_cash_amounts_and_risk_once": {
+      "line": 1097,
+      "test": "pricers::fixedincome::bondpricer::tests::fixed_bond_face_scales_cash_amounts_and_risk_once"
+    },
+    "src/pricers/fixedincome/treebasedbondpricer.rs#engines_agree_for_positional_mixed_coupons_and_amortization": {
+      "line": 1221,
+      "test": "pricers::fixedincome::treebasedbondpricer::tests::engines_agree_for_positional_mixed_coupons_and_amortization"
+    },
+    "src/pricers/fixedincome/treebasedbondpricer.rs#interior_window_exercise_reduces_price_in_both_engines": {
+      "line": 1129,
+      "test": "pricers::fixedincome::treebasedbondpricer::tests::interior_window_exercise_reduces_price_in_both_engines"
+    },
+    "src/pricers/cashflows/discountedcashflowpricer.rs#floating_accrual_uses_the_index_day_count_instead_of_the_curve_day_count": {
+      "line": 1486,
+      "test": "pricers::cashflows::discountedcashflowpricer::reporting_tests::floating_accrual_uses_the_index_day_count_instead_of_the_curve_day_count"
+    },
+    "src/instruments/cashflows/floatingratecoupon.rs#overnight_weekend_and_partial_realization": {
+      "line": 108,
+      "test": "instruments::cashflows::floatingratecoupon::tests::overnight_weekend_and_partial_realization"
+    },
+    "src/pricers/fixedincome/loanpricer.rs#seasoned_prepayment_replays_origination_and_report_window_does_not_change_value": {
+      "line": 2994,
+      "test": "pricers::fixedincome::loanpricer::tests::seasoned_prepayment_replays_origination_and_report_window_does_not_change_value"
+    },
+    "src/pricers/fixedincome/loanpricer.rs#discount_forward_credit_and_refinancing_risk_match_bumps": {
+      "line": 2350,
+      "test": "pricers::fixedincome::loanpricer::tests::discount_forward_credit_and_refinancing_risk_match_bumps"
+    },
+    "src/pricers/credit/cdspricer.rs#matches_continuous_time_closed_form": {
+      "line": 489,
+      "test": "pricers::credit::cdspricer::tests::matches_continuous_time_closed_form"
+    },
+    "src/rates/bootstrapping/creditcurvebootstrapper.rs#pillar_cds_reprices_at_par": {
+      "line": 604,
+      "test": "rates::bootstrapping::creditcurvebootstrapper::tests::pillar_cds_reprices_at_par"
+    },
+    "src/models/lgm/lgmcomponents.rs#piecewise_zeta_sums_segment_variances": {
+      "line": 916,
+      "test": "models::lgm::lgmcomponents::tests::piecewise_zeta_sums_segment_variances"
+    },
+    "src/xva/engine.rs#xva_configuration_correlates_domestic_rate_and_fx_draws": {
+      "line": 1659,
+      "test": "xva::engine::preparation_tests::xva_configuration_correlates_domestic_rate_and_fx_draws"
+    },
+    "src/xva/aggregator.rs#cva_and_dva_use_opposite_sides_of_exposure": {
+      "line": 800,
+      "test": "xva::aggregator::tests::cva_and_dva_use_opposite_sides_of_exposure"
+    },
+    "src/xva/engine.rs#cs01_projection_uses_all_survival_nodes_and_requires_every_bucket": {
+      "line": 1711,
+      "test": "xva::engine::preparation_tests::cs01_projection_uses_all_survival_nodes_and_requires_every_bucket"
+    },
+    "src/instruments/rates/makefixfloatcrosscurrencyswap.rs#test_build_cross_currency_swap_success": {
+      "line": 443,
+      "test": "instruments::rates::makefixfloatcrosscurrencyswap::tests::test_build_cross_currency_swap_success"
+    },
+    "src/pricers/cashflows/discountedcashflowpricer.rs#direct_rust_pricer_and_evaluator_convert_pv_curve_risk_and_fx_risk": {
+      "line": 1576,
+      "test": "pricers::cashflows::discountedcashflowpricer::reporting_tests::direct_rust_pricer_and_evaluator_convert_pv_curve_risk_and_fx_risk"
+    },
+    "src/instruments/rates/makefloatfloatcrosscurrencyswap.rs#test_build_float_float_cross_currency_swap_success": {
+      "line": 433,
+      "test": "instruments::rates::makefloatfloatcrosscurrencyswap::tests::test_build_float_float_cross_currency_swap_success"
+    },
+    "src/instruments/rates/makefloatfloatcrosscurrencyswap.rs#float_float_cross_currency_swap_resolves_dates_before_building_legs": {
+      "line": 473,
+      "test": "instruments::rates::makefloatfloatcrosscurrencyswap::resolution_tests::float_float_cross_currency_swap_resolves_dates_before_building_legs"
+    },
+    "src/pricers/fx/fxforwardpricer.rs#fair_forward_matches_covered_interest_parity": {
+      "line": 674,
+      "test": "pricers::fx::fxforwardpricer::tests::fair_forward_matches_covered_interest_parity"
+    },
+    "src/pricers/fx/fxforwardpricer.rs#spot_sensitivity_matches_finite_difference_across_strikes": {
+      "line": 787,
+      "test": "pricers::fx::fxforwardpricer::tests::spot_sensitivity_matches_finite_difference_across_strikes"
+    },
+    "src/core/forwardmarket/context.rs#supplied_financing_dividends_and_fx_export_as_rebuildable_inputs": {
+      "line": 705,
+      "test": "core::forwardmarket::context::tests::supplied_financing_dividends_and_fx_export_as_rebuildable_inputs"
+    },
+    "src/instruments/fx/makefxforward.rs#rejects_ndf_fixing_after_delivery": {
+      "line": 342,
+      "test": "instruments::fx::makefxforward::tests::rejects_ndf_fixing_after_delivery"
+    },
+    "src/pricers/fx/fxeuropeanoptionpricer.rs#eur_usd_put_call_parity_discounting_each_currency_separately": {
+      "line": 540,
+      "test": "pricers::fx::fxeuropeanoptionpricer::tests::eur_usd_put_call_parity_discounting_each_currency_separately"
+    },
+    "src/pricers/fx/fxeuropeanoptionpricer.rs#call_delta_matches_repricing_and_vega_belongs_to_the_quoted_strike": {
+      "line": 597,
+      "test": "pricers::fx::fxeuropeanoptionpricer::tests::call_delta_matches_repricing_and_vega_belongs_to_the_quoted_strike"
+    },
+    "src/pricers/equity/equityforwardpricer.rs#prices_dividends_and_collateral_and_matches_finite_difference_risk": {
+      "line": 446,
+      "test": "pricers::equity::equityforwardpricer::tests::prices_dividends_and_collateral_and_matches_finite_difference_risk"
+    },
+    "src/pricers/equity/equityforwardpricer.rs#missing_dividends_and_market_data_and_unsupported_requests": {
+      "line": 504,
+      "test": "pricers::equity::equityforwardpricer::tests::missing_dividends_and_market_data_and_unsupported_requests"
+    },
+    "src/pricers/equity/blackeuropeanoptionpricer.rs#equity_option_sensitivities_match_closed_form_delta_and_vega": {
+      "line": 681,
+      "test": "pricers::equity::blackeuropeanoptionpricer::tests::equity_option_sensitivities_match_closed_form_delta_and_vega"
+    },
+    "src/pricers/equity/blackmceuropeanoptionpricer.rs#stored_paths_require_exact_expiry_and_signed_payoff": {
+      "line": 355,
+      "test": "pricers::equity::blackmceuropeanoptionpricer::tests::stored_paths_require_exact_expiry_and_signed_payoff"
+    },
+    "src/instruments/equity/makefutures.rs#equity_future_resolves_relative_expiry": {
+      "line": 194,
+      "test": "instruments::equity::makefutures::tests::equity_future_resolves_relative_expiry"
+    },
+    "src/instruments/rates/makeratefutures.rs#test_build_rate_futures_success_with_default_contract_size": {
+      "line": 235,
+      "test": "instruments::rates::makeratefutures::tests::test_build_rate_futures_success_with_default_contract_size"
+    },
+    "src/scripting/visitors/fuzzyevaluator.rs#smoothed_digital_at_the_strike_has_half_value_and_unit_slope": {
+      "line": 808,
+      "test": "scripting::visitors::fuzzyevaluator::tests::smoothed_digital_at_the_strike_has_half_value_and_unit_slope"
+    },
+    "src/scripting/product.rs#xva_engine_values_scripted_contingent_claims": {
+      "line": 296,
+      "test": "scripting::product::tests::xva_engine_values_scripted_contingent_claims"
+    },
+    "src/rates/bootstrapping/multicurvebootstrapper.rs#euribor_fixed_day_counts_match_independent_multicurve_cashflows": {
+      "line": 1005,
+      "test": "rates::bootstrapping::multicurvebootstrapper::tests::euribor_fixed_day_counts_match_independent_multicurve_cashflows"
+    },
+    "src/rates/bootstrapping/multicurvebootstrapper.rs#exhausted_newton_rejects_curve_even_with_a_jacobian": {
+      "line": 837,
+      "test": "rates::bootstrapping::multicurvebootstrapper::tests::exhausted_newton_rejects_curve_even_with_a_jacobian"
+    },
+    "src/models/hullwhite/hullwhitecalibration.rs#normal_and_black_quotes_calibrate_to_same_sigma": {
+      "line": 1057,
+      "test": "models::hullwhite::hullwhitecalibration::tests::normal_and_black_quotes_calibrate_to_same_sigma"
+    },
+    "src/models/hullwhite/hullwhitecalibration.rs#calibration_reports_independent_and_final_schedule_prices": {
+      "line": 803,
+      "test": "models::hullwhite::hullwhitecalibration::tests::calibration_reports_independent_and_final_schedule_prices"
+    },
+    "src/ad/implicitderivatives.rs#coupled_states_and_cross_parameter_curvature_match_closed_form": {
+      "line": 234,
+      "test": "ad::implicitderivatives::tests::coupled_states_and_cross_parameter_curvature_match_closed_form"
+    },
+    "src/rates/bootstrapping/creditcurvebootstrapper.rs#ad_credit_hessians_include_implicit_hazard_curvature": {
+      "line": 999,
+      "test": "rates::bootstrapping::creditcurvebootstrapper::tests::ad_credit_hessians_include_implicit_hazard_curvature"
+    },
+    "src/rates/bootstrapping/creditcurvebootstrapper.rs#individual_cds_quote_day_counts_reprice_at_par": {
+      "line": 680,
+      "test": "rates::bootstrapping::creditcurvebootstrapper::tests::individual_cds_quote_day_counts_reprice_at_par"
+    },
+    "src/rates/bootstrapping/creditcurvebootstrapper.rs#ad_survival_quote_jacobian_matches_central_rebootstrap_bumps": {
+      "line": 930,
+      "test": "rates::bootstrapping::creditcurvebootstrapper::tests::ad_survival_quote_jacobian_matches_central_rebootstrap_bumps"
+    },
+    "src/volatility/interpolatedvolatilitysurface.rs#recorded_midpoint_assigns_equal_risk_to_all_four_quotes": {
+      "line": 253,
+      "test": "volatility::interpolatedvolatilitysurface::tests::recorded_midpoint_assigns_equal_risk_to_all_four_quotes"
+    },
+    "src/volatility/interpolatedvolatilitycube.rs#cube_reproduces_quoted_nodes_including_upper_boundaries": {
+      "line": 332,
+      "test": "volatility::interpolatedvolatilitycube::tests::cube_reproduces_quoted_nodes_including_upper_boundaries"
+    },
+    "src/core/forwardmarket/context.rs#projects_intervening_fixings_without_future_information": {
+      "line": 295,
+      "test": "core::forwardmarket::context::tests::projects_intervening_fixings_without_future_information"
+    },
+    "src/core/forwardmarket/context.rs#forward_variance_is_an_explicit_validated_convention": {
+      "line": 839,
+      "test": "core::forwardmarket::context::tests::forward_variance_is_an_explicit_validated_convention"
+    }
+  }
+}

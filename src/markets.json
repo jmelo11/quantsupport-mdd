@@ -1,0 +1,846 @@
+[
+  {
+    "id": "16",
+    "title": "Swap de divisas fijo contra variable",
+    "family": "Divisas y tasas",
+    "engine": "Descuento de flujos en dos monedas con garantía común",
+    "types": [
+      "FixFloatCrossCurrencySwap"
+    ],
+    "purpose": "Determinar el valor presente de un intercambio de financiación entre monedas y aislar su dependencia de tasas y del tipo de cambio. El importe permite conciliar la posición con la mesa y analizar el coste de sustituir la deuda.",
+    "contract": "La pata doméstica paga o recibe una tasa fija. La extranjera tiene sentido opuesto y devenga un índice más margen. Cada una tiene su propio nominal. El constructor genera desembolso, cupones y reembolso final. La conversión de valor a una moneda común no transforma esos flujos en una obligación neta.",
+    "scope": "Se cubre un contrato lineal con nominales pactados. La formulación siguiente usa la moneda doméstica como moneda de informe. Los intercambios con reajuste periódico del nominal al tipo de cambio requieren otro calendario de principal.",
+    "inputs": [
+      [
+        "Nominales",
+        "Dos principales positivos, cada uno en su moneda contractual.",
+        "Verificar los importes de intercambio inicial y final."
+      ],
+      [
+        "Tasa y margen",
+        "Tasa fija anual y margen extranjero en unidades decimales.",
+        "Conciliar con confirmación y frecuencia de pago."
+      ],
+      [
+        "Índice extranjero",
+        "Fijaciones y factores de proyección en la moneda extranjera.",
+        "Verificar el índice del contrato y cada fecha de observación."
+      ],
+      [
+        "Descuento y cambio",
+        "Curvas por moneda bajo el acuerdo de garantía y tipo de cambio al contado.",
+        "Confirmar orientación, fecha y moneda de la garantía."
+      ]
+    ],
+    "conventions": "El signo s vale +1 al recibir la pata doméstica. Los cupones devengan según sus convenciones respectivas. Para cada pata, los reembolsos tienen el signo del cupón y el desembolso tiene el signo contrario. Se incluyen pagos de la fecha de valoración.",
+    "assumptions": "Se presupone que los factores de descuento de ambas monedas incorporan la misma garantía. La suma convertida al contado es válida para valores presentes coherentes con esa garantía. El crédito bilateral se evalúa por separado.",
+    "math": [
+      [
+        "C_{d,i}=N_d K\\alpha_{d,i},\\qquad C_{f,j}=N_f(L_j+b)\\alpha_{f,j}",
+        "K es la tasa fija y b el margen. Las fracciones de devengo α pertenecen a los respectivos cupones. L es la tasa observada o proyectada."
+      ],
+      [
+        "A_c=\\sum_{k:T_k\\geq t}D_c(t,T_k)\\,(C_{c,k}+R_{c,k}-B_{c,k})",
+        "En cada moneda c, descontar intereses C, principal reembolsado R y desembolso B. El cálculo usa el sentido de cobro antes de aplicar s."
+      ],
+      [
+        "V_d=s\\left(A_d-X_{d/f}A_f\\right)",
+        "El tipo de cambio X se expresa en unidades domésticas por unidad extranjera. Al pagar la pata fija se invierte el signo de las dos patas."
+      ]
+    ],
+    "steps": [
+      "Construir los dos calendarios y conciliar la moneda y dirección de cada pata. Identificar los intercambios de principal ya liquidados.",
+      "Resolver las fijaciones necesarias. Proyectar los cupones pendientes y seleccionar las curvas de descuento de cada moneda según la garantía.",
+      "Descontar por fecha efectiva de pago, aplicar los signos una vez y convertir los importes a la moneda de informe. Conciliar con el informe de flujos."
+    ],
+    "risk": "Con los valores locales fijos, la derivada respecto a X es −s por el valor de la pata extranjera. La sensibilidad total puede incluir cambios de las curvas construidas con ese mismo tipo de cambio. Para medir un punto básico de tasa, perturbar 0,0001 y reconstruir las curvas afectadas.",
+    "example": {
+      "setup": "Se recibe la pata fija en USD. Después de descontar, los cobros pendientes suman 1 040 000 USD y los pagos equivalen a 920 000 EUR. La cotización es 1,10 USD por EUR. Se omite el crédito bilateral.",
+      "eq": "V_{\\mathrm{USD}}=1\\,040\\,000-1{,}10\\times920\\,000=28\\,000",
+      "reading": "La posición vale 28 000 USD. Si el euro sube 0,01 USD y los valores locales se mantienen, se pierden 9 200 USD."
+    },
+    "limits": [
+      [
+        "Curva de garantía incompatible.",
+        "La base entre divisas se atribuiría a la pata incorrecta. Identificar la moneda del acuerdo antes de descontar."
+      ],
+      [
+        "Cambio aplicado en dirección inversa.",
+        "Contrastar la conversión de una unidad con su recíproco y conciliar los importes locales."
+      ],
+      [
+        "Reajuste de nominal sin calendario.",
+        "El perfil de financiación sería incorrecto. Rechazar la operación en esta modalidad."
+      ]
+    ],
+    "checks": [
+      [
+        "src/instruments/rates/makefixfloatcrosscurrencyswap.rs",
+        "test_build_cross_currency_swap_success",
+        "Comprueba la construcción y la asignación de monedas e índice en el contrato fijo contra variable."
+      ],
+      [
+        "src/pricers/cashflows/discountedcashflowpricer.rs",
+        "direct_rust_pricer_and_evaluator_convert_pv_curve_risk_and_fx_risk",
+        "Contrasta en el motor común la conversión del valor y de las sensibilidades de curva y cambio."
+      ]
+    ],
+    "monitor": "En cada cierre conciliar las dos patas por fecha y moneda. Si la suma convertida difiere del valor informado por encima del redondeo de pagos, revisar orientación, garantía y principal antes de publicar la posición.",
+    "source": [
+      "src/instruments/rates/makefixfloatcrosscurrencyswap.rs",
+      "src/pricers/cashflows/discountedcashflowpricer.rs"
+    ]
+  },
+  {
+    "id": "17",
+    "title": "Swap de base entre divisas",
+    "family": "Divisas y tasas",
+    "engine": "Proyección de dos índices y descuento por moneda",
+    "types": [
+      "FloatFloatCrossCurrencySwap"
+    ],
+    "purpose": "Valorar un intercambio de tasas flotantes en dos monedas y analizar la sensibilidad a las curvas de cada índice, al margen contractual y a la base entre divisas. La salida principal es el valor firmado en moneda de informe.",
+    "contract": "El contrato intercambia dos principales, cupones flotantes y reembolsos finales. La primera pata referencia el índice doméstico y la segunda el extranjero. Cada una admite un margen independiente. La parte que recibe los cupones domésticos paga los extranjeros.",
+    "scope": "El constructor genera patas con principal constante entre desembolso y vencimiento. El ejemplo calcula un margen de equilibrio como control externo y supone que el margen entra linealmente en cada cupón. Se excluyen opciones de cancelación.",
+    "inputs": [
+      [
+        "Dos índices",
+        "Fijaciones y curvas de proyección específicas de cada referencia.",
+        "Controlar moneda, plazo del índice y fecha de cada fijación."
+      ],
+      [
+        "Condiciones",
+        "Nominales, sentidos y márgenes en unidades decimales de tasa anual.",
+        "Asignar el diferencial a la pata pactada."
+      ],
+      [
+        "Calendarios",
+        "Fechas de devengo, pago y ajuste hábil por pata.",
+        "Revisar periodos irregulares y pagos ya liquidados."
+      ],
+      [
+        "Curvas y cambio",
+        "Factores de descuento por moneda bajo la garantía y cambio al contado.",
+        "Contrastar con forwards y cotizaciones de base entre divisas."
+      ]
+    ],
+    "conventions": "Las patas se identifican por orden doméstico y extranjero. El tipo X convierte moneda extranjera en doméstica. Un margen de 15 puntos básicos equivale a 0,0015. El margen contractual y la base de mercado incorporada a las curvas son conceptos diferentes.",
+    "assumptions": "Los flujos son lineales en los márgenes si la tasa se aplica como índice más margen simple. Para medir el margen de equilibrio se mantienen fijos el tipo de cambio y las curvas. Las observaciones históricas conocidas sustituyen a las proyectadas.",
+    "math": [
+      [
+        "C_{c,i}=N_c\\alpha_{c,i}(L_{c,i}+b_c)",
+        "Para la moneda c, el cupón combina el índice L y el margen b. El nominal y la fracción de año son los de esa pata."
+      ],
+      [
+        "A_c=\\sum_i N_c\\alpha_{c,i}D_c(t,T_{c,i})",
+        "A es el valor presente de un margen anual unitario en la pata c. Solo intervienen los cupones pendientes y sujetos al margen."
+      ],
+      [
+        "V_d=s\\,[P_d^0+b_d A_d-X(P_f^0+b_f A_f)]",
+        "P con superíndice cero incluye principal e intereses sin margen. El signo s es positivo al recibir la pata doméstica."
+      ],
+      [
+        "b_d^*=\\frac{X(P_f^0+b_f A_f)-P_d^0}{A_d}",
+        "Anular el valor permite despejar el margen doméstico de equilibrio cuando la anualidad doméstica es positiva."
+      ]
+    ],
+    "steps": [
+      "Comprobar el emparejamiento de nominal, moneda, índice y frecuencia. Resolver las fechas contractuales antes de construir las dos patas.",
+      "Separar las observaciones realizadas de las futuras. Proyectar cada referencia con su curva y aplicar su margen según la convención del cupón.",
+      "Descontar los flujos en sus monedas bajo la misma garantía y convertir a la de informe. Para el control de paridad, resolver un único margen por vez."
+    ],
+    "risk": "El cambio por 1 pb del margen doméstico es s por la anualidad doméstica multiplicada por 0,0001. Para el extranjero, el factor incluye −sX. La sensibilidad a una cotización de base exige recalibrar las curvas y puede diferir de ambas medidas.",
+    "example": {
+      "setup": "En USD, la pata doméstica sin margen vale 998 000 y la extranjera ya convertida con su margen vale 1 001 000. La anualidad doméstica es 1 500 000 USD por unidad de tasa anual. Se recibe la pata doméstica.",
+      "eq": "b_d^*=\\frac{1\\,001\\,000-998\\,000}{1\\,500\\,000}=0{,}0020",
+      "reading": "Un margen doméstico de 20 pb elimina el déficit de 3 000 USD. Un punto básico adicional aumenta el valor en 150 USD si se conservan las curvas."
+    },
+    "limits": [
+      [
+        "Índices y frecuencias no equivalentes.",
+        "Reconciliar el crecimiento de cada índice durante su periodo de referencia antes de sumar cupones."
+      ],
+      [
+        "El margen puede estar incluido dos veces.",
+        "Separar los diferenciales de financiación de mercado de los márgenes propios del contrato."
+      ],
+      [
+        "Anualidad residual cercana a cero.",
+        "El margen de equilibrio se vuelve inestable. Informar el valor presente y suspender la inversión a margen."
+      ]
+    ],
+    "checks": [
+      [
+        "src/instruments/rates/makefloatfloatcrosscurrencyswap.rs",
+        "test_build_float_float_cross_currency_swap_success",
+        "Comprueba las monedas y las referencias de tasa asignadas a ambas patas."
+      ],
+      [
+        "src/instruments/rates/makefloatfloatcrosscurrencyswap.rs",
+        "float_float_cross_currency_swap_resolves_dates_before_building_legs",
+        "Contrasta la resolución de fechas relativas con la construcción de los calendarios de cada pata."
+      ]
+    ],
+    "monitor": "Por cierre, comparar el margen contractual con el implícito en el valor de las dos patas y conciliar por moneda. Estas pruebas de construcción deben complementarse con una revaloración independiente antes de aprobar el uso para límites.",
+    "source": [
+      "src/instruments/rates/makefloatfloatcrosscurrencyswap.rs",
+      "src/pricers/cashflows/discountedcashflowpricer.rs"
+    ]
+  },
+  {
+    "id": "18",
+    "title": "Forward de divisas con entrega",
+    "family": "Divisas",
+    "engine": "Paridad cubierta de tasas de interés y descuento por moneda",
+    "types": [
+      "FxForward",
+      "FxForwardPricer"
+    ],
+    "purpose": "Estimar el valor de sustitución de una compraventa de divisas y el tipo de cambio a plazo que deja el valor inicial en cero. Tesorería puede conciliar las dos obligaciones de pago y medir la exposición conjunta al tipo de cambio y a las curvas.",
+    "contract": "El comprador recibe N unidades de la moneda base B en T y entrega NK unidades de la moneda cotizada Q. El vendedor asume los flujos opuestos. K es el tipo de cambio total acordado en la contratación. La entrega de ambos principales distingue esta operación de un contrato con liquidación por diferencias.",
+    "scope": "Se cubre una entrega única con fecha y nominal conocidos. Las dos curvas dependen de la política de descuento. Se valora primero en Q. Tras la fecha de entrega el valor es cero. Los costes de liquidación, el incumplimiento y la financiación adicional quedan fuera del precio.",
+    "inputs": [
+      [
+        "Par y nominal",
+        "N en B. El sentido corresponde a la compra o venta de B.",
+        "Conciliar con la confirmación y verificar las dos instrucciones de pago."
+      ],
+      [
+        "Precio pactado",
+        "K en unidades de Q por unidad de B, con puntos ya incorporados.",
+        "Si se informan puntos, recuperar el cambio original y la escala del par."
+      ],
+      [
+        "Cambio al contado",
+        "S del cierre de mercado, expresado en las mismas unidades que K.",
+        "Controlar fecha valor, orientación del par y coherencia con el inverso."
+      ],
+      [
+        "Curvas",
+        "Factores de descuento por moneda para la entrega T.",
+        "Revisar moneda de garantía, cobertura del plazo y factores positivos."
+      ]
+    ],
+    "conventions": "El signo s vale +1 para el comprador de B y −1 para el vendedor. Los factores se miden desde el corte t hasta la entrega T ajustada según contrato. Si la moneda de reporte difiere de Q, la conversión se aplica al valor presente al tipo de cambio del corte.",
+    "assumptions": "Los principales se pueden replicar con inversiones de vencimiento T en las dos monedas. La equivalencia de precios exige curvas coherentes con el acuerdo de garantía. Una base entre divisas puede estar incorporada en esas curvas.",
+    "math": [
+      [
+        "P_B=N D_B(t,T),\\qquad P_Q=NK D_Q(t,T)",
+        "D es el factor de descuento de la moneda indicada. Los importes P son los valores presentes positivos de los dos principales en su moneda de origen."
+      ],
+      [
+        "F(t,T)=S_t\\,\\frac{D_B(t,T)}{D_Q(t,T)}",
+        "Al igualar el valor en Q de los dos principales se obtiene el tipo a plazo F. La conversión de B exige multiplicar por S, dada la orientación del par."
+      ],
+      [
+        "V_Q=s(S_t P_B-P_Q)=sN D_Q(t,T)\\,[F(t,T)-K]",
+        "El valor neto se anula en K igual a F. Para el comprador aumenta con el tipo a plazo de mercado y disminuye con el precio de compra contratado."
+      ]
+    ],
+    "steps": [
+      "Resolver la fecha de entrega y recuperar el precio total de contratación. Permitir el cálculo del tipo justo aunque solo se hayan informado puntos.",
+      "Obtener las curvas asignadas a B y Q. Consultar los dos factores en la entrega y calcular el tipo de cambio a plazo con la misma cotización al contado.",
+      "Aplicar nominal y signo al diferencial descontado. Convertir a moneda de reporte si procede y conciliar el resultado con ambos principales por separado."
+    ],
+    "risk": "En Q y con curvas fijas, la derivada respecto a S es s por N por el descuento de B. Para informar el efecto de un punto de cotización se multiplica esa derivada por el tamaño del punto. El riesgo de tasas depende de las dos curvas. Si se cambia de moneda de reporte también se deriva el factor de conversión.",
+    "example": {
+      "setup": "Compra de un millón de EUR contra USD a 1,11 USD por EUR. Al cierre, el cambio es 1,10 y los factores a la entrega son 0,98 en EUR y 0,96 en USD. Se informa el valor de la compra en USD, sin costes adicionales.",
+      "eq": "V_{\\mathrm{USD}}=10^6(1{,}10\\cdot0{,}98-1{,}11\\cdot0{,}96)=12\\,400",
+      "reading": "El precio de mercado es 1,122917 USD por EUR, redondeado a seis decimales. El comprador registra un activo de 12 400 USD."
+    },
+    "limits": [
+      [
+        "Solo se conocen los puntos contratados.",
+        "Usar el cambio actual para reconstruir K alteraría el resultado. Recuperar la cotización original antes de valorar."
+      ],
+      [
+        "Curvas con garantías incompatibles.",
+        "El tipo a plazo puede incorporar una base errónea. Contrastar con cotizaciones a plazo bajo la misma garantía."
+      ],
+      [
+        "Riesgo de liquidación de los principales.",
+        "El valor neto puede ocultar la exposición bruta. Controlar las dos entregas y el mecanismo de pago contra pago."
+      ]
+    ],
+    "checks": [
+      [
+        "src/pricers/fx/fxforwardpricer.rs",
+        "fair_forward_matches_covered_interest_parity",
+        "Reconcilia el precio justo con el cociente de factores de descuento y el cambio al contado."
+      ],
+      [
+        "src/pricers/fx/fxforwardpricer.rs",
+        "spot_sensitivity_matches_finite_difference_across_strikes",
+        "Compara la sensibilidad al contado con revaloraciones para varios precios contractuales."
+      ]
+    ],
+    "monitor": "Al cierre, contrastar el tipo justo con cotizaciones independientes del mismo vencimiento. Si la diferencia supera la horquilla de mercado, revisar primero fecha valor, escala de puntos y curva de garantía antes de liberar la valoración.",
+    "source": [
+      "src/pricers/fx/fxforwardpricer.rs",
+      "src/instruments/fx/fxforward.rs"
+    ]
+  },
+  {
+    "id": "19",
+    "title": "Forward sin entrega de divisas (NDF)",
+    "family": "Divisas",
+    "engine": "Liquidación por diferencias con fijación observada o proyectada",
+    "types": [
+      "FxForward",
+      "MakeFxForward",
+      "FxForwardPricer"
+    ],
+    "purpose": "Calcular el valor presente de la liquidación neta de un NDF, identificando por separado el riesgo anterior a la fijación y el descuento del pago pendiente. El importe permite conciliar la obligación con la confirmación de la contraparte.",
+    "contract": "El comprador de N unidades de moneda base B recibe en T una diferencia respecto de K, determinada por el tipo de cambio de referencia de la fecha f. El contrato establece si el pago se expresa en B o en la moneda cotizada Q. No hay intercambio de los dos principales.",
+    "scope": "La implementación admite una única fijación no posterior al pago y liquidación en una de las dos monedas del par. La conversión final a moneda de reporte es independiente. La representación mediante intercambios físicos para el cálculo de XVA excluye estos contratos.",
+    "inputs": [
+      [
+        "Fijación y pago",
+        "Fechas f de observación y T de pago según la confirmación.",
+        "Exigir f anterior o igual a T. Revisar calendario y hora de publicación."
+      ],
+      [
+        "Par, signo y precio",
+        "N en B y precio contractual K en Q por unidad de B.",
+        "Conciliar el sentido de compra y el precio total con la operación original."
+      ],
+      [
+        "Dato observado",
+        "Tipo de referencia publicado para el par en f, en Q por B.",
+        "Comprobar fuente, orientación, fecha y valor estrictamente positivo."
+      ],
+      [
+        "Mercado y moneda",
+        "Cambio al contado y curvas de B y Q. Moneda del pago contractual.",
+        "Verificar la curva hasta f y hasta T y que la moneda pertenezca al par."
+      ]
+    ],
+    "conventions": "La fijación histórica se usa cuando se ha habilitado el uso de observaciones y f es estrictamente anterior al corte t. En la propia fecha de fijación se proyecta. El pago se descuenta hasta T, aun cuando la observación ya sea conocida. Tras T, el valor es cero.",
+    "assumptions": "Antes de fijar se sustituye el tipo futuro por el tipo a plazo para f. Cuando la liquidación es en B se divide por ese mismo tipo. Esta aproximación requiere evaluar la importancia de la no linealidad del inverso y de la separación entre fijación y pago.",
+    "math": [
+      [
+        "R_f=\\begin{cases}S_f^{\\mathrm{obs}},& f<t\\ \\text{y fijación histórica habilitada},\\\\ S_t\\,D_B(t,f)/D_Q(t,f),&\\text{en otro caso}.\\end{cases}",
+        "R es la referencia utilizada en Q por B. Los factores D se calculan hasta la observación, que puede preceder al pago. S es el cambio al contado."
+      ],
+      [
+        "V_Q=sN(R_f-K)\\,D_Q(t,T)",
+        "Si se liquida en Q, se paga la diferencia de cambio por unidad de B. El signo s vale +1 para la compra de B y −1 para su venta."
+      ],
+      [
+        "V_B=sN\\frac{R_f-K}{R_f}\\,D_B(t,T)",
+        "Si se liquida en B, convertir la diferencia en la propia fijación antes de descontar. Las expresiones representan dos contratos alternativos."
+      ]
+    ],
+    "steps": [
+      "Validar conjuntamente fecha de fijación y moneda de pago. Identificar el par, el precio contractual y la política de descuento de cada moneda.",
+      "Determinar si corresponde la observación histórica. Si es obligatoria y falta, detener el cálculo. En el caso proyectado obtener el tipo a plazo a la fijación.",
+      "Calcular el pago en la moneda pactada, descontar a la fecha de pago y convertir el valor a moneda de reporte al cambio del corte, cuando corresponda."
+    ],
+    "risk": "Con fijación histórica, el importe en moneda de pago queda determinado. Persiste el riesgo de descuento y puede quedar exposición por conversión a moneda de reporte. Antes de fijar, la derivada del pago en B respecto de R es sNK dividido por R al cuadrado. Una fijación baja amplifica esa sensibilidad.",
+    "example": {
+      "setup": "Compra de un millón de EUR a 1,10 USD por EUR, liquidable en USD. Se utiliza una fijación anterior al corte de 1,125 USD por EUR. El pago está pendiente y el factor de descuento en USD hasta su fecha es 0,998.",
+      "eq": "V_{\\mathrm{USD}}=10^6(1{,}125-1{,}10)\\,0{,}998=24\\,950",
+      "reading": "El derecho de cobro es de 25 000 USD. Su descuento reduce el valor en 50 USD. El cambio actual no modifica ese importe en USD."
+    },
+    "limits": [
+      [
+        "La fecha de corte no distingue horas de publicación.",
+        "El precio del día puede seguir proyectado tras la publicación. Conciliar con el estado operativo de la fijación."
+      ],
+      [
+        "Liquidación en una tercera moneda.",
+        "La fórmula del contrato puede requerir otra referencia. Excluir esa operación y solicitar una especificación propia."
+      ],
+      [
+        "El pago en B depende del inverso de la fijación.",
+        "Comparar la aproximación con simulación conjunta si la volatilidad o la demora de liquidación son materiales."
+      ]
+    ],
+    "checks": [
+      [
+        "src/core/forwardmarket/context.rs",
+        "supplied_financing_dividends_and_fx_export_as_rebuildable_inputs",
+        "Comprueba un NDF ya fijado y pendiente de pago con liquidación tanto en USD como en EUR."
+      ],
+      [
+        "src/instruments/fx/makefxforward.rs",
+        "rejects_ndf_fixing_after_delivery",
+        "Impide construir una operación cuya fijación sea posterior al pago."
+      ]
+    ],
+    "monitor": "En cada fijación, reconciliar la referencia publicada y el pago neto en su moneda contractual. Una vez incorporada la fijación, investigar toda sensibilidad residual al contado en moneda de pago, separando el efecto de conversión de reporte.",
+    "source": [
+      "src/pricers/fx/fxforwardpricer.rs",
+      "src/instruments/fx/makefxforward.rs",
+      "src/core/forwardmarket/context.rs"
+    ]
+  },
+  {
+    "id": "20",
+    "title": "Opción europea de divisas",
+    "family": "Divisas",
+    "engine": "Garman–Kohlhagen con descuento en las dos monedas",
+    "types": [
+      "FxEuropeanOption",
+      "FxEuropeanOptionPricer"
+    ],
+    "purpose": "Estimar la prima de una opción de compra o venta europea sobre un par de monedas y atribuir su variación a cambios del tipo de cambio, las curvas y la volatilidad implícita. Permite conciliar primas y establecer las exposiciones de cobertura.",
+    "contract": "El titular puede comprar o vender N unidades de moneda base B al precio K en la fecha T. La moneda cotizada Q determina el importe de ejercicio NK. Para una compra, el pago equivalente en Q es la parte positiva de la diferencia entre el cambio al vencimiento y el precio de ejercicio, multiplicada por N.",
+    "scope": "Se valora un derecho de ejercicio único con intercambio económico en el vencimiento. La prima se calcula en Q antes de la conversión a moneda de reporte. Un plazo adicional entre expiración y entrega o un ejercicio anticipado requieren una formulación específica.",
+    "inputs": [
+      [
+        "Tipo y posición",
+        "Compra o venta de B, nominal N en B y posición titular o emisor.",
+        "Distinguir el tipo de opción del signo de la posición."
+      ],
+      [
+        "Precio de ejercicio",
+        "K absoluto, a plazo de mercado o desplazamiento aditivo sobre el plazo.",
+        "Resolver en Q por B. Confirmar que K y el tipo a plazo son positivos."
+      ],
+      [
+        "Curvas y cambio",
+        "S en Q por B y dos factores a T bajo la política de descuento.",
+        "Validar referencia común, orientación del par y compatibilidad de garantía."
+      ],
+      [
+        "Volatilidad",
+        "Volatilidad lognormal implícita anual en decimal para T y K.",
+        "Revisar la transformación de cotizaciones por delta a precios de ejercicio."
+      ]
+    ],
+    "conventions": "La fracción de año τ se mide desde la fecha de referencia de la curva de B hasta T con la convención de cómputo de días del instrumento. Los dos factores de descuento se consultan en T. El ejercicio a mercado se resuelve al tipo a plazo y el relativo suma un desplazamiento al mismo.",
+    "assumptions": "Se supone distribución lognormal del cambio a vencimiento bajo la medida a plazo de Q. Los factores de descuento son conocidos al valorar. Cada volatilidad implícita reproduce un precio marginal y no especifica por sí sola la evolución futura de la superficie.",
+    "math": [
+      [
+        "F=S_t D_B(t,T)/D_Q(t,T),\\qquad w=\\sigma\\sqrt{\\tau}",
+        "F se expresa en Q por B. El desvío estándar total w utiliza la volatilidad implícita σ para el plazo y precio de ejercicio seleccionados."
+      ],
+      [
+        "d_1=\\frac{\\ln(F/K)}{w}+\\frac{w}{2},\\qquad d_2=d_1-w",
+        "Para w positivo, la integración del pago lognormal da dos probabilidades acumuladas. Cuando w es cero se usa el valor intrínseco descontado."
+      ],
+      [
+        "V_Q=sND_Q(t,T)\\,\\eta\\,[F\\Phi(\\eta d_1)-K\\Phi(\\eta d_2)]",
+        "Φ es la distribución normal estándar acumulada. η vale +1 para una opción de compra y −1 para una de venta. s vale +1 para el titular y −1 para el emisor."
+      ]
+    ],
+    "steps": [
+      "Si la opción venció antes del corte, devolver valor cero y riesgo vacío. Si sigue vigente, determinar el plazo, recuperar los dos descuentos y calcular el tipo a plazo.",
+      "Resolver el precio de ejercicio y consultar la volatilidad si queda plazo. Con plazo de modelo no positivo o volatilidad nula usar el pago intrínseco.",
+      "Multiplicar el valor unitario por el descuento en Q, el nominal y el signo. Aplicar la conversión de reporte y atribuir el riesgo a los datos de mercado."
+    ],
+    "risk": "La delta mide el cambio en la prima por unidad de S y mantiene fijo el ejercicio resuelto. La vega por punto porcentual se obtiene multiplicando la derivada respecto a la volatilidad decimal por 0,01. Una nueva resolución del ejercicio a mercado durante la perturbación modificaría el contrato que se compara.",
+    "example": {
+      "setup": "El titular compra una opción de compra sobre 100 000 EUR a un año. El cambio y el ejercicio son 1,10 USD por EUR. Ambos factores valen 0,97 y la volatilidad es 20 % anual. El tipo a plazo coincide con el ejercicio.",
+      "eq": "V_{\\mathrm{USD}}=97\\,000\\cdot1{,}10\\,[2\\Phi(0{,}1)-1]\\simeq8\\,499{,}26",
+      "reading": "La prima es de 8 499,26 USD. Con estos datos la opción de venta del mismo ejercicio tiene igual valor por paridad entre compra y venta."
+    },
+    "limits": [
+      [
+        "Las cotizaciones por delta admiten varias convenciones.",
+        "Un ejercicio equivocado altera precio y vega. Validar el tratamiento de la prima al convertir la delta."
+      ],
+      [
+        "Las colas lognormales pueden subestimar saltos.",
+        "Evaluar escenarios de devaluación y cambios de volatilidad fuera de los nodos líquidos."
+      ],
+      [
+        "La fecha de entrega coincide con la expiración.",
+        "Medir el efecto del desfase de divisas. Derivar a revisión las confirmaciones con entrega diferida."
+      ]
+    ],
+    "checks": [
+      [
+        "src/pricers/fx/fxeuropeanoptionpricer.rs",
+        "eur_usd_put_call_parity_discounting_each_currency_separately",
+        "Contrasta la diferencia de prima entre compra y venta con el valor de los dos principales descontados."
+      ],
+      [
+        "src/pricers/fx/fxeuropeanoptionpricer.rs",
+        "call_delta_matches_repricing_and_vega_belongs_to_the_quoted_strike",
+        "Revalora la opción de compra para contrastar la delta y comprueba la atribución de la vega al ejercicio cotizado."
+      ]
+    ],
+    "monitor": "Verificar diariamente la paridad entre opciones de compra y venta y comparar primas con cotizaciones independientes. Ante una desviación superior a la horquilla, revisar primero el ejercicio, la fecha de entrega y la convención de volatilidad.",
+    "source": [
+      "src/pricers/fx/fxeuropeanoptionpricer.rs",
+      "src/instruments/fx/fxeuropeanoption.rs"
+    ]
+  },
+  {
+    "id": "24",
+    "title": "Pagos contingentes programables",
+    "family": "Productos estructurados",
+    "engine": "Evaluación por escenario y suavizado de pagos discontinuos",
+    "types": [
+      "ScriptedProduct",
+      "ScriptedPayoff",
+      "FuzzyEvaluator"
+    ],
+    "purpose": "Representar condiciones de pago definidas por eventos, asignar los flujos a cada trayectoria de mercado y evaluar el efecto de suavizar una discontinuidad. La aplicación requiere una revisión financiera de cada fórmula contractual antes de incorporar la operación a la exposición agregada.",
+    "contract": "Una secuencia de eventos consulta índices y precios en fechas determinadas. Cada instrucción de pago genera un flujo contingente con fecha, moneda e identificador propios. La expresión del contrato determina el importe con signo. Si una condición no activa el pago, su importe es cero.",
+    "scope": "Se describe una condición digital de desigualdad estricta y su aproximación lineal. La regla de igualdad y los límites explícitos siguen tratamientos distintos. La definición de eventos determina los pagos. El modelo de mercado y la agregación de exposición se documentan en MDD–14 y MDD–15.",
+    "inputs": [
+      [
+        "Eventos",
+        "Fechas, orden de las instrucciones, variables compartidas y condiciones de pago.",
+        "Revisar el programa contra la confirmación, incluidas las condiciones simultáneas."
+      ],
+      [
+        "Observaciones",
+        "Valores de mercado por fecha y escenario, en las unidades del índice.",
+        "Comprobar el orden de las observaciones y excluir información futura."
+      ],
+      [
+        "Importe",
+        "N en moneda de pago, con signo y escala definidos por el programa.",
+        "Verificar que el nominal y el signo se apliquen una sola vez."
+      ],
+      [
+        "Ancho de transición",
+        "ε positivo en las mismas unidades que la diferencia comparada.",
+        "Comparar el pago contractual con el suavizado para varios anchos."
+      ]
+    ],
+    "conventions": "Cada pago usa su fecha y moneda explícitas o, en su defecto, las del evento y la moneda local. Se exige al menos un pago y ninguno anterior a la fecha de referencia. El contrato se transforma en flujos con nominal unitario y sentido de cobro. La expresión debe incorporar el signo económico.",
+    "assumptions": "El suavizado aproxima el indicador mediante una función continua a trozos. El sesgo será sensible a la masa de probabilidad en torno al umbral. La estimación del pago por escenario es previa a la conversión de moneda, al descuento y a la agregación de posiciones.",
+    "math": [
+      [
+        "x=S-K,\\qquad C=N\\,\\mathbf{1}_{\\{x>0\\}}",
+        "S es la observación contractual y K el umbral. Un pago digital estricto de importe N solo se activa cuando S supera K."
+      ],
+      [
+        "\\varepsilon=\\max\\{10^{-8},\\,0{,}02\\max(|S|,|K|)\\}",
+        "Para una comparación continua sin ancho explícito, la escala se adapta a los operandos. Un ancho fijo permite aislar su efecto durante la validación."
+      ],
+      [
+        "C_{\\varepsilon}=N\\min\\left(1,\\max\\left(0,\\frac12+\\frac{x}{\\varepsilon}\\right)\\right)",
+        "La transición lineal une ambos pagos en una banda centrada en cero. Dentro de la banda, la derivada respecto a x es N dividido por el ancho fijo."
+      ]
+    ],
+    "steps": [
+      "Indexar variables y expresiones de pago. Validar fechas y vincular cada observación de mercado con la solicitud correspondiente del simulador.",
+      "Reconstruir las observaciones de cada trayectoria. Evaluar las instrucciones en orden y capturar el importe del pago identificado en cada escenario.",
+      "Transmitir los importes por fecha y moneda al cálculo de exposición. Comparar una muestra de trayectorias con una réplica directa de la confirmación."
+    ],
+    "risk": "La derivada por trayectoria mantiene fijo el ancho durante la diferenciación. Recalcularlo tras una perturbación puede alterar la comparación con diferencias finitas. Una banda estrecha reduce el número de trayectorias con derivada distinta de cero y puede aumentar la varianza del estimador de riesgo.",
+    "example": {
+      "setup": "El contrato paga 1 000 USD si el índice supera 100. En una trayectoria el índice vale exactamente 100. Para estudiar el cambio de criterio se utiliza un ancho explícito de una unidad del índice y se compara el pago antes de descontar.",
+      "eq": "C=0,\\qquad C_{1}=1\\,000\\left(\\frac12+\\frac{100-100}{1}\\right)=500",
+      "reading": "La aproximación asigna 500 USD en el umbral. La diferencia de 500 USD frente al contrato obliga a conservar la regla exacta para liquidar."
+    },
+    "limits": [
+      [
+        "Una observación discreta puede coincidir con el umbral.",
+        "Medir la frecuencia de empate y cuantificar por separado el sesgo del suavizado sobre los pagos."
+      ],
+      [
+        "El orden de eventos altera variables compartidas.",
+        "Revisar los eventos de la misma fecha y conservar trayectorias con resultados calculados de forma independiente."
+      ],
+      [
+        "Los pagos dependen del modelo que genera el escenario.",
+        "Comparar escenarios extremos y repetir con otra semilla. Separar error de simulación y error contractual."
+      ]
+    ],
+    "checks": [
+      [
+        "src/scripting/visitors/fuzzyevaluator.rs",
+        "smoothed_digital_at_the_strike_has_half_value_and_unit_slope",
+        "Verifica medio pago y pendiente unitaria en el umbral para un pago unitario y ancho uno."
+      ],
+      [
+        "src/scripting/product.rs",
+        "xva_engine_values_scripted_contingent_claims",
+        "Verifica la integración de los pagos programados con la valoración de flujos contingentes del motor de XVA."
+      ]
+    ],
+    "monitor": "En cada cambio de contrato, repetir la comparación por trayectoria con la regla exacta. Medir el sesgo medio del precio y la dispersión de la sensibilidad al reducir el ancho a la mitad. Elevar a revisión los cambios que excedan el error de simulación estimado.",
+    "source": [
+      "src/scripting/product.rs",
+      "src/scripting/runtime.rs",
+      "src/scripting/visitors/fuzzyevaluator.rs"
+    ]
+  },
+  {
+    "id": "28",
+    "title": "Curvas de supervivencia",
+    "family": "Riesgo de crédito",
+    "engine": "Calibración secuencial de intensidades de incumplimiento a CDS",
+    "types": [
+      "CreditCurveBootstrapper",
+      "CreditCurveConfiguration"
+    ],
+    "purpose": "Obtener probabilidades de supervivencia consistentes con las primas par de CDS de una entidad de referencia. Se utilizan para valorar protección y estimar pérdidas esperadas bajo la medida de valoración. No identifican directamente frecuencias históricas de incumplimiento.",
+    "contract": "Para cada vencimiento, el comprador paga una prima mientras la entidad sobrevive y recibe la pérdida dado el incumplimiento si se produce el evento de crédito. El modelo ajusta la intensidad del último intervalo hasta igualar el valor presente de ambas obligaciones por unidad de nominal.",
+    "scope": "La calibración emplea primas par sin pago inicial, recuperación fija y una curva de descuento ya construida. Se ajusta una intensidad constante en cada intervalo de vencimientos sucesivos. La curva resultante almacena las probabilidades en las fechas de calibración.",
+    "inputs": [
+      [
+        "Cotizaciones",
+        "Primas par anuales s por entidad y vencimiento, en unidades decimales.",
+        "Excluir fechas duplicadas y revisar toda prima nula o negativa."
+      ],
+      [
+        "Recuperación",
+        "Fracción R del principal recuperada tras incumplimiento.",
+        "Conciliar con la prelación de la deuda y exigir un valor entre cero y uno."
+      ],
+      [
+        "Frecuencia y base",
+        "Frecuencia de pago común a la curva y convención de días para la prima de cada CDS.",
+        "Reproducir el calendario individual y documentar los valores por defecto."
+      ],
+      [
+        "Descuento",
+        "Factores de la curva asignada para los pagos de prima y protección.",
+        "Verificar moneda, corte temporal y cobertura de todos los vencimientos."
+      ]
+    ],
+    "conventions": "La base temporal de la curva define el tiempo de supervivencia. Cada prima usa la convención de su cotización o la de la curva si falta. Por defecto se emplean ACT/360, pagos trimestrales e interpolación logarítmica lineal de supervivencias. Ambos flujos se descuentan al final del período.",
+    "assumptions": "La intensidad es determinista por tramos y la pérdida relativa es constante. Dentro del período de impago se aproxima el devengo de prima por medio período. El enfoque ignora la dependencia dinámica entre tasas, recuperación e incumplimiento.",
+    "math": [
+      [
+        "S(t)=\\exp\\left(-\\int_0^t\\lambda(u)\\,du\\right),\\qquad p_i=S(t_{i-1})-S(t_i)",
+        "La intensidad anual λ determina la supervivencia S desde la fecha de referencia. La diferencia p representa probabilidad incondicional de impago durante el intervalo."
+      ],
+      [
+        "A=\\sum_i D_i\\,\\alpha_i\\left(S(t_i)+\\tfrac12 p_i\\right)",
+        "A es el valor de una prima anual unitaria. Cada fracción de devengo α se pondera por la supervivencia y por la mitad de la probabilidad de impago."
+      ],
+      [
+        "g_j(\\lambda_j)=s_j A_j-(1-R)\\sum_{i:\\,t_i\\le T_j}D_i p_i=0",
+        "Para la prima s del vencimiento j se mantienen las intensidades anteriores y se ajusta la del último tramo. D es el factor de descuento hasta cada pago."
+      ]
+    ],
+    "steps": [
+      "Ordenar las cotizaciones por vencimiento, validar su unicidad y construir el calendario de primas de cada instrumento desde la referencia común.",
+      "Resolver por bisección entre 0,000000000001 y 20, con hasta 200 iteraciones. Para una prima no positiva se impone el mínimo de intensidad. Rechazar fallos de convergencia.",
+      "Obtener probabilidades y derivadas implícitas. La interpolación logarítmica lineal preserva la intensidad constante por tramo. Con otra regla, comprobar el ajuste a la par entre nodos."
+    ],
+    "risk": "Las derivadas de la supervivencia respecto de las primas recogen la recalibración sucesiva a descuento fijo. Para una prima decimal, un punto básico equivale a 0,0001. Si se impone el mínimo de intensidad, la respuesta local del tramo queda restringida. Revisar la respuesta unilateral en esa frontera.",
+    "example": {
+      "setup": "CDS con un único período anual de fracción uno, prima par del 1,2 % y recuperación del 40 %. La supervivencia inicial es uno. El mismo factor de descuento multiplica ambas patas y se cancela al resolver la ecuación.",
+      "eq": "S(1)=\\frac{0{,}60-0{,}012/2}{0{,}60+0{,}012/2}\\simeq0{,}980198",
+      "reading": "La probabilidad implícita de incumplir durante el año es aproximadamente 1,9802 %. El resultado depende del supuesto de media prima devengada."
+    },
+    "limits": [
+      [
+        "La recuperación se fija antes de calibrar.",
+        "Una recuperación mayor requiere más impagos para la misma prima. Repetir la calibración con recuperaciones alternativas."
+      ],
+      [
+        "La intensidad está acotada y las cotizaciones pueden ser incoherentes.",
+        "Registrar los tramos con restricción activa y solicitar revisión de las primas sin solución admisible."
+      ],
+      [
+        "El devengo por impago es aproximado.",
+        "Medir la desviación frente a una integración de pagos por fecha de impago, en particular para entidades en dificultades."
+      ]
+    ],
+    "checks": [
+      [
+        "src/rates/bootstrapping/creditcurvebootstrapper.rs",
+        "individual_cds_quote_day_counts_reprice_at_par",
+        "Comprueba el ajuste a la par con convenciones de días distintas para las primas individuales."
+      ],
+      [
+        "src/rates/bootstrapping/creditcurvebootstrapper.rs",
+        "ad_survival_quote_jacobian_matches_central_rebootstrap_bumps",
+        "Contrasta las derivadas de supervivencia con perturbaciones centrales seguidas de recalibración."
+      ]
+    ],
+    "monitor": "En cada calibración, controlar la prima residual por vencimiento, la monotonicidad de la supervivencia y la distancia a los límites de intensidad. Bloquear curvas con probabilidades fuera de rango o errores de ajuste superiores al umbral aprobado.",
+    "source": [
+      "src/rates/bootstrapping/creditcurvebootstrapper.rs",
+      "src/rates/bootstrapping/creditcurveconfiguration.rs"
+    ]
+  },
+  {
+    "id": "29",
+    "title": "Superficies y cubos de volatilidad",
+    "family": "Volatilidad implícita",
+    "engine": "Interpolación lineal por coordenadas de la volatilidad cotizada",
+    "types": [
+      "InterpolatedVolatilitySurface",
+      "InterpolatedVolatilityCube"
+    ],
+    "purpose": "Estimar volatilidades implícitas en vencimientos y precios de ejercicio intermedios a partir de cotizaciones de mercado. La estimación permite valorar opciones y distribuir la sensibilidad de una consulta entre las cotizaciones que intervienen en su cálculo.",
+    "contract": "La superficie relaciona la expiración y una coordenada de la curva de volatilidad por ejercicio. El cubo añade el plazo del activo subyacente, como la duración contractual del swap que nace al ejercer una opción. Los conjuntos de ejercicios disponibles pueden variar entre vencimientos.",
+    "scope": "Se interpola directamente la volatilidad indicada por la fuente. Las coordenadas numéricas deben llegar en las unidades de la malla. La selección de la convención de volatilidad y la transformación de cotizaciones expresadas en delta corresponden al proceso de preparación de datos.",
+    "inputs": [
+      [
+        "Expiración",
+        "Plazo hasta el vencimiento de la opción respecto de la fecha de referencia.",
+        "Verificar la fecha de corte y el orden creciente de plazos."
+      ],
+      [
+        "Subyacente",
+        "Plazo contractual del instrumento subyacente en un cubo.",
+        "Validar la correspondencia con el plazo del swap y su fecha de inicio."
+      ],
+      [
+        "Coordenada",
+        "Ejercicio, delta o logaritmo del cociente de precios según la malla.",
+        "Verificar definición, orientación y unidades antes de la consulta."
+      ],
+      [
+        "Volatilidad",
+        "Cotizaciones normales o lognormales por nodo, según la fuente.",
+        "Excluir valores no finitos y contrastar el tipo de volatilidad con el modelo."
+      ]
+    ],
+    "conventions": "Las consultas por fecha usan días naturales divididos por 365. Los plazos se convierten en años con la función de períodos de la biblioteca. Un ejercicio absoluto del 4 % se informa como 0,04. La política por defecto rechaza solicitudes fuera de la malla. La extrapolación plana exige una selección explícita.",
+    "assumptions": "Entre dos puntos se supone una variación lineal de la volatilidad. El orden de interpolación importa con mallas irregulares. El proceso reproduce los nodos observados, pero no garantiza por construcción la convexidad de las primas ni una varianza total creciente.",
+    "math": [
+      [
+        "w(x)=\\frac{x-x_0}{x_1-x_0},\\qquad I_x(a,b)=(1-w)a+wb",
+        "Para coordenadas distintas que encierran la consulta, I combina las dos observaciones adyacentes. La coincidencia con un nodo devuelve su valor."
+      ],
+      [
+        "v_i(k)=I_k(\\sigma_{i,0},\\sigma_{i,1}),\\qquad \\sigma(T,k)=I_T(v_0(k),v_1(k))",
+        "En una superficie, cada expiración i utiliza sus propios vecinos para la coordenada k. Después se combinan ambas estimaciones en el plazo T."
+      ],
+      [
+        "\\sigma(T,U,k)=I_T\\!\\left(I_U(v_{00},v_{01}),I_U(v_{10},v_{11})\\right)",
+        "En el cubo, v es el valor ya interpolado por ejercicio. Se combina primero en el plazo U del subyacente y por último en la expiración de la opción."
+      ]
+    ],
+    "steps": [
+      "Construir la malla por índice y convención. Registrar las etiquetas de las cotizaciones para poder asignar la exposición a los datos originales.",
+      "Localizar las coordenadas adyacentes en cada sección y comprobar la política de extrapolación. Con extensión plana usar el extremo disponible en ese eje.",
+      "Combinar las volatilidades en el orden establecido. Transmitir el valor al modelo de opción y conservar la dependencia respecto de las cotizaciones."
+    ],
+    "risk": "Con coordenadas fijas, la derivada respecto de cada cotización coincide con el producto de los pesos de interpolación de su recorrido. La suma de los pesos debe ser uno. El cambio de prima por nodo combina ese peso con la vega de la opción. Una perturbación de la coordenada exige evaluar también el desplazamiento sobre la malla.",
+    "example": {
+      "setup": "Una opción se sitúa exactamente a mitad de camino entre dos vencimientos y dos ejercicios comunes. Las volatilidades lognormales anuales son 18 % y 20 % en la primera fecha, y 22 % y 24 % en la segunda.",
+      "eq": "\\sigma=\\tfrac14(0{,}18+0{,}20+0{,}22+0{,}24)=0{,}21",
+      "reading": "La volatilidad interpolada es 21 %. Si una sola cotización aumenta un punto porcentual, el resultado aumenta 0,25 puntos porcentuales."
+    },
+    "limits": [
+      [
+        "Interpolar volatilidad puede inducir arbitraje estático.",
+        "Evaluar la convexidad de primas por ejercicio y la evolución de la varianza total a coordenada comparable."
+      ],
+      [
+        "La extensión plana concentra riesgo en el borde.",
+        "Identificar operaciones fuera de la zona líquida y contrastar con una extrapolación alternativa."
+      ],
+      [
+        "Las mallas pueden diferir por vencimiento.",
+        "Examinar los vecinos utilizados en cada sección y registrar toda consulta rechazada o extrapolada."
+      ]
+    ],
+    "checks": [
+      [
+        "src/volatility/interpolatedvolatilitysurface.rs",
+        "recorded_midpoint_assigns_equal_risk_to_all_four_quotes",
+        "Comprueba que cada uno de los cuatro nodos aporta la cuarta parte de la sensibilidad en el punto medio."
+      ],
+      [
+        "src/volatility/interpolatedvolatilitycube.rs",
+        "cube_reproduces_quoted_nodes_including_upper_boundaries",
+        "Verifica que se recuperan las cotizaciones del cubo, incluidos sus límites superiores."
+      ]
+    ],
+    "monitor": "Cada día, reconstruir los nodos, medir el volumen extrapolado y revisar las primas para detectar arbitraje estático. Si una sección pierde cotizaciones representativas, retener la malla y solicitar al responsable de mercado una fuente alternativa.",
+    "source": [
+      "src/volatility/interpolatedvolatilitysurface.rs",
+      "src/volatility/interpolatedvolatilitycube.rs"
+    ]
+  },
+  {
+    "id": "30",
+    "title": "Mercado proyectado a una fecha futura",
+    "family": "Escenarios de mercado",
+    "engine": "Evolución determinista de curvas, observaciones y volatilidades",
+    "types": [
+      "ForwardMarketConfiguration",
+      "AdvanceInTime"
+    ],
+    "purpose": "Construir un contexto de valoración en una fecha posterior para explicar el efecto del transcurso del tiempo sobre una cartera. El escenario permite analizar conjuntamente los vencimientos, las fijaciones intermedias y el cambio en el plazo residual de los instrumentos.",
+    "contract": "Se parte de las cotizaciones y observaciones de un único corte. Las curvas se trasladan al horizonte con una regla explícita. Los plazos relativos se cuentan desde la nueva fecha, mientras que los contratos fechados conservan su vencimiento absoluto o requieren una sustitución especificada.",
+    "scope": "Se construye un escenario determinista, sin probabilidades asociadas. Se pueden especificar reglas por índice y perturbaciones de mercado. El cambio de valor entre cortes debe conciliarse con los pagos ocurridos durante el intervalo antes de interpretarlo como resultado económico.",
+    "inputs": [
+      [
+        "Fechas",
+        "Corte inicial t y horizonte h de la proyección, con h igual o posterior a t.",
+        "Comprobar fechas absolutas, plazos relativos y contratos ya vencidos."
+      ],
+      [
+        "Curvas",
+        "Descuento, dividendos o supervivencia por índice de mercado.",
+        "Documentar si se conservan tipos implícitos o la forma por plazo residual."
+      ],
+      [
+        "Observaciones",
+        "Historia disponible en t e índices que se fijan entre t y h.",
+        "Excluir datos conocidos solo después del corte inicial. Identificar simulaciones."
+      ],
+      [
+        "Volatilidades",
+        "Malla de partida y regla por índice a coordenada comparable.",
+        "Comprobar cobertura de ambas fechas y varianza residual no negativa."
+      ]
+    ],
+    "conventions": "Por defecto se preservan los cocientes de factores a fechas absolutas, se proyectan observaciones intermedias y se mantiene la volatilidad por plazo residual. La opción de varianza a plazo utiliza ACT/365. Las sustituciones de cotizaciones fechadas deben quedar identificadas.",
+    "assumptions": "La regla de tipos implícitos reproduce los precios relativos deducidos del corte inicial. Con plazo constante se conserva la forma de la curva en función del tiempo restante. Ambas reglas son hipótesis de escenario y requieren distinguir las proyecciones de los datos observados.",
+    "math": [
+      [
+        "D_h(T)=\\frac{D_t(T)}{D_t(h)},\\qquad T\\geq h",
+        "El descuento implícito desde h hasta T es el cociente de los descuentos actuales. Para supervivencias, el cociente corresponde a condicionar a la supervivencia en h."
+      ],
+      [
+        "F_t(h)=S_t\\,\\frac{D_B(t,h)}{D_Q(t,h)}",
+        "Para el par de monedas B y Q, el tipo al contado en el escenario base se deduce de los factores a h y el cambio actual S en Q por B."
+      ],
+      [
+        "\\sigma_h^2(T)=\\frac{\\sigma_t^2(T)\\tau(t,T)-\\sigma_t^2(h)\\tau(t,h)}{\\tau(h,T)}",
+        "Para T posterior a h, la regla opcional de varianza a plazo resta la varianza transcurrida con la misma coordenada de volatilidad. τ denota la fracción de año."
+      ]
+    ],
+    "steps": [
+      "Validar el horizonte y elegir las reglas de evolución. Preservar el contexto original para contrastar el efecto de perturbaciones en cada fecha.",
+      "Avanzar curvas, precios y observaciones. Regenerar las cotizaciones relativas, sustituir las fechadas que corresponda y conservar el lado de mercado seleccionado.",
+      "Reconstruir el contexto proyectado y sus modelos. Revalorar la cartera y conciliar por separado los pagos vencidos y los efectos de mercado y plazo."
+    ],
+    "risk": "Una perturbación en el corte inicial puede afectar tanto los factores proyectados como las fijaciones que se generan hasta el horizonte. Una perturbación aplicada directamente al nuevo mercado responde a otra pregunta. Registrar el corte perturbado, las unidades y los datos reconstruidos antes de comparar sensibilidades.",
+    "example": {
+      "setup": "Un pago de 100 USD vence en T. Los factores observados hoy para el horizonte h y el pago T son 0,98 y 0,93, respectivamente. Se preservan los tipos a plazo implícitos y no se aplican perturbaciones adicionales.",
+      "eq": "D_h(T)=\\frac{0{,}93}{0{,}98}\\simeq0{,}948980",
+      "reading": "En el horizonte el pago vale aproximadamente 94,8980 USD. Al descontar ese valor hasta el corte inicial se recuperan los 93 USD originales."
+    },
+    "limits": [
+      [
+        "El escenario no representa una distribución de resultados.",
+        "Para medir pérdidas extremas complementar con perturbaciones y simulación conjunta de los factores de riesgo."
+      ],
+      [
+        "La resta de varianzas puede dar un valor negativo.",
+        "Revisar el orden de plazos y la malla. El cálculo rechaza diferencias inferiores a −0,000000000001."
+      ],
+      [
+        "Las observaciones generadas dependen del mercado de origen.",
+        "Mantener la procedencia separada para impedir que los valores proyectados se usen como historia observada."
+      ]
+    ],
+    "checks": [
+      [
+        "src/core/forwardmarket/context.rs",
+        "projects_intervening_fixings_without_future_information",
+        "Comprueba que las observaciones futuras del origen no se usan como información disponible en el corte inicial."
+      ],
+      [
+        "src/core/forwardmarket/context.rs",
+        "forward_variance_is_an_explicit_validated_convention",
+        "Verifica la elección de varianza a plazo y el tratamiento de una varianza residual inadmisible."
+      ]
+    ],
+    "monitor": "Para cada escenario, comprobar identidad a horizonte cero y conciliación de los descuentos implícitos. Si falta una observación o cambia una cotización del contexto original, suspender la comparación de resultados hasta reconstruir el escenario.",
+    "source": [
+      "src/core/forwardmarket/configuration.rs",
+      "src/core/forwardmarket/quotation.rs",
+      "src/core/forwardmarket/context.rs"
+    ]
+  }
+]

@@ -1,0 +1,300 @@
+[
+  {
+    "id": "21",
+    "title": "Forward de renta variable",
+    "family": "Renta variable",
+    "engine": "Precio a plazo por financiación y dividendos, con descuento al pago",
+    "types": [
+      "EquityForward"
+    ],
+    "purpose": "La mesa de renta variable puede determinar el precio de entrega que deja un contrato a plazo con valor inicial nulo y estimar el coste de sustituir un contrato vigente. El modelo devuelve el precio de equilibrio por unidad, el valor de la posición en moneda de reporte y sus sensibilidades.",
+    "contract": "El comprador se obliga a adquirir una cantidad pactada de acciones o la exposición equivalente a un índice a un precio fijo en la fecha de entrega. El vendedor asume la obligación opuesta. El resultado económico del comprador en esa fecha es la diferencia entre el precio del subyacente y el precio pactado, multiplicada por la cantidad de unidades.",
+    "scope": "Se valora un contrato lineal de entrega única con financiación y dividendos reflejados en curvas. La política de garantías puede seleccionar otra curva para el pago. No se modelan decisiones de ejercicio, ajustes diarios de margen ni dividendos discretos como pagos individuales.",
+    "inputs": [
+      [
+        "Condiciones de entrega",
+        "Subyacente, moneda, fecha de entrega y precio pactado por unidad según confirmación.",
+        "Contrastar la fecha con el calendario de negociación y el precio con las unidades del subyacente."
+      ],
+      [
+        "Cantidad y posición",
+        "Número de unidades o importe por punto del índice, y sentido comprador o vendedor.",
+        "Revisar el multiplicador, la cantidad no negativa y el sentido de la operación."
+      ],
+      [
+        "Precio al contado",
+        "Observación del subyacente en la fecha de valoración, en moneda por acción o puntos de índice.",
+        "Comprobar fecha, moneda y tratamiento de desdoblamientos y demás operaciones societarias."
+      ],
+      [
+        "Financiación y dividendos",
+        "Factores de financiación y de dividendos del índice a la entrega, obtenidos de sus curvas.",
+        "Contrastar el precio a plazo implícito con referencias de mercado y justificar dividendos nulos."
+      ],
+      [
+        "Descuento y conversión",
+        "Factor de descuento del pago según garantía y cambio al contado a la moneda de reporte.",
+        "Conciliar garantía y moneda, y verificar la orientación del par de divisas."
+      ]
+    ],
+    "conventions": "La fecha de valoración determina el precio al contado, aunque la contratación sea anterior. Los factores se consultan en la fecha de entrega según las convenciones de cada curva. Si falta la curva de dividendos se usa un factor unitario. Se incluye el día de entrega. Tras esa fecha, el valor es cero y no se reportan exposiciones.",
+    "assumptions": "El precio a plazo se obtiene por ausencia de arbitraje entre adquirir y financiar el activo o contratar su entrega futura. Se supone que los dividendos se representan por un rendimiento proporcional y que la curva de financiación recoge los costes relevantes de mantener el activo.",
+    "math": [
+      [
+        "F=S\\frac{P_q(T)}{P_r(T)}",
+        "S es el contado, T la entrega y los factores de dividendos y financiación son P con subíndices q y r. El cociente refleja el coste neto de mantener la posición."
+      ],
+      [
+        "V=sXN D(T)(F-K)",
+        "La diferencia entre precio a plazo y precio de entrega K se descuenta con D. N escala la posición y X convierte a moneda de reporte. El signo s vale uno para compra y menos uno para venta."
+      ],
+      [
+        "K^*=F,\\qquad \\frac{\\partial V}{\\partial S}=sXN D(T)\\frac{P_q(T)}{P_r(T)}",
+        "El precio de entrega de equilibrio anula el valor. Al mantener las curvas y el cambio constantes, la pendiente respecto del contado da la cobertura lineal de la posición."
+      ]
+    ],
+    "steps": [
+      "Obtener la observación del subyacente en la fecha de valoración y los factores de financiación y dividendos hasta la entrega. Si falta el precio al contado, interrumpir el cálculo.",
+      "Determinar el precio a plazo por unidad. La solicitud de precio de equilibrio utiliza el objetivo cero y devuelve ese precio en las unidades de cotización del subyacente.",
+      "Aplicar el descuento de la política de garantías o, en su ausencia, el de financiación. Multiplicar la diferencia por la cantidad, el signo y el tipo de cambio si procede."
+    ],
+    "risk": "La diferenciación automática obtiene la delta en moneda de reporte por unidad de precio del subyacente y las sensibilidades por cotización de financiación, dividendos, descuento y cambio. A curvas constantes, la delta es positiva para la compra y negativa para la venta. Una subida del rendimiento por dividendos reduce el precio a plazo si la financiación no cambia.",
+    "example": {
+      "setup": "Se compran a plazo 250 acciones a 101 USD cada una. El precio al contado es 100 USD. A la entrega, los factores de dividendos y financiación son 0,98 y 0,95. La curva de descuento del pago da 0,96. Se reporta en USD.",
+      "eq": "V=250\\cdot0{,}96\\left(100\\frac{0{,}98}{0{,}95}-101\\right)\\approx517{,}89",
+      "reading": "El precio de equilibrio es 103,1579 USD por acción. El precio pactado es inferior, de modo que el contrato vale hoy 517,89 USD para el comprador."
+    },
+    "limits": [
+      [
+        "Si la curva de dividendos falta, se supone un rendimiento por dividendos nulo.",
+        "Un dividendo omitido eleva el precio a plazo. Revisar la distribución prevista y exigir justificación del supuesto."
+      ],
+      [
+        "Los dividendos se representan mediante factores proporcionales.",
+        "Pagos extraordinarios pueden alterar la réplica. Comparar con el valor presente de los dividendos anunciados."
+      ],
+      [
+        "El pago se descuenta en la misma fecha que la entrega.",
+        "Un desfase contractual puede generar un error de descuento. Separar y valorar el efecto antes de admitir el contrato."
+      ]
+    ],
+    "checks": [
+      [
+        "src/pricers/equity/equityforwardpricer.rs",
+        "prices_dividends_and_collateral_and_matches_finite_difference_risk",
+        "Verifica el valor, el precio de equilibrio, el signo de venta y las derivadas del contado y tres curvas por diferencias centrales."
+      ],
+      [
+        "src/pricers/equity/equityforwardpricer.rs",
+        "missing_dividends_and_market_data_and_unsupported_requests",
+        "Comprueba el supuesto de dividendos nulos si falta la curva, el error por contado ausente y la omisión de medidas no admitidas."
+      ]
+    ],
+    "monitor": "En cada cierre, comparar el precio a plazo por vencimiento con las cotizaciones observadas y revalorar al precio de equilibrio. Si la desviación supera el diferencial comprador y vendedor o el residuo excede la tolerancia aprobada, revisar contado, dividendos, financiación y fecha de entrega.",
+    "source": [
+      "src/instruments/equity/equityforward.rs",
+      "src/instruments/equity/makeequityforward.rs",
+      "src/pricers/equity/equityforwardpricer.rs"
+    ]
+  },
+  {
+    "id": "22",
+    "title": "Opción europea de renta variable",
+    "family": "Renta variable",
+    "engine": "Fórmula de Black y Monte Carlo con trayectorias almacenadas",
+    "types": [
+      "EquityEuropeanOption"
+    ],
+    "purpose": "La mesa de derivados puede estimar el valor de una opción sobre una acción o índice y contrastar el precio analítico con una estimación por simulación. Ambos métodos entregan un importe en moneda de reporte. La cobertura del riesgo del subyacente y de volatilidad requiere distinguir qué variables se derivan en cada método.",
+    "contract": "El titular de una opción de compra puede adquirir el subyacente al precio de ejercicio en la fecha de vencimiento. El titular de una opción de venta puede venderlo en esa fecha al precio pactado. El vendedor de la opción asume la obligación correspondiente. El modelo valora el beneficio positivo del ejercicio para el titular y su opuesto para el vendedor.",
+    "scope": "Se cubren opciones europeas de compra y venta con una única observación terminal. Black calcula una esperanza analítica. Monte Carlo promedia pagos sobre trayectorias ya generadas. Ninguno de estos dos métodos incorpora ejercicio anticipado ni barreras.",
+    "inputs": [
+      [
+        "Términos de la opción",
+        "Tipo de derecho, compra o venta de la posición, unidades, ejercicio, moneda y vencimiento.",
+        "Separar tipo de opción de sentido de posición y conciliar multiplicador y precio de ejercicio."
+      ],
+      [
+        "Contado y financiación",
+        "Contado de la acción o índice y factores de financiación y dividendos para Black.",
+        "Alinear la fecha del contado y la de la curva. Justificar la ausencia de dividendos."
+      ],
+      [
+        "Volatilidad Black",
+        "Volatilidad lognormal anualizada decimal de la superficie por vencimiento y precio de ejercicio.",
+        "Confirmar eje de precios de ejercicio y positividad de los argumentos del logaritmo."
+      ],
+      [
+        "Trayectorias simuladas",
+        "Precios del subyacente por trayectoria y fecha, en unidades de cotización, para Monte Carlo.",
+        "Verificar presencia exacta del vencimiento, muestra no vacía, medida de valoración y convergencia."
+      ],
+      [
+        "Descuento y conversión",
+        "Factor al vencimiento según política de garantías y cambio al contado a la moneda de reporte.",
+        "Verificar moneda, fecha de corte y consistencia con los supuestos de la simulación."
+      ]
+    ],
+    "conventions": "Black mide el plazo desde la referencia de la curva de financiación con la base del contrato, ACT/360 por defecto. El ejercicio ATM toma el precio a plazo en Black y la media terminal en Monte Carlo. El ejercicio relativo añade un importe en unidades de precio. Tras el vencimiento ambos métodos devuelven valor cero.",
+    "assumptions": "Black supone precios terminales lognormales con media igual al precio a plazo. Monte Carlo requiere trayectorias equiponderadas bajo una medida compatible con el descuento al pago. Para contrastar ambos precios, la distribución simulada debe ser coherente con la volatilidad, la financiación y los dividendos de Black.",
+    "math": [
+      [
+        "F=S\\frac{P_q}{P_r},\\qquad v=\\sigma\\sqrt{T}",
+        "El contado S y los factores de dividendos y financiación dan el precio a plazo F. Si falta la curva de dividendos su factor vale uno. La volatilidad anualizada y el plazo en años determinan v."
+      ],
+      [
+        "d_1=\\frac{\\ln(F/K)}{v}+\\frac{v}{2},\\qquad d_2=d_1-v",
+        "Para precio de ejercicio K y volatilidad acumulada positiva, ambas variables normalizadas determinan las probabilidades ponderadas que intervienen en Black."
+      ],
+      [
+        "V_B=sXN D\\,\\eta\\left[F\\Phi(\\eta d_1)-K\\Phi(\\eta d_2)\\right]",
+        "Φ es la normal acumulada. El signo η vale +1 para el derecho de compra y −1 para el de venta. Se aplican signo de posición s, conversión X, cantidad N y descuento D."
+      ],
+      [
+        "\\widehat V=sXN D\\,\\frac{1}{M}\\sum_{p=1}^{M}\\max\\{\\eta(S_T^p-K),0\\}",
+        "En Monte Carlo se usa un ejercicio común para las M trayectorias. Cada precio terminal determina un pago. La media de los pagos se descuenta y se escala como el precio analítico."
+      ]
+    ],
+    "steps": [
+      "Seleccionar el método y determinar el ejercicio. En Black usar el mismo precio de ejercicio para consultar la superficie lognormal y para calcular el pago.",
+      "En Black aplicar la fórmula o el valor intrínseco si el plazo o la volatilidad son nulos. En Monte Carlo localizar el vencimiento exacto en la malla y calcular la media de pagos sin interpolar.",
+      "Descontar con la curva elegida por la política o la del índice. Aplicar una vez la cantidad y el signo de la posición y convertir a la moneda de reporte si corresponde."
+    ],
+    "risk": "Black deriva el valor en moneda de reporte por unidad de contado, volatilidad, tasas y cambio con el ejercicio resuelto fijo. Un punto de volatilidad equivale a 0,01 en decimal. Monte Carlo trata las trayectorias como constantes y solo recoge descuento y conversión de moneda. No proporciona delta ni vega del subyacente. Vender la opción invierte el signo de las exposiciones.",
+    "example": {
+      "setup": "Se adquiere el derecho a comprar 10 acciones en un año a 50 USD. El precio a plazo es 50 USD, la volatilidad Black es 30 % y el descuento es 0,96. Para ilustrar la media de Monte Carlo se usan cuatro precios terminales de 37, 42, 58 y 63 USD.",
+      "eq": "V_B=480[2\\Phi(0{,}15)-1]\\approx57{,}23,\\qquad \\widehat V=9{,}6\\,\\frac{8+13}{4}=50{,}40",
+      "reading": "Black da 57,23 USD. En la muestra solo dos trayectorias generan un cobro y el precio estimado es 50,40 USD. Cuatro observaciones ilustran el cálculo y no permiten establecer convergencia."
+    },
+    "limits": [
+      [
+        "La fecha del contado solicitada y la referencia de la curva de financiación pueden diferir.",
+        "La fórmula puede quedar sin observación válida. Exigir la misma fecha de corte en el contexto y en la curva."
+      ],
+      [
+        "Monte Carlo requiere una observación exacta al vencimiento y conserva las trayectorias sin cambios.",
+        "La ausencia de la fecha impide valorar. Incluirla en la malla y regenerar las trayectorias para obtener riesgo del subyacente."
+      ],
+      [
+        "Un ejercicio relativo puede variar entre dos valoraciones sucesivas.",
+        "Una perturbación puede modificar el contrato implícito. Fijar el ejercicio absoluto al conciliar el riesgo de una opción contratada."
+      ]
+    ],
+    "checks": [
+      [
+        "src/pricers/equity/blackeuropeanoptionpricer.rs",
+        "equity_option_sensitivities_match_closed_form_delta_and_vega",
+        "Compara delta y vega de una opción de compra calculadas por diferenciación automática con las expresiones analíticas."
+      ],
+      [
+        "src/pricers/equity/blackmceuropeanoptionpricer.rs",
+        "stored_paths_require_exact_expiry_and_signed_payoff",
+        "Contrasta valor y riesgo para ambas posiciones, el rechazo de vencimientos fuera de malla y el valor nulo tras vencer."
+      ]
+    ],
+    "monitor": "Para un ejercicio absoluto, comparar ambos precios con parámetros comunes y estimar externamente el error estándar de la media descontada. Si la diferencia supera la banda estadística aprobada, aumentar la muestra y revisar la media terminal y la volatilidad antes de utilizar el resultado.",
+    "source": [
+      "src/instruments/equity/equityeuropeanoption.rs",
+      "src/pricers/equity/blackeuropeanoptionpricer.rs",
+      "src/pricers/equity/blackmceuropeanoptionpricer.rs"
+    ]
+  },
+  {
+    "id": "23",
+    "title": "Futuro genérico de renta variable",
+    "family": "Renta variable",
+    "engine": "Registro contractual y cálculo del nominal sin modelo de valoración",
+    "types": [
+      "Futures"
+    ],
+    "purpose": "Operaciones puede registrar un futuro y conciliar la cantidad de contratos y el nominal de referencia con el intermediario. El componente calcula un importe a partir del precio registrado y del multiplicador. El motor revisado carece de un método de valoración para este tipo de instrumento.",
+    "contract": "Un futuro negociado en bolsa obliga a las partes conforme a las condiciones de entrega o liquidación que publica el mercado. La posición compradora se beneficia de las subidas del precio y la vendedora de las bajadas. La cámara de compensación gestiona los ajustes diarios. La representación disponible conserva el contrato y el sentido de la posición, sin ejecutar esas liquidaciones.",
+    "scope": "El alcance se limita a construir el instrumento y registrar la posición, consultar sus atributos y calcular el nominal con el precio informado. Se excluyen el precio teórico, el valor de mercado, las garantías, la liquidación diaria y las sensibilidades. El futuro de tasa es un instrumento diferente.",
+    "inputs": [
+      [
+        "Identificación",
+        "Código del contrato, subyacente y moneda de cotización según la ficha de la bolsa.",
+        "Conciliar mercado, serie y moneda con el intermediario y el catálogo de instrumentos."
+      ],
+      [
+        "Vencimiento",
+        "Fecha explícita o plazo relativo a la referencia de valoración y base de días registrada.",
+        "Contrastar la fecha resuelta con el calendario oficial de la serie y el último día de negociación."
+      ],
+      [
+        "Precio registrado",
+        "Precio pactado en puntos de índice o unidades monetarias por acción, según confirmación.",
+        "Verificar escala y fecha de contratación. Conservar separado el precio diario de liquidación."
+      ],
+      [
+        "Multiplicador",
+        "Importe por punto del índice o número de acciones por contrato según el mercado.",
+        "Comprobar el valor contractual y los ajustes de la bolsa por operaciones societarias."
+      ],
+      [
+        "Posición",
+        "Fecha de negociación, número de contratos y sentido largo o corto según el registro de posiciones.",
+        "Exigir cantidad positiva y entera si lo requiere la bolsa. Conciliar compras y ventas."
+      ]
+    ],
+    "conventions": "El constructor acepta una fecha explícita o resuelve un plazo sin ajuste por día hábil. Si faltan el multiplicador, la moneda o la base de días, adopta uno, USD y ACT/360, respectivamente. El sentido se asigna a la posición. El cálculo del nominal multiplica la cantidad, el tamaño y el precio sin aplicar el signo de compra o venta.",
+    "assumptions": "La interpretación monetaria del nominal supone que la unidad del precio y el multiplicador son compatibles. Para un índice, el multiplicador convierte puntos en moneda por contrato. Esta relación aritmética no requiere una hipótesis sobre precios futuros, financiación o dividendos.",
+    "math": [
+      [
+        "U=n\\,m",
+        "El producto del número de contratos n y el multiplicador m determina las unidades totales. En un futuro sobre índice, U se expresa en moneda por punto."
+      ],
+      [
+        "N=U Q_0=n\\,m Q_0",
+        "El método de la posición devuelve el nominal N usando el precio inicial registrado. Se trata de un importe de referencia sin signo de posición y sin actualización a precios de cierre."
+      ],
+      [
+        "N_{\\mathrm{conc}}=sN",
+        "Solo para conciliación externa puede asignarse un signo al nominal. El signo s vale uno para compra y menos uno para venta. Este importe no se calcula en el método de nominal."
+      ]
+    ],
+    "steps": [
+      "Registrar el identificador, el índice, el precio y el vencimiento. Si este último es relativo, resolverlo desde la fecha de referencia antes de construir el instrumento.",
+      "Comprobar multiplicador, moneda y base de días contra la ficha del contrato. Asociar a la operación su fecha, el número de contratos y el sentido de la posición.",
+      "Calcular el nominal con el precio registrado y conciliarlo con los datos del intermediario. Mantener los procesos de valoración y gestión de garantías fuera de este componente."
+    ],
+    "risk": "El instrumento carece de cálculo de sensibilidades. El nominal conserva la misma magnitud para compra y venta con datos idénticos. El multiplicador permite verificar unidades monetarias por punto, pero no acredita una delta respecto del contado. Las cifras de riesgo de mercado y las necesidades de margen requieren una fuente o un modelo independiente.",
+    "example": {
+      "setup": "Se registran cuatro contratos vendidos de un futuro sobre un índice a 5 200 puntos. La ficha de la serie establece 50 USD por punto y por contrato. Se utiliza únicamente el precio pactado, sin introducir una cotización de cierre.",
+      "eq": "N=4\\cdot50\\cdot5\\,200=1\\,040\\,000\\ \\mathrm{USD}",
+      "reading": "El nominal registrado es 1 040 000 USD. El sentido vendedor se conserva por separado. El importe no representa un pago, una ganancia o una pérdida de la posición."
+    },
+    "limits": [
+      [
+        "No existe un valorador de este futuro genérico en el módulo de renta variable.",
+        "Evitar que el nominal se contabilice como valor razonable. Conciliar precios y liquidaciones con una fuente independiente."
+      ],
+      [
+        "La resolución del vencimiento relativo no incorpora reglas de la bolsa.",
+        "Puede seleccionarse una serie incorrecta. Usar la fecha oficial y revisar ajustes por días inhábiles."
+      ],
+      [
+        "El constructor admite valores por defecto y la cantidad se almacena como número real.",
+        "Un multiplicador omitido o una cantidad fraccionaria puede falsear el nominal. Validar ambos contra las condiciones de negociación."
+      ]
+    ],
+    "checks": [
+      [
+        "src/instruments/equity/makefutures.rs",
+        "equity_future_resolves_relative_expiry",
+        "Verifica que un vencimiento relativo de un año se resuelve desde la referencia del contexto. No comprueba precios ni nominales."
+      ],
+      [
+        "src/instruments/rates/makeratefutures.rs",
+        "test_build_rate_futures_success_with_default_contract_size",
+        "Contraste con otro instrumento. RateFutures usa un multiplicador por defecto de 2 500. La prueba no verifica el futuro genérico."
+      ]
+    ],
+    "monitor": "En cada alta y cierre, conciliar cantidad, sentido, precio pactado, multiplicador y nominal con el registro del intermediario. Si la serie no coincide, el nominal difiere o una posición carece de valoración externa, separar la incidencia y evitar su incorporación automática a los informes de valor o riesgo.",
+    "source": [
+      "src/instruments/equity/futures.rs",
+      "src/instruments/equity/makefutures.rs",
+      "src/pricers/equity/mod.rs"
+    ]
+  }
+]

@@ -1,0 +1,732 @@
+[
+  {
+    "id": "09",
+    "title": "Bono a tasa fija",
+    "family": "Renta fija",
+    "engine": "Descuento con diferencial Z y cálculo de rendimiento",
+    "types": [
+      "FixedRateBond",
+      "FixedRateBondTrade",
+      "BondPricer"
+    ],
+    "purpose": "Permite a la mesa de renta fija convertir una cotización en un valor monetario de posición o inferir el diferencial Z frente a una curva elegida. El equipo de riesgos puede distinguir los efectos del diferencial y de la curva y contrastar la duración con el rendimiento a vencimiento.",
+    "contract": "El tenedor cobra intereses sobre el principal vigente y recibe las amortizaciones pactadas. El comprador adquiere los pagos posteriores a la liquidación. Si cotiza a precio limpio, abona además el interés corrido del cupón en curso. El motor expresa la cotización por una cantidad convencional de nominal y aplica el signo de la posición al valor monetario.",
+    "scope": "Aplica a bonos de cupón fijo sin rescate anticipado del emisor. Admite precio limpio, precio sucio o diferencial Z. Calcula flujos, devengo, valor, rendimiento a vencimiento y duración modificada. No descompone el diferencial entre riesgo crediticio y liquidez.",
+    "inputs": [
+      [
+        "Posición",
+        "Confirmación de la operación, nominal en moneda del bono y sentido comprador o vendedor.",
+        "Conciliar el nominal con la suma de amortizaciones y comprobar el signo."
+      ],
+      [
+        "Cupón y calendario",
+        "Tasa anual decimal, base de días, frecuencia y fechas de pago del prospecto.",
+        "Recalcular los períodos irregulares y las fechas ajustadas por festivos."
+      ],
+      [
+        "Cotización",
+        "Precio limpio o sucio por U de nominal pendiente, o diferencial Z anual decimal de mercado.",
+        "Verificar tipo de precio, hora, fuente y escala. Confirmar si U vale 100."
+      ],
+      [
+        "Curva de descuento",
+        "Factores de descuento de la curva que selecciona la política de descuento de la operación.",
+        "Comprobar moneda, cobertura del plazo, factores positivos y fecha de referencia."
+      ],
+      [
+        "Liquidación",
+        "Fecha de entrega y pago pactada. Si se omite, se usa la fecha de valoración.",
+        "Excluir fechas anteriores a la valoración y conciliar los cupones en la fecha de corte."
+      ]
+    ],
+    "conventions": "El cupón usa interés simple con la base del contrato. El rendimiento emplea la capitalización y frecuencia de la definición de tasa del bono. El diferencial Z se aplica en continuo con la base elegida para el diferencial en la operación o, si falta, la de la curva y en último término ACT/365. La conversión de moneda afecta al valor de posición.",
+    "assumptions": "Los pagos se consideran ciertos. Un único diferencial continuo desplaza todos los plazos. Con flujos futuros positivos, el precio decrece al subir el diferencial. El rendimiento es la tasa única que reproduce el importe sucio en la fecha de liquidación bajo la convención del título.",
+    "math": [
+      [
+        "F_i=N_i\\,c\\,\\delta_i+A_i",
+        "El flujo F suma la amortización A y el cupón calculado sobre el principal de apertura N con tasa anual c y fracción de año contractual."
+      ],
+      [
+        "M_s=p_{\\mathrm{limpio}}\\frac{N_s}{U}+I_s",
+        "El importe sucio de liquidación se calcula con el saldo pendiente en s, las unidades de cotización U y el interés corrido monetario I. Para precio sucio se omite la suma de I."
+      ],
+      [
+        "V_t(z)=\\sum_{T_i>s}F_i\\frac{D(T_i)}{D(t)}e^{-z\\,\\tau(t,T_i)}",
+        "D es la curva de descuento y el exponente aplica el diferencial Z durante el plazo en años. Para inferir z se iguala el valor en s al importe sucio. El valor en t usa los mismos pagos."
+      ],
+      [
+        "P(y)=\\sum_i F_i\\,d_y(s,T_i),\\qquad D_{\\mathrm{mod}}=-\\frac{P'(y)}{P(y)}",
+        "La tasa de rendimiento y reproduce el importe en liquidación según su convención de descuento. La duración mide la caída proporcional de precio por unidad de aumento del rendimiento."
+      ]
+    ],
+    "steps": [
+      "Generar la pata de cupones y amortizaciones, conservar pagos estrictamente posteriores a la liquidación y comprobar que el principal restante es positivo.",
+      "Para un precio de mercado, obtener el importe sucio, acotar la raíz y resolver el diferencial por bisección. Si se suministra el diferencial, aplicarlo directamente.",
+      "Calcular el valor desde la fecha de evaluación, aplicar signo y conversión a moneda de informe. Cuando se solicite, resolver el rendimiento y derivar el precio respecto de esa tasa."
+    ],
+    "risk": "La diferenciación automática trata el diferencial resuelto como una entrada independiente. El riesgo de curva mantiene fijo ese diferencial. En una posición compradora con cobros positivos, la sensibilidad al diferencial es negativa. Multiplicarla por 0,0001 da la variación monetaria aproximada por un punto básico. La duración mide otra perturbación, la del rendimiento único.",
+    "example": {
+      "setup": "Un inversor compra un bono en USD con nominal 100, liquidación hoy, sin interés corrido y un solo pago dentro de un año exacto. El cupón anual es 5 %. La tasa cero continua es 3 % y el diferencial Z asciende a 100 puntos básicos.",
+      "eq": "V_0=(100+5)e^{-(0{,}03+0{,}01)}\\simeq100{,}8829",
+      "reading": "El comprador valora el cobro final de 105 USD en 100,88 USD. El precio supera la par y coincide con el precio limpio porque no hay interés corrido."
+    },
+    "limits": [
+      [
+        "El corte excluye todo pago en la propia liquidación.",
+        "Una regla de derecho al cupón distinta cambia el precio. Verificar el período ex cupón y excluir excepciones antes del cálculo."
+      ],
+      [
+        "La inversión por bisección presupone una función decreciente y una raíz dentro del dominio.",
+        "Revisar el signo de los flujos y los límites de capitalización. Retener el resultado si no se puede acotar la raíz."
+      ],
+      [
+        "El diferencial constante absorbe primas de distinta naturaleza.",
+        "Evitar inferir una probabilidad de impago. Contrastar el diferencial por vencimiento con bonos líquidos comparables."
+      ]
+    ],
+    "checks": [
+      [
+        "src/pricers/fixedincome/bondpricer.rs",
+        "z_spread_price_anchor_round_trip_duration_and_risk",
+        "Recupera el diferencial Z desde el precio sucio y compara su derivada con una diferencia central."
+      ],
+      [
+        "src/pricers/fixedincome/bondpricer.rs",
+        "fixed_bond_face_scales_cash_amounts_and_risk_once",
+        "Duplicar el nominal duplica valor, devengo y riesgo, y deja invariantes rendimiento y duración."
+      ]
+    ],
+    "monitor": "En cada cierre, reconstruir el precio sucio con el diferencial implícito y medir la diferencia por 100 de nominal. Si supera la tolerancia aprobada para el título, detener su publicación y revisar fecha de corte, interés corrido, curva y unidades.",
+    "source": [
+      "src/pricers/fixedincome/bondpricer.rs",
+      "src/pricers/fixedincome/bondanalytics.rs",
+      "src/instruments/cashflows/fixedratecoupon.rs"
+    ]
+  },
+  {
+    "id": "10",
+    "title": "Bono escalonado con rescate anticipado",
+    "family": "Renta fija",
+    "engine": "Hull-White de un factor con ejercicio óptimo del emisor",
+    "types": [
+      "SteppedCouponBond",
+      "SteppedCouponBondTrade",
+      "TreeBasedBondPricer",
+      "BackwardFourierEvolutionBondPricer"
+    ],
+    "purpose": "Permite a la mesa de renta fija valorar en moneda la posición en un bono rescatable e inferir el diferencial ajustado por opciones (OAS) a partir de un precio. El equipo de riesgos puede medir el costo del derecho del emisor comparando el título con otro de flujos idénticos sin rescate y con el mismo diferencial.",
+    "contract": "El emisor paga cupones que pueden cambiar por período y amortiza capital según el calendario. En fechas concretas o durante ventanas pactadas puede cancelar el saldo vivo al precio de rescate, además de los pagos exigibles hasta el ejercicio. El tenedor recibe el importe de rescate y pierde el derecho a los pagos posteriores.",
+    "scope": "El modelo admite cupones fijos y flotantes, límites sobre la tasa total y amortización parcial. Los cupones se resuelven antes de valorar el rescate. La opción corresponde al emisor. La interfaz del bono escalonado no devuelve rendimiento a vencimiento ni duración modificada.",
+    "inputs": [
+      [
+        "Cupones y saldos",
+        "Secuencias contractuales de tasas o índices y de fracciones de nominal vivo por período.",
+        "Conciliar las fechas de cambio y comprobar que los saldos no aumentan."
+      ],
+      [
+        "Rescates",
+        "Fechas o ventanas del prospecto y precio por U de nominal vivo tras la amortización exigible.",
+        "Revisar ventanas, unidades, pagos simultáneos y saldo remanente en cada ejercicio."
+      ],
+      [
+        "Curvas y fijaciones",
+        "Factores de descuento, proyección de índices y tasas históricas para cupones variables.",
+        "Reconciliar fijaciones, índices, bases de días y monedas de todas las curvas."
+      ],
+      [
+        "Parámetros de tasas",
+        "Reversión anual y volatilidad absoluta por raíz de año, fija o ajustada a opciones de tasas.",
+        "Contrastar cotizaciones de opciones, convenciones de volatilidad y errores de ajuste."
+      ],
+      [
+        "Precio o diferencial",
+        "Precio limpio o sucio de mercado, o diferencial OAS anual decimal.",
+        "Validar el interés corrido, la fecha de precio y la escala del diferencial."
+      ]
+    ],
+    "conventions": "La liquidación debe coincidir con la valoración cuando hay rescate. Si una secuencia de cupones o saldos es corta, se repite su última entrada. Los pagos se asignan al paso más próximo. Las fechas discretas conservan el orden contractual frente a amortizaciones y las ventanas se evalúan en los pasos que caen dentro de ellas.",
+    "assumptions": "Un factor gaussiano con reversión a la media describe la tasa corta. Un desplazamiento determinista reproduce la curva inicial. El emisor minimiza el valor para el tenedor, sin costos de refinanciación adicionales. El OAS es un diferencial constante añadido a la tasa corta durante el descuento.",
+    "math": [
+      [
+        "dx_t=-a x_t\\,dt+\\sigma(t)\\,dW_t,\\qquad r_t=x_t+\\phi(t)",
+        "El factor x revierte a cero con velocidad a y volatilidad por tramos. El desplazamiento de tasa corta se ajusta a los descuentos iniciales."
+      ],
+      [
+        "C_j(x)=F_j+e^{-(r_j(x)+s)\\Delta t}\\,\\mathrm{E}_j[V_{j+1}]",
+        "En un nodo se suma el flujo contractual F del paso a la esperanza condicional del valor siguiente, descontada con la tasa corta más el OAS s."
+      ],
+      [
+        "E_j=K_j\\,\\frac{N_j^{\\mathrm{res}}}{U}+F_j^{\\mathrm{exigible}}",
+        "El rescate aplica el precio K al nominal que se amortizaría después del ejercicio. Se añaden los pagos del mismo paso exigibles hasta la fecha de ejercicio."
+      ],
+      [
+        "V_j(x)=\\min\\{C_j(x),E_j\\}",
+        "En un paso habilitado, el emisor elige el menor costo entre continuar y rescatar. En los demás pasos se mantiene la continuación. El cálculo retrocede desde el vencimiento."
+      ]
+    ],
+    "steps": [
+      "Resolver el calendario, las tasas observadas o proyectadas y los eventos de rescate. Construir la malla según los pasos anuales y el máximo configurado.",
+      "Obtener los parámetros Hull-White fijos o calibrados. Ajustar el árbol trinomial a la curva con precios de estado o usar la evolución gaussiana por Fourier.",
+      "Retroceder aplicando el mínimo en cada oportunidad de rescate. Si hay precio, resolver por bisección el OAS que reproduce el importe sucio. Aplicar el signo de posición al final."
+    ],
+    "risk": "La diferenciación automática sigue la decisión de ejercicio elegida en cada nodo. El OAS se deriva como entrada independiente y se mantiene fijo al medir riesgo de curva. Su derivada por 0,0001 aproxima el cambio monetario por un punto básico. Cerca de la frontera de rescate, contrastar las sensibilidades con revaloraciones al alza y a la baja.",
+    "example": {
+      "setup": "En un nodo de ejercicio, el bono paga hoy un cupón de 2 EUR y no amortiza capital ordinario. Quedan 100 EUR de principal. El rescate cuesta 101 por 100. El valor descontado de los pagos posteriores si continúa, incluido el efecto del OAS, es 104 EUR.",
+      "eq": "V_j=\\min\\{2+104,\\;2+101\\cdot100/100\\}=103",
+      "reading": "El emisor rescata. El tenedor recibe 103 EUR incluido el cupón. El derecho de rescate reduce en 3 EUR el valor en ese nodo frente a la continuación."
+    },
+    "limits": [
+      [
+        "Una ventana de ejercicio corta puede no contener pasos de la malla.",
+        "El rescate puede quedar infravalorado. Verificar las fechas representadas y repetir con mayor resolución temporal."
+      ],
+      [
+        "Los cupones flotantes se fijan o proyectan antes de la inducción hacia atrás.",
+        "La dependencia entre cupón futuro y ejercicio queda limitada. Contrastar estructuras mixtas con un modelo que recalcule el cupón por estado."
+      ],
+      [
+        "El ejercicio óptimo omite fricciones y restricciones de refinanciación del emisor.",
+        "Estimar la diferencia frente a calendarios de rescate alternativos y revisar el supuesto con el equipo de crédito."
+      ]
+    ],
+    "checks": [
+      [
+        "src/pricers/fixedincome/treebasedbondpricer.rs",
+        "engines_agree_for_positional_mixed_coupons_and_amortization",
+        "Compara árbol y Fourier para cupones mixtos y amortización con OAS de 75 puntos básicos. La diferencia exigida es inferior a 0,15."
+      ],
+      [
+        "src/pricers/fixedincome/treebasedbondpricer.rs",
+        "interior_window_exercise_reduces_price_in_both_engines",
+        "Contrasta en ambos métodos el valor de una ventana de rescate con el ejercicio restringido a sus dos extremos."
+      ]
+    ],
+    "monitor": "Al cambiar parámetros o fechas de ejercicio, duplicar los pasos efectivos y comparar el precio por 100 entre mallas y entre árbol y Fourier. Si la dispersión rebasa la tolerancia aprobada, revisar eventos simultáneos, límite de pasos y dominio espacial antes de usar el OAS.",
+    "source": [
+      "src/pricers/fixedincome/treebasedbondpricer.rs",
+      "src/pricers/fixedincome/backwardfourierevolutionbondpricer.rs",
+      "src/pricers/fixedincome/bondevents.rs"
+    ]
+  },
+  {
+    "id": "11",
+    "title": "Nota a tasa flotante (FRN)",
+    "family": "Renta fija",
+    "engine": "Proyección del índice y descuento de flujos de la nota",
+    "types": [
+      "FloatingRateNote",
+      "FloatingRateNoteTrade",
+      "DiscountedCashflowPricer"
+    ],
+    "purpose": "Permite a tesorería estimar el valor monetario de una nota a tasa flotante y conciliar el interés devengado con las fijaciones del índice. El equipo de riesgos puede distinguir la exposición a tasas futuras de la sensibilidad al descuento y evaluar la cobertura del descalce entre ambas curvas.",
+    "contract": "El inversor desembolsa el principal y recibe intereses periódicos sobre el saldo vivo a una tasa de referencia más un margen. La estructura ordinaria devuelve el nominal al vencimiento. Para un índice a plazo, una fijación contractual determina el cupón del período. El comprador de una nota ya emitida solo incorpora los flujos que siguen vigentes.",
+    "scope": "El motor genérico de flujos trata cupones lineales y principal. Incluye pagos y desembolsos de la fecha de valoración. No infiere un diferencial de descuento a partir de un precio limpio. Los flujos con opciones incorporadas requieren otro método de valoración.",
+    "inputs": [
+      [
+        "Nominal y signo",
+        "Saldo en moneda de la nota y sentido de la pata de flujos generada desde la operación.",
+        "Cuadrar el nominal y el signo de la pata con los de la confirmación."
+      ],
+      [
+        "Índice y margen",
+        "Índice de referencia, plazo de fijación y margen contractual en tasa anual decimal.",
+        "Revisar plazo, capitalización, base de días y conversión de puntos básicos."
+      ],
+      [
+        "Fechas",
+        "Inicio, vencimiento, pagos y períodos irregulares según el calendario del emisor.",
+        "Verificar inicios de devengo y fechas de fijación contra los avisos del agente de pago."
+      ],
+      [
+        "Fijaciones y proyección",
+        "Histórico del índice y factores de su curva de proyección para el período futuro.",
+        "Detectar observaciones faltantes e identificar desde qué fecha se proyecta."
+      ],
+      [
+        "Descuento y moneda",
+        "Curva asociada a la política de descuento y tipo de cambio a la moneda de informe.",
+        "Confirmar la selección de curva si hay varias para la moneda de pago."
+      ]
+    ],
+    "conventions": "Por defecto se generan pagos trimestrales, margen cero y devolución íntegra al vencimiento. La fijación de un cupón a plazo se sitúa al inicio del devengo salvo fecha explícita. Si se utilizan datos históricos, se toman fijaciones estrictamente anteriores a la evaluación. La del propio día se proyecta.",
+    "assumptions": "Las tasas a plazo implícitas en la curva del índice permiten proyectar los cupones pendientes. El margen se suma de forma lineal y la curva elegida descuenta los flujos. No se asigna una distribución estocástica al margen ni una probabilidad explícita de impago del emisor.",
+    "math": [
+      [
+        "L_i=\\frac{P_f(a_i)/P_f(b_i)-1}{\\delta_i^{\\mathrm{ind}}}",
+        "Para un índice simple, el cociente de factores de proyección entre inicio y fin da el crecimiento. La base del índice lo convierte en tasa anual. Una fijación histórica aplicable sustituye a L."
+      ],
+      [
+        "C_i=N_i(L_i+m)\\,\\delta_i^{\\mathrm{cup}}",
+        "El nominal N del período se multiplica por el índice más el margen m y por la fracción de devengo del cupón. El interés corrido utiliza solo la fracción devengada."
+      ],
+      [
+        "V_t=\\varepsilon X\\sum_{T_i\\geq t}D(T_i)(C_i+A_i-B_i)",
+        "A recoge las amortizaciones y B los desembolsos. D descuenta cada flujo, X convierte a moneda de informe y el signo de la pata determina la dirección de la posición."
+      ]
+    ],
+    "steps": [
+      "Generar los cupones y movimientos de principal según el calendario. Copiar la pata para resolver sus tasas sin modificar el contrato compartido.",
+      "Consultar el histórico cuando corresponda. Para las demás fijaciones, deducir la tasa implícita con la capitalización y base del índice. Resolver por separado los cupones diarios configurados.",
+      "Seleccionar el descuento según la política o una curva inequívoca de la moneda, sumar los pagos vigentes con su signo y aplicar la conversión a moneda de informe."
+    ],
+    "risk": "La diferenciación automática agrega las derivadas monetarias por dato de mercado. Una subida de la tasa proyectada aumenta el cupón de una posición receptora, mientras una subida de la tasa de descuento reduce el valor de los cobros futuros. Si ambas curvas comparten una cotización, el efecto se combina. El interés ya fijado conserva riesgo de descuento.",
+    "example": {
+      "setup": "Nota de 1 000 EUR con EURIBOR a tres meses, margen de 100 puntos básicos y 92 días de cupón. Al inicio se proyecta con una curva plana continua de 3 % ACT/365. El índice y el devengo usan ACT/360. Se estima el interés correspondiente a los primeros 31 días.",
+      "eq": "I=1\\,000\\left(\\frac{e^{0{,}03\\cdot92/365}-1}{92/360}+0{,}01\\right)\\frac{31}{360}\\simeq3{,}4187",
+      "reading": "La tasa implícita del índice es 2,9701 % anual. El margen la eleva a 3,9701 %. En 31 días se devengan 3,42 EUR antes del descuento."
+    },
+    "limits": [
+      [
+        "La valoración usa el nominal de los flujos y el signo de la pata sin volver a escalar por los campos de la operación.",
+        "Una discrepancia puede invertir el resultado o alterar su magnitud. Rechazar operaciones cuyos campos no coincidan."
+      ],
+      [
+        "La pata ordinaria incluye el desembolso inicial si cae hoy o en el futuro.",
+        "Comparar con un precio de mercado exige separar la financiación inicial y conciliar los derechos sobre pagos del día."
+      ],
+      [
+        "La identificación del índice no activa por sí sola la composición diaria de intereses.",
+        "Para índices a un día, confirmar las convenciones de observación del cupón y contrastar el producto diario con el agente de pago."
+      ]
+    ],
+    "checks": [
+      [
+        "src/pricers/cashflows/discountedcashflowpricer.rs",
+        "floating_accrual_uses_the_index_day_count_instead_of_the_curve_day_count",
+        "Verifica el devengo de una FRN en EUR con base ACT/360 frente a una curva continua ACT/365."
+      ],
+      [
+        "src/instruments/cashflows/floatingratecoupon.rs",
+        "overnight_weekend_and_partial_realization",
+        "En un cupón diario configurado, combina la tasa del viernes por tres días, un día proyectado y el margen simple."
+      ]
+    ],
+    "monitor": "Al publicarse cada fijación, reconciliar la tasa y el importe del próximo cupón con el aviso del agente. Registrar la diferencia de devengo por día. Si falta una observación requerida o se excede la tolerancia de redondeo, revisar fechas y bases antes de liberar la valoración.",
+    "source": [
+      "src/instruments/fixedincome/makefloatingratenote.rs",
+      "src/pricers/cashflows/discountedcashflowpricer.rs",
+      "src/instruments/cashflows/floatingratecoupon.rs"
+    ]
+  },
+  {
+    "id": "12",
+    "title": "Préstamo con prepago",
+    "family": "Crédito y financiación",
+    "engine": "Proyección de cobros con amortización, prepago y recuperación",
+    "types": [
+      "Loan",
+      "LoanTrade",
+      "LoanPricer",
+      "PrepaymentModelConfiguration"
+    ],
+    "purpose": "Permite al prestamista calcular el valor presente de los cobros previstos y anticipar devoluciones de capital fuera del calendario. Tesorería puede estimar el efecto de la refinanciación sobre los ingresos por intereses y la vida de la cartera. El equipo de riesgos puede contrastar escenarios de prepago y crédito.",
+    "contract": "El prestatario paga intereses sobre el saldo y devuelve capital según el plan contractual. El motor permite devolución al vencimiento, cuotas francesas, pago residual y calendarios específicos. Un prepago reduce el saldo expuesto a pagos posteriores. En caso de impago, el prestamista recupera una fracción del saldo de apertura del período.",
+    "scope": "El valor solo incluye cobros posteriores a la evaluación. El desembolso inicial figura en el informe histórico, pero queda fuera del valor. El prepago puede omitirse, fijarse, variar por fecha o depender de un incentivo de refinanciación. Se admite una función propia y una curva de crédito opcional.",
+    "inputs": [
+      [
+        "Condiciones del préstamo",
+        "Principal en moneda del préstamo, fechas, cuotas, cupones y saldo residual del contrato.",
+        "Conciliar la tabla de amortización y el capital pendiente con el registro del préstamo."
+      ],
+      [
+        "Prepago",
+        "Tasa anual condicional de prepago (CPR), fechas de vigencia o parámetros de refinanciación.",
+        "Validar fechas crecientes, tasas entre cero y uno y límite superior no inferior al nivel base."
+      ],
+      [
+        "Tasas observadas",
+        "Fijaciones y curvas de proyección de cupón y refinanciación en tasas anuales decimales.",
+        "Comprobar el plazo de cada índice y la cobertura histórica desde la originación."
+      ],
+      [
+        "Supervivencia",
+        "Probabilidad acumulada de supervivencia de la curva de crédito y recuperación del préstamo.",
+        "Exigir probabilidades no crecientes, recuperación admisible y coherencia de deudor."
+      ],
+      [
+        "Descuento",
+        "Factores de la curva que la política asigna al préstamo y tipo de cambio de informe.",
+        "Contrastar la moneda, la cobertura de fechas y el descuento en la fecha de evaluación."
+      ]
+    ],
+    "conventions": "La fracción temporal para prepago es un doceavo si el fin coincide con el inicio avanzado un mes. En otro caso se usa ACT/365. La base del cupón puede diferir. La CPR por fechas toma el último dato vigente al inicio y vale cero antes del primero. La supervivencia futura se condiciona a la fecha de evaluación.",
+    "assumptions": "El prepago se aplica al saldo tras la amortización ordinaria. La proyección multiplica la permanencia por prepago y la supervivencia crediticia sin modelar dependencia adicional entre ellas. La recuperación se paga en la fecha del período. Sin curva crediticia se supone supervivencia plena.",
+    "math": [
+      [
+        "c_i=\\min\\{c_{\\max},c_0+\\beta\\max(r_i-b_i,0)\\}",
+        "En la variante de refinanciación, la CPR base aumenta con el exceso positivo de la tasa contractual r sobre la referencia b. El multiplicador determina la respuesta hasta alcanzar el tope."
+      ],
+      [
+        "p_i=1-(1-c_i)^{h_i},\\qquad Q_i=Q_{i-1}(1-p_i)",
+        "La CPR anual se convierte en probabilidad condicional del intervalo de h años. Q es la fracción que continúa tras los prepagos acumulados y parte de uno en la originación."
+      ],
+      [
+        "F_i=Q_{i-1}S_i\\left[B_i r_i\\delta_i+A_i+(B_i-A_i)p_i\\right]",
+        "Sobre el saldo contractual de apertura B se calculan interés, capital programado A y prepago del remanente. Se ponderan por la permanencia previa y por la supervivencia S hasta el pago."
+      ],
+      [
+        "V_t=\\sum_{T_i>t}\\frac{D(T_i)}{D(t)}\\left[F_i+Q_{i-1}R B_i(S_{i-1}-S_i)\\right]",
+        "El segundo término recupera la fracción R del saldo al inicio si hay impago en el intervalo. El cociente de descuentos lleva ambos cobros a la fecha de valoración del prestamista."
+      ]
+    ],
+    "steps": [
+      "Reconstruir el calendario desde el origen con las fijaciones necesarias. En las cuotas francesas, recalcular la cuota nivelada en cada revisión usando las fracciones restantes.",
+      "Calcular el principal ordinario y el remanente. Observar el índice de refinanciación al inicio si se requiere, validar la probabilidad condicional y actualizar la permanencia.",
+      "Descontar cobros futuros, aplicar signo y conversión monetaria y separar en el informe los pagos ordinarios, los prepagos y las recuperaciones."
+    ],
+    "risk": "La diferenciación automática propaga el efecto de los datos de mercado sobre cuota, saldo, refinanciación, supervivencia y descuento. Cada derivada expresa el cambio del valor por unidad de su dato. Al bajar la tasa de refinanciación puede subir el prepago y caer el ingreso futuro. En el umbral y el tope de CPR conviene contrastar perturbaciones en ambos sentidos.",
+    "example": {
+      "setup": "Préstamo en EUR con saldo inicial de 100 000 y amortización ordinaria de 1 000 al final del primer mes exacto. Se supone una CPR anual constante de 12 %, ausencia de impagos y ningún prepago anterior. Se calcula solo el capital extraordinario esperado antes del descuento.",
+      "eq": "\\mathrm{Prepago}_1=(100\\,000-1\\,000)(1-0{,}88^{1/12})\\simeq1\\,049{,}03",
+      "reading": "El prepago condicional mensual es 1,0596 %. Tras cobrar ambos componentes de principal, el saldo esperado que sigue generando intereses es 97 950,97 EUR."
+    },
+    "limits": [
+      [
+        "La proyección reconstruye prepagos esperados desde el origen, incluso en períodos vencidos.",
+        "El saldo puede diferir del observado. Conciliar las amortizaciones reales y reconstruir la posición si la diferencia es material."
+      ],
+      [
+        "La función de refinanciación no estima sus parámetros con el historial de la cartera.",
+        "Puede omitir estacionalidad o selección de clientes. Estimar y contrastar la CPR por cohorte, antigüedad y tipo de tasa."
+      ],
+      [
+        "La recuperación se aplica al saldo de apertura sin plazo adicional de cobro.",
+        "Un retraso judicial puede reducir el valor recuperable. Medir la pérdida de valor al diferir las recuperaciones por segmento."
+      ]
+    ],
+    "checks": [
+      [
+        "src/pricers/fixedincome/loanpricer.rs",
+        "seasoned_prepayment_replays_origination_and_report_window_does_not_change_value",
+        "Con CPR del 12 %, comprueba el saldo esperado al año y la invariancia del valor al filtrar los flujos reportados."
+      ],
+      [
+        "src/pricers/fixedincome/loanpricer.rs",
+        "discount_forward_credit_and_refinancing_risk_match_bumps",
+        "Contrasta las derivadas con diferencias centrales en descuento, crédito y la curva compartida por proyección y refinanciación."
+      ]
+    ],
+    "monitor": "Mensualmente, comparar por cohorte el capital prepagado observado con el previsto sobre el saldo elegible. Medir el sesgo acumulado y el impacto en valor. Si sale de la banda aprobada, revisar saldos y fijaciones, reestimar parámetros y contrastarlos en un período distinto.",
+    "source": [
+      "src/pricers/fixedincome/loanpricer.rs",
+      "src/models/prepaymentmodelconfiguration.rs",
+      "src/instruments/fixedincome/loanrepaymentstructure.rs"
+    ]
+  },
+  {
+    "id": "13",
+    "title": "Swap de incumplimiento crediticio (CDS)",
+    "family": "Derivados de crédito",
+    "engine": "Primas y protección con probabilidades de supervivencia",
+    "types": [
+      "CreditDefaultSwap",
+      "CdsTrade",
+      "CdsPricer"
+    ],
+    "purpose": "Permite a la mesa de crédito calcular el valor de un contrato de protección sobre una entidad de referencia y la prima anual que iguala el valor de ambas obligaciones. El equipo de riesgos puede estimar el cambio monetario ante variaciones de las cotizaciones de CDS usadas para construir la curva crediticia.",
+    "contract": "El comprador de protección paga una prima periódica sobre el nominal mientras la entidad de referencia no incumpla. Si hay incumplimiento cubierto, recibe el nominal multiplicado por la fracción no recuperada y debe la prima devengada hasta el evento. El vendedor asume exactamente la posición opuesta. La cobertura se limita al intervalo contractual.",
+    "scope": "El motor valora una sola entidad con prima periódica y recuperación fija. Calcula valor, prima de equilibrio y sensibilidades. No incluye un pago inicial independiente, una subasta de recuperación ni el riesgo de incumplimiento de la contraparte que vende la protección.",
+    "inputs": [
+      [
+        "Contrato",
+        "Entidad de referencia, moneda, nominal, comprador o vendedor y fechas de cobertura.",
+        "Confirmar entidad, rango de deuda, sentido y coincidencia con el índice de crédito."
+      ],
+      [
+        "Prima corriente",
+        "Prima contractual anual decimal, frecuencia y base de días de la confirmación.",
+        "Distinguir prima contractual y cotización par. Convertir 100 puntos básicos a 0,01."
+      ],
+      [
+        "Recuperación",
+        "Fracción contractual o supuesta del nominal recuperado tras el evento de crédito.",
+        "Exigir una fracción no negativa y menor que uno. Conciliar con la calibración."
+      ],
+      [
+        "Curva de crédito",
+        "Supervivencias por fecha calibradas a primas par de CDS de la entidad de referencia.",
+        "Revalorar los contratos de calibración y comprobar supervivencias no crecientes."
+      ],
+      [
+        "Curva de descuento",
+        "Factores seleccionados por la política de descuento o por el índice del contrato.",
+        "Alinear fechas de referencia, moneda y condiciones de garantía de ambas obligaciones."
+      ]
+    ],
+    "conventions": "El constructor utiliza por defecto primas trimestrales, ACT/360 y recuperación del 40 %. El calendario se genera a partir de inicio, vencimiento y frecuencia. Se omiten pagos hasta la fecha de referencia de la curva de descuento inclusive. Para un inicio futuro se usa la supervivencia hasta esa fecha como punto de partida.",
+    "assumptions": "El descuento y la supervivencia son deterministas. La pérdida se descuenta al final del período del evento y se aproxima el devengo en caso de impago por la mitad de la prima de ese período. La calibración de crédito permite una intensidad constante en cada tramo entre vencimientos de mercado.",
+    "math": [
+      [
+        "q_i=S_{i-1}-S_i",
+        "La caída de la probabilidad acumulada de supervivencia S mide la probabilidad de incumplimiento en el período. Si la cobertura ya comenzó, el primer intervalo pendiente parte de uno."
+      ],
+      [
+        "A=\\sum_i D_i\\,\\delta_i\\left(S_i+\\frac{q_i}{2}\\right)",
+        "La anualidad riesgosa A suma, por unidad de prima anual y de nominal, el pago completo si hay supervivencia y medio período si hay incumplimiento. D descuenta hasta la fecha de pago."
+      ],
+      [
+        "L=(1-R)\\sum_i D_i\\,q_i",
+        "La protección por unidad de nominal es la pérdida en caso de incumplimiento ponderada por las probabilidades de cada período y descontada. R representa la fracción recuperada."
+      ],
+      [
+        "V=\\varepsilon N(L-sA),\\qquad s_{\\mathrm{par}}=\\frac{L}{A}",
+        "Con prima contractual s y nominal N, el signo es positivo para quien compra protección y negativo para quien vende. La prima par anula el valor si la anualidad es positiva."
+      ]
+    ],
+    "steps": [
+      "Generar los períodos de prima y seleccionar las curvas de crédito y de descuento. Si se calibra la curva de crédito, resolver las intensidades sucesivas con las primas de mercado.",
+      "Recorrer únicamente los pagos posteriores a la referencia, calcular las caídas de supervivencia y acumular anualidad y protección bajo el mismo descuento.",
+      "Aplicar nominal, signo y conversión de moneda al valor. Para la prima par, dividir la protección por la anualidad y rechazar un denominador numéricamente nulo."
+    ],
+    "risk": "La diferenciación implícita vincula las supervivencias a las primas par y la automática agrega el riesgo de mercado. La derivada por prima decimal se multiplica por 0,0001 para expresar el efecto de un punto básico. Para protección vigente, un mayor riesgo de impago suele favorecer al comprador. Con inicio futuro también importa la supervivencia hasta el inicio.",
+    "example": {
+      "setup": "CDS comprador en USD por 1 000 000 con un único período de 90 días ACT/360 desde hoy. Prima anual de 4 %, recuperación del 40 %, supervivencia inicial plena y final del 98 %. El factor de descuento al pago es 0,98 y el devengo al impago se aproxima por medio período.",
+      "eq": "V=10^6\\cdot0{,}98\\left(0{,}6\\cdot0{,}02-0{,}04\\cdot0{,}25\\cdot0{,}99\\right)=2\\,058",
+      "reading": "La protección vale 11 760 USD y la prima esperada descontada, 9 702 USD. La diferencia favorece al comprador. La prima par anual asciende al 4,8485 %."
+    },
+    "limits": [
+      [
+        "El pago de protección se difiere al fin del período y se aproxima la prima devengada al impago.",
+        "Contrastar con la integración diaria de la probabilidad de impago y el devengo exacto para primas altas o intervalos largos."
+      ],
+      [
+        "El período en curso conserva la fracción de cupón completa aunque la referencia sea posterior a su inicio.",
+        "Conciliar por separado el devengo previo y las convenciones de liquidación antes de comparar con una cotización limpia."
+      ],
+      [
+        "El calendario del valorador utiliza inicio, vencimiento y frecuencia sin reproducir todas las convenciones de mercado.",
+        "Contrastar fechas de protección, pagos y vencimientos estándar con la confirmación. Excluir discrepancias materiales."
+      ]
+    ],
+    "checks": [
+      [
+        "src/pricers/credit/cdspricer.rs",
+        "matches_continuous_time_closed_form",
+        "Con tasas planas contrasta valor y prima par con la aproximación continua al 0,5 % relativo y comprueba la simetría de las posiciones."
+      ],
+      [
+        "src/rates/bootstrapping/creditcurvebootstrapper.rs",
+        "pillar_cds_reprices_at_par",
+        "Revalora el CDS de cinco años usado en la calibración y comprueba valor cercano a cero, prima par y etiqueta de riesgo."
+      ]
+    ],
+    "monitor": "En cada calibración, medir en puntos básicos la diferencia entre prima par recalculada y cotizada por vencimiento. Si se supera el límite aprobado o aumenta la supervivencia entre nodos, suspender el uso de la curva y revisar recuperación, fechas y datos de mercado.",
+    "source": [
+      "src/instruments/credit/creditdefaultswap.rs",
+      "src/pricers/credit/cdspricer.rs",
+      "src/rates/bootstrapping/creditcurvebootstrapper.rs"
+    ]
+  },
+  {
+    "id": "14",
+    "title": "Simulación conjunta con el modelo LGM",
+    "family": "Simulación de mercados",
+    "engine": "Factores gaussianos de tasas y evolución lognormal de precios",
+    "types": [
+      "LgmMarketModel",
+      "LgmRateModel",
+      "LgmFxModel",
+      "LgmEquityModel"
+    ],
+    "purpose": "Permite al equipo de riesgos generar escenarios conjuntos de tasas y tipos de cambio para revalorar flujos en fechas futuras. El modelo lineal gaussiano de Markov (LGM) proporciona descuentos, tasas a plazo, cotizaciones al contado y numerarios por trayectoria. Estas magnitudes alimentan el cálculo de exposición.",
+    "contract": "El modelo representa el mercado en una moneda doméstica común. En cada fecha de observación, cada operación solicita los datos necesarios para valorar los pagos pendientes. La curva doméstica determina el numerario. Los factores de tasas extranjeras y los tipos de cambio evolucionan bajo la misma medida de valoración para permitir la conversión de esos pagos.",
+    "scope": "El modelo conjunto admite tasas, divisas y acciones con dividendos continuos. La configuración de alto nivel de XVA incorpora tasas y divisas. Las curvas derivadas pueden compartir el factor de una curva principal. Las trayectorias bajo la medida de valoración no son previsiones estadísticas de mercado.",
+    "inputs": [
+      [
+        "Curvas iniciales",
+        "Factores de descuento por fecha, moneda e índice construidos con datos de mercado.",
+        "Alinear fechas de referencia y bases de tiempo. Comprobar la identidad del factor compartido."
+      ],
+      [
+        "Parámetros de tasas",
+        "Reversión en años inversos y volatilidad absoluta de tasas por raíz de año, fija o calibrada.",
+        "Revisar el ajuste a opciones y distinguir la volatilidad normal de la lognormal."
+      ],
+      [
+        "Precios y volatilidades",
+        "Cambios y acciones al contado, volatilidades lognormales anuales y rentabilidad por dividendos.",
+        "Validar precios positivos, orientación cambiaria y volatilidades decimales."
+      ],
+      [
+        "Correlaciones",
+        "Matriz de correlación de incrementos brownianos o coeficientes de tasa doméstica y divisa.",
+        "Verificar orden, simetría, diagonal unitaria y que la matriz sea semidefinida positiva."
+      ],
+      [
+        "Simulación",
+        "Fechas, base de días, número de trayectorias y semilla de la secuencia de Sobol.",
+        "Cubrir todas las observaciones y usar pares completos de trayectorias antitéticas."
+      ]
+    ],
+    "conventions": "El tiempo se mide en años desde la fecha de referencia, aplicando la convención de cómputo de días de la simulación. El cambio se expresa en unidades domésticas por una extranjera. La matriz ordena primero la tasa doméstica, luego las extranjeras por código de moneda, los cambios en ese mismo orden y las acciones por nombre.",
+    "assumptions": "Cada moneda tiene un factor gaussiano de tasa con reversión constante y volatilidad determinista. El estado doméstico carece de deriva bajo la medida de su numerario. El cambio de medida modifica la deriva extranjera. Las divisas y acciones siguen procesos lognormales con volatilidad constante y tasas estocásticas.",
+    "math": [
+      [
+        "H(t)=\\frac{1-e^{-\\lambda t}}{\\lambda},\\quad \\alpha(t)=\\sigma(t)e^{\\lambda t},\\quad \\zeta(t)=\\int_0^t\\alpha(u)^2\\,du",
+        "La carga H depende de la velocidad de reversión λ y tiende a t cuando esta se anula. La volatilidad instantánea del factor es α. Su varianza acumulada ζ se integra por tramos."
+      ],
+      [
+        "\\Delta z_i=\\gamma_i\\Delta t+\\alpha_i\\sqrt{\\Delta t}\\,(LZ)_i,\\qquad LL^\\top=\\rho",
+        "Z contiene normales estándar y L es el factor de Cholesky de la matriz de correlación. Los estados de tasas parten de cero y avanzan por Euler. La deriva doméstica es nula."
+      ],
+      [
+        "\\gamma_i=\\alpha_i(\\rho_{id}\\alpha_d H_d-\\alpha_i H_i-\\rho_{iX}\\sigma_X)",
+        "La deriva del factor extranjero i recoge la covariación con el factor doméstico d y con su divisa X. El cambio evoluciona en logaritmos con diferencial de tasas, ajuste de covarianza y corrección de varianza."
+      ],
+      [
+        "P(t,T)=\\frac{P(0,T)}{P(0,t)}\\exp\\left[-(H_T-H_t)z_t-\\frac{H_T^2-H_t^2}{2}\\zeta_t\\right]",
+        "El descuento condicional para el vencimiento T utiliza el estado de tasa en t y la curva inicial de la moneda. Al inicio se recuperan sus descuentos. Sus cocientes permiten calcular tasas a plazo."
+      ]
+    ],
+    "steps": [
+      "Cargar curvas y parámetros. Si se calibra, mantener fija la reversión, ajustar una volatilidad Hull-White por instrumento y trasladar la secuencia resultante al modelo LGM.",
+      "Aleatorizar la secuencia de Sobol por el método de Owen y generar normales mediante Box-Muller. Usar innovaciones de signo opuesto en cada par antitético y aplicar las cargas de correlación.",
+      "Avanzar los factores de tasa por Euler y los precios al contado en logaritmos. Reconstruir descuentos y tasas a plazo y resolver las conversiones de divisa solicitadas por fecha."
+    ],
+    "risk": "XVA mide la sensibilidad de los ajustes a curvas, tipos de cambio al contado y volatilidades cambiarias. Mantiene fijas las correlaciones y las extracciones aleatorias. Un aumento del factor gaussiano reduce el precio de un bono cupón cero de vencimiento posterior. La sensibilidad monetaria de la cartera depende además de su dirección, moneda y fechas de pago.",
+    "example": {
+      "setup": "En la curva doméstica, los descuentos iniciales a uno y dos años son 0,98 y 0,96. Se supone reversión nula y volatilidad de tasa de 0,01 por raíz de año. Al año, el estado observado es 0,01 y la varianza acumulada es 0,0001. Se calcula el descuento hasta el segundo año.",
+      "eq": "P(1,2)=\\frac{0{,}96}{0{,}98}\\,e^{-0{,}01-3\\cdot0{,}0001/2}\\simeq0{,}969699",
+      "reading": "Al año, un cobro de 100 unidades al final del segundo año vale 96,97. El estado positivo reduce su valor frente a los 97,96 implícitos en la curva inicial."
+    },
+    "limits": [
+      [
+        "Un solo factor por moneda limita los movimientos independientes de pendiente y curvatura.",
+        "Comparar la variación de valor frente a cambios de nivel, pendiente y curvatura con un modelo multifactorial."
+      ],
+      [
+        "Las volatilidades se ajustan por instrumento y luego se combinan por tramos.",
+        "El conjunto puede no reproducir todos los precios objetivo. Revalorar las opciones con la secuencia final y examinar residuos."
+      ],
+      [
+        "Sin matriz completa, cada cambio comparte el factor doméstico y tiene un componente residual independiente.",
+        "Dos divisas adquieren correlación implícita igual al producto de sus cargas. Contrastar las correlaciones simuladas con las objetivo."
+      ]
+    ],
+    "checks": [
+      [
+        "src/models/lgm/lgmcomponents.rs",
+        "piecewise_zeta_sums_segment_variances",
+        "Contrasta la varianza integrada con la suma analítica de dos tramos de volatilidad y verifica la difusión tras el cambio."
+      ],
+      [
+        "src/xva/engine.rs",
+        "xva_configuration_correlates_domestic_rate_and_fx_draws",
+        "Rechaza una correlación no numérica y contrasta una correlación objetivo de 0,6 con 8 192 trayectorias y tolerancia de 0,03."
+      ]
+    ],
+    "monitor": "Por configuración y vencimiento, comparar la media del precio de un bono dividido por el numerario con su valor inicial. Medir la dispersión entre semillas y al refinar la malla. Si persiste un sesgo superior al límite aprobado, revisar derivas, correlaciones y discretización.",
+    "source": [
+      "src/models/lgm/lgmcomponents.rs",
+      "src/models/lgm/lgmmarketmodel.rs",
+      "src/xva/engine.rs"
+    ]
+  },
+  {
+    "id": "15",
+    "title": "Exposición, CVA, DVA, FVA y CS01",
+    "family": "Riesgo de contraparte",
+    "engine": "Revaloración por escenario y agregación de exposición neta",
+    "types": [
+      "XvaEngine",
+      "NpvCube",
+      "CvaAggregator",
+      "DvaAggregator",
+      "FvaAggregator",
+      "CdsSpreadSensitivity"
+    ],
+    "purpose": "Permite a riesgos de contraparte estimar por acuerdo de compensación la exposición futura, la pérdida por crédito de contraparte (CVA), el beneficio por crédito propio (DVA) y el ajuste por financiación (FVA). El CS01 mide el cambio monetario del CVA por un punto básico en una prima par de CDS.",
+    "contract": "Los pagos pendientes de las operaciones comprendidas en un acuerdo se valoran y compensan en una moneda común. Si se activa el margen de variación, se remunera el saldo de garantía existente y se calcula una transferencia según los umbrales de cada parte y el mínimo pactado. Los ajustes utilizan la exposición remanente tras esa llamada de margen.",
+    "scope": "XvaEngine calcula CVA y FVA. El DVA se calcula por separado con un diferencial propio constante. El CS01 se solicita expresamente para curvas de crédito calibradas. Los perfiles del cubo conservan los valores previos al margen. Los resultados no constituyen una medida regulatoria de capital.",
+    "inputs": [
+      [
+        "Operaciones y acuerdo",
+        "Flujos, signos, monedas y conjunto de compensación según contratos y dictamen jurídico.",
+        "Confirmar la exigibilidad de la compensación y conciliar operaciones vigentes."
+      ],
+      [
+        "Garantías",
+        "Moneda, índice de remuneración, umbrales y transferencia mínima del acuerdo de garantías.",
+        "Comprobar importes no negativos, moneda y activación del margen de variación."
+      ],
+      [
+        "Crédito",
+        "Supervivencias de contraparte o diferencial anual, recuperaciones y diferencial propio para DVA.",
+        "Verificar supervivencias, recuperación inferior a uno y matriz de calibración para CS01."
+      ],
+      [
+        "Financiación",
+        "Diferencial anual plano, curva de diferenciales o curva de financiación frente a la doméstica.",
+        "Verificar la prioridad entre fuentes y evitar añadir dos veces el mismo diferencial."
+      ],
+      [
+        "Escenarios y descuento",
+        "Trayectorias conjuntas, fechas de observación y descuentos iniciales de la curva doméstica.",
+        "Revisar semillas, cobertura hasta el último pago y correspondencia de fechas con los factores."
+      ]
+    ],
+    "conventions": "En cada fecha se excluyen los pagos de ese día. Las medias positiva y negativa del cubo se calculan entre trayectorias, y la negativa conserva su signo. Los ajustes usan el extremo derecho de cada intervalo. El FVA emplea ACT/365. El DVA independiente usa descuentos unitarios salvo que se aporten factores al agregador.",
+    "assumptions": "La probabilidad de impago es determinista e independiente de la exposición. Con diferencial plano, la intensidad es el diferencial dividido por la fracción de pérdida. Con curva de crédito se interpola el logaritmo de la supervivencia. Los ajustes unilaterales no modelan qué parte incumple primero.",
+    "math": [
+      [
+        "\\mathrm{CVA}=(1-R_c)\\sum_i D_i\\,q_i^c\\,\\mathrm{E}[\\max(V_i,0)]",
+        "V representa el valor neto tras margen si está activo. La pérdida de contraparte combina exposición positiva media, descuento D, caída de supervivencia q en el intervalo y recuperación R."
+      ],
+      [
+        "\\mathrm{DVA}=(1-R_p)\\sum_i D_i\\,q_i^p\\,\\mathrm{E}[\\max(-V_i,0)]",
+        "El crédito propio p pondera la magnitud de la exposición negativa. El DVA se expresa como beneficio positivo y requiere datos propios de recuperación y diferencial."
+      ],
+      [
+        "\\mathrm{FVA}=\\sum_i D_i\\,f_i\\,\\Delta t_i\\,\\mathrm{E}[V_i]",
+        "El FVA usa el valor medio con signo, sin ponderar por supervivencia. Si existe curva de financiación, f suma su diferencial a plazo frente a la curva doméstica y el diferencial adicional explícito, si lo hay."
+      ],
+      [
+        "\\mathrm{CS01}_j=10^{-4}\\sum_k\\frac{\\partial\\mathrm{CVA}}{\\partial S_k}\\frac{\\partial S_k}{\\partial s_j}",
+        "Cada prima par decimal de CDS puede modificar varias supervivencias S. El jacobiano de calibración convierte las derivadas por supervivencia en cambio de CVA por punto básico de la prima j."
+      ]
+    ],
+    "steps": [
+      "Resolver las fijaciones históricas, simular el mercado hasta el último pago y sumar los valores de los flujos pendientes por acuerdo, fecha y trayectoria.",
+      "Guardar el cubo previo al margen. Si corresponde, convertir a la moneda de garantía, remunerar el saldo y transferir si la diferencia alcanza el mínimo. Reconvertir la exposición residual.",
+      "Promediar las contribuciones de CVA y FVA. Para el CS01, proyectar las derivadas de supervivencia con la matriz de calibración. Para el DVA, ponderar por el crédito propio."
+    ],
+    "risk": "Un CS01 positivo indica mayor pérdida al subir la prima un punto básico, con exposición, recuperación, descuento y financiación fijos. El riesgo de tasas por trayectoria no incorpora la derivada del descuento final de los ajustes. El riesgo de los diferenciales de financiación derivados se expresa por unidad decimal, sin trasladarlo a las cotizaciones originales.",
+    "example": {
+      "setup": "En un intervalo anual, dos trayectorias equiprobables dejan exposiciones tras margen de 100 000 y menos 40 000 USD al cierre. El descuento es 0,96 y la supervivencia de contraparte cae del 100 % al 98 %. Se supone recuperación del 40 % y financiación de 50 puntos básicos.",
+      "eq": "\\mathrm{CVA}=0{,}60\\cdot0{,}96\\cdot0{,}02\\cdot\\frac{100\\,000+0}{2}=576",
+      "reading": "El CVA es 576 USD. El FVA usa el promedio con signo de 30 000 USD durante un año y resulta en 144 USD. La exposición negativa solo compensa a la positiva en el segundo cálculo."
+    },
+    "limits": [
+      [
+        "La independencia entre crédito y exposición excluye un deterioro crediticio ligado al valor de mercado.",
+        "Puede subestimar pérdidas en escenarios adversos. Someter a tensión simultánea el crédito y los factores relevantes."
+      ],
+      [
+        "El margen se transfiere en la fecha simulada sin representar retrasos de liquidación o disputas.",
+        "Estimar la exposición adicional durante el período de riesgo del margen y revisar acuerdos con plazos operativos largos."
+      ],
+      [
+        "Un diferencial plano carece de cotizaciones de CDS desglosadas por vencimiento.",
+        "No interpretar la ausencia de CS01 como riesgo cero. Exigir curva calibrada y jacobiano completo para cubrir por vencimiento."
+      ]
+    ],
+    "checks": [
+      [
+        "src/xva/aggregator.rs",
+        "cva_and_dva_use_opposite_sides_of_exposure",
+        "Comprueba que CVA y DVA se anulan en lados opuestos y tienen igual magnitud bajo exposiciones simétricas y crédito idéntico."
+      ],
+      [
+        "src/xva/engine.rs",
+        "cs01_projection_uses_all_survival_nodes_and_requires_every_bucket",
+        "Verifica el CS01 de dos primas con dependencias cruzadas y rechaza derivadas o matriz de calibración ausentes."
+      ]
+    ],
+    "monitor": "En cada cierre, conciliar el cubo con la cartera y reconstruir los ajustes tras margen. Contrastar el CS01 con perturbaciones simétricas de primas y recalibración usando las mismas trayectorias. Si la diferencia supera la tolerancia aprobada, revisar nodos, signos y unidades antes de cubrir.",
+    "source": [
+      "src/xva/engine.rs",
+      "src/xva/aggregator.rs",
+      "src/xva/visitors/exposureevaluator.rs"
+    ]
+  }
+]
