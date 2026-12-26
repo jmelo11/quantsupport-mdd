@@ -1,0 +1,93 @@
+\documentclass[12pt,a4paper]{article}
+\input{preamble}
+\newcommand{\docnumber}{MDD-20}
+\newcommand{\doctype}{Model development document}
+\newcommand{\shorttitle}{Garman–Kohlhagen}
+\hypersetup{pdftitle={MDD-20 | European FX Option | Garman–Kohlhagen model}}
+\begin{document}
+\paperheading{European FX Option}{Garman–Kohlhagen model}
+\section{Purpose and intended use}
+Estimate the premium of a European currency call or put and its sensitivity to spot, discount curves and implied volatility. The calculation supports daily price verification and informs the choice of hedges for the option position.
+\modelsection{Economic description}
+The holder has the right to buy or sell $N$ units of base currency $B$ for $NK$ units of quote currency $Q$ on date $T$. A call has a cash-equivalent payoff in $Q$ equal to the positive part of the terminal exchange rate less the strike, multiplied by the base notional.
+\modelsection{Scope of implementation}
+The option has one exercise date. The model treats economic delivery and expiry as coincident and calculates the premium in $Q$ before reporting conversion. Early exercise and a separate delivery lag require a different specification.
+\modelsection{Model assumptions}
+The terminal exchange rate is lognormal under the quote currency forward measure. Discount factors are known at valuation. Each implied volatility represents a marginal option price. The collection of such prices does not specify how the volatility surface will evolve.
+\division
+\revisionnote{\nolinkurl{FxEuropeanOption}, \nolinkurl{FxEuropeanOptionPricer}}{32a57a7d1b445c1809a982e68e9ef58b55e3a3fe}
+\nextpage
+\supertitle{Methodology}
+\section{Mathematical specification}
+\begin{equation}
+  F=S_t D_B(t,T)/D_Q(t,T),\qquad w=\sigma\sqrt{\tau}
+\end{equation}
+The forward $F$ is measured in units of $Q$ per unit of $B$. The total standard deviation $w$ uses the implied volatility $\sigma$ at the selected strike and expiry.
+\division
+\begin{equation}
+  d_1=\frac{\ln(F/K)}{w}+\frac{w}{2},\qquad d_2=d_1-w
+\end{equation}
+For $w>0$, integrating the lognormal payoff gives two normal probabilities. At zero total volatility, the discounted intrinsic value provides the limiting price.
+\division
+\begin{equation}
+  V_Q=sND_Q(t,T)\,\eta\,[F\Phi(\eta d_1)-K\Phi(\eta d_2)]
+\end{equation}
+$\Phi$ is the standard normal distribution function. Set $\eta=+1$ for calls and $-1$ for puts. The sign $s$ is positive for the holder and negative for the writer.
+\modelsection{Worked example}
+The holder buys a one-year call on EUR 100,000. Spot and strike are 1.10 USD per EUR. Both discount factors are 0.97 and annual volatility is 20\%. The forward therefore equals the strike.
+\begin{equation*}
+  V_{\mathrm{USD}}=97\,000\cdot1.10\,[2\Phi(0.1)-1]\simeq8\,499.26
+\end{equation*}
+The premium is USD 8,499.26. Put–call parity implies the same premium for a put at this strike, since the forward contract has zero value.
+\division
+\par\smallskip\hrule height .35pt\vspace{5pt}
+{\footnotesize\textit{Further reading.} M. B. Garman and S. W. Kohlhagen (1983). Foreign currency option values. \emph{Journal of International Money and Finance}, 2(3), 231--237.\par}
+\nextpage
+\supertitle{Implementation}
+\section{Inputs and data quality controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.204\linewidth}YY@{}}
+\toprule
+\textbf{Input} & \textbf{Definition and units} & \textbf{Proposed control} \\
+\midrule
+Position & Call or put on $B$, base notional and holder or writer position. & Distinguish option type from position direction. \\[3pt]
+Strike & Absolute rate, at-the-money forward or additive shift from the forward. & Resolve in units of $Q$ per $B$. Require a positive forward and strike. \\[3pt]
+Spot and curves & Closing spot and both discount factors for expiry under the discount policy. & Check reference dates, pair direction and collateral terms. \\[3pt]
+Implied volatility & Annualized lognormal volatility in decimal units for $T$ and $K$. & Verify the conversion of market delta quotes into strikes. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Conventions}
+The instrument day-count convention measures $\tau$ from the reference date of the base currency curve to $T$. Both discount curves are queried at $T$. The engine resolves an at-the-money strike to the forward. A relative strike adds a fixed amount in price units to that forward.
+\modelsection{Calculation procedure}
+\begin{enumerate}
+\item Return zero value and empty sensitivities after expiry. For a live option, calculate time to expiry, obtain the discount factors and compute the forward.
+\item Resolve the strike. Retrieve implied volatility for positive time to expiry. Use the intrinsic payoff at nonpositive model time or zero volatility.
+\item Scale the unit price by the quote currency discount factor, notional and position sign. Convert to reporting currency and allocate risk to the original market inputs.
+\end{enumerate}
+\modelsection{Sensitivities and interpretation}
+Delta measures premium change per unit change in spot $S_t$ at the resolved strike. Vega per percentage point equals the derivative with respect to decimal volatility times $0.01$. Recomputing an at-the-money strike after changing spot would change the option under comparison.
+\nextpage
+\supertitle{Model review}
+\section{Limitations and mitigating controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.355\linewidth}Y@{}}
+\toprule
+\textbf{Limitation} & \textbf{Impact and proposed control} \\
+\midrule
+Delta quotation conventions differ & An inconsistent premium adjustment changes strike and vega. Verify the market convention before conversion. \\[3pt]
+Lognormal tails can miss currency jumps & Revalue under devaluation and volatility stress scenarios outside the liquid quote range. \\[3pt]
+Delivery is assumed to occur at expiry & Quantify the impact of a settlement lag and route deferred-delivery contracts for separate review. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Implementation tests}
+The following tests passed on the source revision identified on page~1.
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/fx/fxeuropeanoptionpricer.rs\#L540}{eur_usd_put_call_parity_discounting_each_currency_separately}{Compares the call–put premium difference with the discounted value of the two currency amounts.}
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/fx/fxeuropeanoptionpricer.rs\#L597}{call_delta_matches_repricing_and_vega_belongs_to_the_quoted_strike}{Checks the call delta by repricing and the allocation of vega to the quoted strike.}
+\modelsection{Ongoing monitoring}
+Test put–call parity daily and compare premiums with independent market quotes. For deviations beyond the bid–ask spread, review strike resolution, the delivery date and the volatility quotation convention before accepting the valuation.
+\modelsection{Implementation references}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/fx/fxeuropeanoptionpricer.rs}{src/pricers/fx/fxeuropeanoptionpricer.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/instruments/fx/fxeuropeanoption.rs}{src/instruments/fx/fxeuropeanoption.rs}
+\division
+\reviewnote
+\end{document}

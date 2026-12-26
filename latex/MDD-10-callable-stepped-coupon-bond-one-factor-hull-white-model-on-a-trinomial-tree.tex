@@ -1,0 +1,100 @@
+\documentclass[12pt,a4paper]{article}
+\input{preamble}
+\newcommand{\docnumber}{MDD-10}
+\newcommand{\doctype}{Model development document}
+\newcommand{\shorttitle}{Callable bond \textperiodcentered{} Tree}
+\hypersetup{pdftitle={MDD-10 | Callable Stepped-Coupon Bond | One-factor Hull–White model on a trinomial tree}}
+\begin{document}
+\paperheading{Callable Stepped-Coupon Bond}{One-factor Hull–White model on a trinomial tree}
+\section{Purpose and intended use}
+The desk can value a callable bond or infer its option-adjusted spread (OAS) from a market price. Comparing the bond with an otherwise identical noncallable issue at the same spread isolates the value of the issuer’s call option.
+\modelsection{Economic description}
+The issuer pays coupons that may vary by period and repays principal on schedule. On specified dates or during call windows, the issuer may redeem outstanding principal at the call price. The holder receives the redemption amount and all payments due through exercise, then forfeits subsequent payments.
+\modelsection{Scope of implementation}
+The tree accommodates fixed and floating coupons, caps and floors on the total rate, and partial principal repayments. The model determines coupon amounts before valuing the issuer’s option. The stepped-coupon bond interface does not report yield to maturity or modified duration.
+\modelsection{Model assumptions}
+A mean-reverting Gaussian factor drives the short rate. A deterministic shift fits the initial discount curve. The issuer minimizes the holder’s value without additional refinancing costs. The OAS is a constant spread added to the short rate for discounting.
+\division
+\revisionnote{\nolinkurl{SteppedCouponBond}, \nolinkurl{SteppedCouponBondTrade}, \nolinkurl{TreeBasedBondPricer}}{32a57a7d1b445c1809a982e68e9ef58b55e3a3fe}
+\nextpage
+\supertitle{Methodology}
+\section{Mathematical specification}
+\begin{equation}
+  dx_t=-a x_t\,dt+\sigma(t)\,dW_t,\qquad r_t=x_t+\phi(t)
+\end{equation}
+The factor $x_t$ reverts to zero at speed $a$ with piecewise volatility $\sigma(t)$. The shift $\phi(t)$ fits initial discount factors.
+\division
+\begin{equation}
+  C_j(x)=F_j+e^{-(r_j(x)+s)\Delta t}\,\mathrm{E}_j[V_{j+1}]
+\end{equation}
+Continuation value equals the current payment $F_j$ plus the probability-weighted value at the three successor nodes, discounted at the short rate plus OAS $s$.
+\division
+\begin{equation}
+  E_j=K_j\,\frac{N_j^{\mathrm{rem}}}{U}+F_j^{\mathrm{due}}
+\end{equation}
+The call price $K_j$ applies to principal otherwise repayable after exercise. The holder also receives payments assigned to the same step and due through the exercise date.
+\division
+\begin{equation}
+  V_j(x)=\min\{C_j(x),E_j\}
+\end{equation}
+At an eligible node, the issuer chooses the lower cost of continuing and calling. At all other nodes the holder receives continuation value. Induction proceeds backward from maturity.
+\modelsection{Worked example}
+At a future call date, a EUR 2 coupon is due with no scheduled principal repayment. Outstanding principal is EUR 100. The issuer may redeem at 101 per 100. The discounted value of subsequent cash flows, including the OAS, is EUR 104 if the bond continues.
+\begin{equation*}
+  V_j=\min\{2+104,\,2+101\cdot100/100\}=103
+\end{equation*}
+The issuer calls. The holder receives EUR 103 including the coupon. The call option reduces the value at this node by EUR 3 relative to continuation.
+\division
+\par\smallskip\hrule height .35pt\vspace{5pt}
+{\footnotesize\textit{Further reading.} J. Hull and A. White (1990). Pricing interest-rate-derivative securities. \emph{The Review of Financial Studies}, 3(4), 573--592.\par}
+\nextpage
+\supertitle{Implementation}
+\section{Inputs and data quality controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.204\linewidth}YY@{}}
+\toprule
+\textbf{Input} & \textbf{Definition and units} & \textbf{Proposed control} \\
+\midrule
+Coupons and balances & Contractual rates or indices and fractions of face amount outstanding by period. & Reconcile reset dates and verify that principal balances never increase. \\[3pt]
+Call schedule & Dates or windows and price per $U$ of principal remaining after any repayment due. & Check dates, units, concurrent payments, and residual principal at exercise. \\[3pt]
+Curves and fixings & Discount factors, index projection curves, and past fixings for floating coupons. & Reconcile indices, fixings, day-count conventions, and curve currencies. \\[3pt]
+Rate parameters & Annual mean reversion and absolute rate volatility per square root of a year, supplied or calibrated. & Check option quotes, volatility conventions, and calibration errors. \\[3pt]
+Price or spread & Market clean or dirty price, or annual OAS as a decimal. & Verify accrued interest, pricing date, and spread units. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Conventions}
+Settlement must coincide with valuation for callable bonds. If coupon or balance schedules end early, the last entry carries forward. Payments map to the nearest time step. Discrete calls retain their contractual order relative to principal repayments. Call windows cover only steps within the window.
+\modelsection{Calculation procedure}
+\begin{enumerate}
+\item Resolve coupons, principal payments, and call events. Build the time grid using the requested steps per year and the maximum step count.
+\item Load or calibrate Hull–White parameters. Match each transition’s conditional mean and variance with three branches. Use state prices to fit the deterministic shift to the curve.
+\item Work backward, applying the call decision at each eligible node. For a price quote, solve by bisection for the OAS that matches the dirty amount. Apply the position sign last.
+\end{enumerate}
+\modelsection{Sensitivities and interpretation}
+Automatic differentiation follows the exercise decision at each node. It treats the OAS as an independent input and holds it fixed for curve risk. Multiplying OAS sensitivity by 0.0001 approximates the change in value per basis point. Near the exercise boundary, compare sensitivities with upward and downward revaluations.
+\nextpage
+\supertitle{Model review}
+\section{Limitations and mitigating controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.355\linewidth}Y@{}}
+\toprule
+\textbf{Limitation} & \textbf{Impact and proposed control} \\
+\midrule
+A short call window may contain no grid points. & The tree may understate the option value. Check the represented dates and repeat with a finer time grid. \\[3pt]
+Floating coupons are fixed or projected before backward induction. & This limits dependence between future coupons and exercise. Compare mixed structures with a model that resets coupons at each state. \\[3pt]
+Optimal exercise omits refinancing costs and restrictions. & Assess alternative call schedules and review issuer-specific refinancing constraints with the credit team. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Implementation tests}
+The following tests passed on the source revision identified on page~1.
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/fixedincome/treebasedbondpricer.rs\#L1115}{tree_refinement_improves_the_callable_zero_coupon_price}{Compares a callable zero-coupon bond with an analytical benchmark. Refinement from 12 to 192 steps per year reduces the absolute error below 0.08.}
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/fixedincome/treebasedbondpricer.rs\#L1348}{oas_price_anchor_round_trip_and_sensitivity_share_the_risk_table}{Recovers a 75-basis-point OAS from the dirty price and compares sensitivities under price and spread inputs.}
+\modelsection{Ongoing monitoring}
+After changes in parameters or call dates, double the effective step count and compare prices per 100 of face value. If the differences exceed the approved tolerance, review concurrent events, call windows, transition probabilities, and the step limit before using the OAS.
+\modelsection{Implementation references}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/fixedincome/treebasedbondpricer.rs}{src/pricers/fixedincome/treebasedbondpricer.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/fixedincome/bondpricer.rs}{src/pricers/fixedincome/bondpricer.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/fixedincome/bondevents.rs}{src/pricers/fixedincome/bondevents.rs}
+\division
+\reviewnote
+\end{document}

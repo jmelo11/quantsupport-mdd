@@ -1,0 +1,100 @@
+\documentclass[12pt,a4paper]{article}
+\input{preamble}
+\newcommand{\docnumber}{MDD-06}
+\newcommand{\doctype}{Model development document}
+\newcommand{\shorttitle}{Black–76 optionlets}
+\hypersetup{pdftitle={MDD-06 | Caplets and Floorlets | Black–76 model}}
+\begin{document}
+\paperheading{Caplets and Floorlets}{Black–76 model}
+\section{Purpose and intended use}
+The derivatives desk can estimate the cost of protecting a single accrual period against an increase or decrease in a reference rate. The model calculates present value in the reporting currency and exposure to the projection curve, discount curve and volatility surface.
+\modelsection{Economic description}
+A caplet pays the buyer the excess of the fixing over the strike, if positive. A floorlet pays the excess of the strike over the fixing, if positive. Both payoffs scale with the notional and the contractual accrual year fraction. The rate is set on the fixing date and the amount is due on the payment date. The seller takes the opposite position.
+\modelsection{Scope of implementation}
+The model covers a European option on a single-period rate. A future fixing requires a lognormal volatility surface. Valuation covers the outstanding right or obligation and excludes any initial premium paid or received.
+\modelsection{Model assumptions}
+Under the payment date forward measure, Black–76 assumes a lognormal distribution for the rate at fixing. The projected forward is its mean. A positive forward and strike are required for the logarithmic formula.
+\division
+\revisionnote{\nolinkurl{CapletFloorlet}}{32a57a7d1b445c1809a982e68e9ef58b55e3a3fe}
+\nextpage
+\supertitle{Methodology}
+\section{Mathematical specification}
+\begin{equation}
+  F=\frac{P_f(A)/P_f(B)-1}{\tau_i},\qquad \tau_c=\mathrm{YF}_c(A,B)
+\end{equation}
+For simple interest, annualize the projected return from $A$ to $B$ using the index year fraction $\tau_i$. The coupon year fraction $\tau_c$ can differ without changing $F$.
+\division
+\begin{equation}
+  d_1=\frac{\ln(F/K)}{\sigma\sqrt{T_f}}+\frac{\sigma\sqrt{T_f}}{2},\qquad d_2=d_1-\sigma\sqrt{T_f}
+\end{equation}
+Use the annualized lognormal volatility $\sigma$ at fixing date and strike $K$. $T_f$ measures the time to fixing in years under the index day-count convention.
+\division
+\begin{equation}
+  V_B=N\tau_c D\,\eta\left[F\Phi(\eta d_1)-K\Phi(\eta d_2)\right]
+\end{equation}
+$\Phi$ is the standard normal cumulative distribution. $N$ is notional and $D$ discounts to the valuation date. Set $\eta=1$ for a long caplet and $\eta=-1$ for a long floorlet.
+\division
+\begin{equation}
+  V_{\mathrm{fixed}}=N\tau_cD\max\{\eta(L-K),0\}
+\end{equation}
+For a fixing on or before valuation, $L$ is the rate used for settlement. The same intrinsic value formula applies with $L=F$ when volatility is zero.
+\modelsection{Worked example}
+A long USD 1,000,000 caplet fixes in one year. Its accrual year fraction is 0.25 and the payment discount factor is 0.95. The forward rate and the strike are both 4\%. Annualized lognormal volatility is 20\%.
+\begin{equation*}
+  V_B=9\,500\left[2\Phi(0.1)-1\right]\approx756.73
+\end{equation*}
+The caplet is worth USD 756.73. Although the forward equals the strike, uncertainty about the rate at fixing gives the buyer a positive option value.
+\division
+\par\smallskip\hrule height .35pt\vspace{5pt}
+{\footnotesize\textit{Further reading.} F. Black (1976). The pricing of commodity contracts. \emph{Journal of Financial Economics}, 3, 167--179.\par}
+\nextpage
+\supertitle{Implementation}
+\section{Inputs and data quality controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.204\linewidth}YY@{}}
+\toprule
+\textbf{Input} & \textbf{Definition and units} & \textbf{Proposed control} \\
+\midrule
+Trade terms & Notional in the contract currency, position direction, option type and decimal strike. & Reconcile the position and determine whether the strike is fixed or linked to the rate. \\[3pt]
+Dates and day counts & Fixing, accrual start, accrual end, payment and day-count conventions for the index and coupon. & Check date ordering, contractual lags and the year fraction that scales the payoff. \\[3pt]
+Index rate & Published fixing or index projection factors at the accrual start and end dates. & Verify required fixings and the index rate convention used to annualize the return. \\[3pt]
+Discounting and FX & Discount factor at payment and spot conversion into the reporting currency, if applicable. & Check the collateral policy, payment currency and exchange rate direction. \\[3pt]
+Black volatility & Annualized lognormal volatility in decimal units by fixing date and strike on the index surface. & Check quote type, surface coverage and the positivity of the forward and strike. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Conventions}
+With historical fixings enabled, a past fixing requires a published rate. The engine projects today’s fixing. In either case it discounts intrinsic value. Payments due today are included and earlier payments are excluded. The index day count determines time to fixing and the coupon day count scales the payoff.
+\modelsection{Calculation procedure}
+\begin{enumerate}
+\item Obtain the observed or projected rate under the index convention. Resolve an absolute strike, an at-the-money strike equal to the rate or a proportional offset from it.
+\item For a future fixing, query the lognormal surface at the fixing date and resolved strike. Evaluate the option or use intrinsic value when volatility is zero.
+\item Apply the coupon year fraction and the payment discount factor. Scale by notional and trade direction once, then convert the result to the reporting currency.
+\end{enumerate}
+\modelsection{Sensitivities and interpretation}
+Automatic differentiation measures curve, FX and volatility risk in reporting currency per unit of each quote. The resolved strike stays fixed during differentiation. Multiply vega per unit of decimal volatility by 0.01 for a one-percentage-point change. Selling the option reverses the signs of value and risk.
+\nextpage
+\supertitle{Model review}
+\section{Limitations and mitigating controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.355\linewidth}Y@{}}
+\toprule
+\textbf{Limitation} & \textbf{Impact and proposed control} \\
+\midrule
+The unshifted lognormal formula requires a positive forward and strike. & Exclude nonpositive inputs from this specification and assess an appropriate validated alternative. \\[3pt]
+A normal volatility quote is incompatible with the required surface. & The engine rejects a normal surface. Confirm the convention at source and verify the corresponding option premiums. \\[3pt]
+Relative strikes reset on repricing but remain fixed during differentiation. & A moving strike changes the sensitivity being measured. Preserve the agreed absolute strike for risk reconciliation. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Implementation tests}
+The following tests passed on the source revision identified on page~1.
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/rates/closedformblackcapletpricer.rs\#L264}{caplet_floorlet_parity_matches_fra_value}{Compares caplet minus floorlet with the discounted rate difference at three strikes and three volatilities.}
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/rates/closedformblackcapletpricer.rs\#L242}{black_caplet_vega_matches_parallel_surface_shift}{Checks aggregate caplet vega against the analytic response to a parallel shift in the Black volatility surface.}
+\modelsection{Ongoing monitoring}
+Check caplet–floorlet parity by fixing date and compare sensitivities with fixed-strike repricing. If the parity residual for standard contracts exceeds the approved tolerance, review the forward, day-count conventions and discount factors before using the price.
+\modelsection{Implementation references}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/rates/optionlet.rs}{src/pricers/rates/optionlet.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/rates/closedformblackcapletpricer.rs}{src/pricers/rates/closedformblackcapletpricer.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/models/utils.rs}{src/models/utils.rs}
+\division
+\reviewnote
+\end{document}

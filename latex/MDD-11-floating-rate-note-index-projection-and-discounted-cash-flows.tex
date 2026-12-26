@@ -1,0 +1,95 @@
+\documentclass[12pt,a4paper]{article}
+\input{preamble}
+\newcommand{\docnumber}{MDD-11}
+\newcommand{\doctype}{Model development document}
+\newcommand{\shorttitle}{Floating-rate note}
+\hypersetup{pdftitle={MDD-11 | Floating-Rate Note | Index projection and discounted cash flows}}
+\begin{document}
+\paperheading{Floating-Rate Note}{Index projection and discounted cash flows}
+\section{Purpose and intended use}
+Treasury can value a floating-rate note and reconcile accrued interest to published index fixings. Risk managers can separate forward rate exposure from discount rate exposure and assess hedges for the basis between the two curves.
+\modelsection{Economic description}
+The investor advances principal and receives periodic interest on the outstanding balance at a reference rate plus a margin. A standard bullet note returns principal at maturity. For a term index, one contractual fixing determines each coupon. A secondary market buyer values the remaining cash flows.
+\modelsection{Scope of implementation}
+The generic cash flow model values linear coupons and principal payments. It includes receipts and disbursements on the valuation date. It does not infer a discount margin from a clean price. Embedded options require a separate valuation method.
+\modelsection{Model assumptions}
+Forwards implied by the index curve determine outstanding coupons. The margin enters additively and the selected curve discounts the cash flows. The model assigns neither a stochastic distribution to the margin nor an explicit default probability to the issuer.
+\division
+\revisionnote{\nolinkurl{FloatingRateNote}, \nolinkurl{FloatingRateNoteTrade}, \nolinkurl{DiscountedCashflowPricer}}{32a57a7d1b445c1809a982e68e9ef58b55e3a3fe}
+\nextpage
+\supertitle{Methodology}
+\section{Mathematical specification}
+\begin{equation}
+  L_i=\frac{P_f(a_i)/P_f(b_i)-1}{\delta_i^{\mathrm{idx}}}
+\end{equation}
+For a simple index, the ratio of projection factors between $a_i$ and $b_i$ determines growth. The index year fraction annualizes the rate. An applicable historical fixing replaces $L_i$.
+\division
+\begin{equation}
+  C_i=N_i(L_i+m)\,\delta_i^{\mathrm{cpn}}
+\end{equation}
+Multiply principal $N_i$ by the index rate plus margin $m$ and the coupon year fraction. Accrued interest uses only the elapsed part of the accrual period.
+\division
+\begin{equation}
+  V_t=\varepsilon X\sum_{T_i\geq t}D(T_i)(C_i+A_i-B_i)
+\end{equation}
+$A_i$ denotes principal repayments and $B_i$ disbursements. $D$ discounts each payment, $X$ converts it to the reporting currency, and $\varepsilon$ gives the leg direction.
+\modelsection{Worked example}
+A EUR 1,000 note pays three-month EURIBOR plus 100 basis points over 92 days. At the start of the period, a flat 3\% continuously compounded ACT/365 curve projects the index. The index and coupon both use ACT/360. Calculate interest for the first 31 days.
+\begin{equation*}
+  I=1\,000\left(\frac{e^{0.03\cdot92/365}-1}{92/360}+0.01\right)\frac{31}{360}\simeq3.4187
+\end{equation*}
+The implied annual index rate is 2.9701\%. The margin raises the coupon rate to 3.9701\%. Interest accrued over 31 days is EUR 3.42 before discounting.
+\division
+\par\smallskip\hrule height .35pt\vspace{5pt}
+{\footnotesize\textit{Further reading.} B. Tuckman and A. Serrat (2011). \emph{Fixed Income Securities}, 3rd ed. Wiley.\par}
+\nextpage
+\supertitle{Implementation}
+\section{Inputs and data quality controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.204\linewidth}YY@{}}
+\toprule
+\textbf{Input} & \textbf{Definition and units} & \textbf{Proposed control} \\
+\midrule
+Face amount and sign & Balance in the note currency and direction of the cash flow leg generated from the trade. & Reconcile face amount and leg direction with the confirmation. \\[3pt]
+Index and margin & Reference index, fixing tenor, and contractual margin as an annual decimal rate. & Check tenor, compounding, day-count convention, and basis point conversion. \\[3pt]
+Schedule & Issue date, maturity, payment dates, and stub periods in the issuer’s schedule. & Check accrual start dates and fixing dates against paying agent notices. \\[3pt]
+Fixings and projection & Historical index fixings and projection curve factors for future periods. & Identify missing observations and verify the first projected fixing date. \\[3pt]
+Discounting and FX & Discount curve selected by policy and exchange rate into the reporting currency. & Confirm curve selection when several curves cover the payment currency. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Conventions}
+Defaults are quarterly payments, zero margin, and full principal repayment at maturity. A term coupon fixes at the start of the accrual period unless otherwise specified. With historical data enabled, the model uses fixings strictly before valuation and projects the valuation date fixing.
+\modelsection{Calculation procedure}
+\begin{enumerate}
+\item Generate coupons and principal movements from the schedule. Resolve rates on a copy of the cash flow leg to preserve the contractual terms.
+\item Retrieve applicable fixings. Infer remaining term rates using the index compounding and day-count conventions. Process any configured overnight coupons separately.
+\item Use the discounting policy or the unique eligible curve for the currency. Sum outstanding signed cash flows at present value and convert to the reporting currency.
+\end{enumerate}
+\modelsection{Sensitivities and interpretation}
+Automatic differentiation aggregates monetary sensitivities by market input. A higher projected rate increases a receiver’s coupon, while a higher discount rate lowers the present value of future receipts. Shared quotes combine both effects. A fixed coupon remains exposed to discount rates.
+\nextpage
+\supertitle{Model review}
+\section{Limitations and mitigating controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.355\linewidth}Y@{}}
+\toprule
+\textbf{Limitation} & \textbf{Impact and proposed control} \\
+\midrule
+The model uses the cash flow amounts and leg direction without rescaling them by trade fields. & Inconsistent inputs can reverse the sign or distort the amount. Reject trades with inconsistent fields. \\[3pt]
+A standard leg includes the initial disbursement if due today or later. & For comparison with a quoted price, separate initial funding and reconcile entitlement to payments due today. \\[3pt]
+The index identifier alone does not activate daily compounding. & For overnight indices, confirm observation conventions and reconcile the compounded return with the paying agent. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Implementation tests}
+The following tests passed on the source revision identified on page~1.
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/cashflows/discountedcashflowpricer.rs\#L1486}{floating_accrual_uses_the_index_day_count_instead_of_the_curve_day_count}{Checks accrued interest on an ACT/360 EUR note projected from a continuously compounded ACT/365 curve.}
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/instruments/cashflows/floatingratecoupon.rs\#L108}{overnight_weekend_and_partial_realization}{Combines a Friday fixing spanning three days, one projected day, and a simple margin for a configured overnight coupon.}
+\modelsection{Ongoing monitoring}
+At each fixing, reconcile the rate and next coupon amount to the paying agent’s notice. Record the daily accrual difference. If a required fixing is missing or the difference exceeds the rounding tolerance, review dates and day-count conventions before releasing the valuation.
+\modelsection{Implementation references}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/instruments/fixedincome/makefloatingratenote.rs}{src/instruments/fixedincome/makefloatingratenote.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/cashflows/discountedcashflowpricer.rs}{src/pricers/cashflows/discountedcashflowpricer.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/instruments/cashflows/floatingratecoupon.rs}{src/instruments/cashflows/floatingratecoupon.rs}
+\division
+\reviewnote
+\end{document}

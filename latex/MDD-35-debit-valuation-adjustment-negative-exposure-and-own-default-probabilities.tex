@@ -1,0 +1,100 @@
+\documentclass[12pt,a4paper]{article}
+\input{preamble}
+\newcommand{\docnumber}{MDD-35}
+\newcommand{\doctype}{Model development document}
+\newcommand{\shorttitle}{DVA}
+\hypersetup{pdftitle={MDD-35 | Debit Valuation Adjustment | Negative exposure and own default probabilities}}
+\begin{document}
+\paperheading{Debit Valuation Adjustment}{Negative exposure and own default probabilities}
+\section{Purpose and intended use}
+DVA estimates the benefit to the institution from potential nonpayment of its liabilities upon its own default. The calculation identifies which future dates and netting sets contribute to that benefit and how it changes with the institution’s credit assumptions.
+\modelsection{Economic description}
+For each legally enforceable netting set, a negative value from the institution’s perspective represents a liability. If the institution defaults, the counterparty is assumed to recover a specified fraction of that liability. The unrecovered amount is the modeled benefit to the institution.
+\modelsection{Scope of implementation}
+The standalone DVA aggregator takes signed path values and a flat own-credit spread. The high-level XVA engine does not produce DVA. The calculation is unilateral and excludes counterparty default, bilateral closeout ordering, and regulatory capital treatment.
+\modelsection{Model assumptions}
+The own hazard rate and recovery are constant. Default is independent of portfolio values. All supplied paths receive equal weight. The model treats a negative net value as the closeout liability and assumes that loss given default applies to its full magnitude.
+\division
+\revisionnote{\nolinkurl{DvaAggregator}, \nolinkurl{DvaFactory}, \nolinkurl{AggregationPlan}}{32a57a7d1b445c1809a982e68e9ef58b55e3a3fe}
+\nextpage
+\supertitle{Methodology}
+\section{Mathematical specification}
+\begin{equation}
+  \lambda_p=\frac{s_p}{1-R_p},\qquad S_p(t)=e^{-\lambda_p t}
+\end{equation}
+A flat annual own spread $s_p$ and recovery $R_p$ imply a constant hazard rate $\lambda_p$. Survival $S_p$ starts at one at the reference date.
+\division
+\begin{equation}
+  q_i^p=S_p(t_{i-1})-S_p(t_i)
+\end{equation}
+The fall in own survival over the interval is the unconditional probability of the institution defaulting during that interval.
+\division
+\begin{equation}
+  L_i=\frac1M\sum_{m=1}^M\max(-V_{im},0)
+\end{equation}
+For each date, average the magnitudes of negative values over all $M$ paths. Positive values contribute zero. This measure is nonnegative even when a stored exposure profile retains negative signs.
+\division
+\begin{equation}
+  \mathrm{DVA}=(1-R_p)\sum_i D_i\,q_i^p L_i
+\end{equation}
+Weight each expected liability by the discount factor $D_i$, interval default probability, and loss given own default. The sum is the benefit magnitude.
+\modelsection{Worked example}
+Two equally likely paths end one ACT/365 year with values of USD 100,000 and USD \ensuremath{-}40,000 after margin. Own recovery is 40\%. A flat annual spread $s_p=-0.60\ln(0.98)$ implies 98\% survival. The aggregator receives an explicit year-end discount factor of 0.96.
+\begin{equation*}
+  \mathrm{DVA}=0.60\cdot0.96\cdot0.02\cdot\frac{0+40\,000}{2}=230.40
+\end{equation*}
+The expected liability is USD 20,000. Applying the 2\% default probability, 60\% loss severity, and discount factor gives a positive DVA of USD 230.40. The positive path contributes zero.
+\division
+\par\smallskip\hrule height .35pt\vspace{5pt}
+{\footnotesize\textit{Further reading.} J. Gregory (2020). \emph{The xVA Challenge}, 4th ed. Wiley.\par}
+\nextpage
+\supertitle{Implementation}
+\section{Inputs and data quality controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.204\linewidth}YY@{}}
+\toprule
+\textbf{Input} & \textbf{Definition and units} & \textbf{Proposed control} \\
+\midrule
+Netting set & Trade population, institution’s position signs, and legally enforceable netting terms. & Confirm liability direction and exclude offsets across unrelated agreements. \\[3pt]
+Path values & Signed values in one currency at each observation date, after any applicable margin. & Reconcile collateral treatment and use consistent dates across all paths. \\[3pt]
+Own spread & Annual spread of the institution in decimal units. & Confirm the issuer, seniority, tenor, quote date, and nonnegative spread. \\[3pt]
+Own recovery & Fraction of the liability recovered by creditors on the institution’s default. & Require a finite value between zero inclusive and one exclusive. \\[3pt]
+Dates and discounts & Reference date, observation grid, path count, and optional discount factors. & Check a positive path count, increasing dates, and one factor per date if supplied. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Conventions}
+Time uses ACT/365 from the reference date. The first date anchors survival and receives no adjustment. The model uses exposure at each subsequent interval end and reports DVA as a positive benefit. The standard DVA factory uses unit discount factors. Present value requires explicit discount factors on the aggregator.
+\modelsection{Calculation procedure}
+\begin{enumerate}
+\item Prepare signed net values on a common date grid. Reflect any applicable collateral before aggregation and verify the actual number of paths.
+\item Compute own survival from the spread and recovery. Difference successive survival probabilities and apply interval-end discounts if supplied.
+\item For each path, retain the magnitude of liabilities, weight by default and recovery, and divide by the path count. Sum these contributions across paths.
+\end{enumerate}
+\modelsection{Sensitivities and interpretation}
+The factory exposes derivatives with respect to the decimal own spread and recovery. Recovery affects both loss severity and the implied hazard rate. A wider spread raises the one-period benefit at fixed exposure and recovery. Across multiple periods it can shift default probability toward dates with smaller liabilities.
+\nextpage
+\supertitle{Model review}
+\section{Limitations and mitigating controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.355\linewidth}Y@{}}
+\toprule
+\textbf{Limitation} & \textbf{Impact and proposed control} \\
+\midrule
+A single spread imposes a flat own hazard rate. & Compare default weights with an own-credit term structure before relying on long-dated results. \\[3pt]
+The model excludes counterparty default and dependence between exposure and own credit. & Compare with bilateral closeout scenarios and stress liability values jointly with own credit. \\[3pt]
+The standard DVA factory leaves exposures undiscounted. & Confirm the valuation basis and apply explicit discounts once when a present value is required. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Implementation tests}
+The following tests passed on the source revision identified on page~1.
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/xva/aggregator.rs\#L800}{cva_and_dva_use_opposite_sides_of_exposure}{Checks that DVA is zero for positive values and equals CVA on opposite exposures under matching credit assumptions.}
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/xva/aggregationplan.rs\#L83}{native_plans_match_all_builtin_adjustment_transforms}{Compares compiled and direct adjustment values, including DVA, and checks exposure derivatives against central differences.}
+\modelsection{Ongoing monitoring}
+At each close, reconcile liabilities by netting set and reconstruct the default weights from the own spread and recovery. Compare discounted and undiscounted results. Investigate sign, path count, collateral, and discounting discrepancies before reporting the benefit.
+\modelsection{Implementation references}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/xva/aggregator.rs}{src/xva/aggregator.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/xva/aggregationplan.rs}{src/xva/aggregationplan.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/xva/visitors/exposureevaluator.rs}{src/xva/visitors/exposureevaluator.rs}
+\division
+\reviewnote
+\end{document}

@@ -1,0 +1,99 @@
+\documentclass[12pt,a4paper]{article}
+\input{preamble}
+\newcommand{\docnumber}{MDD-26}
+\newcommand{\doctype}{Model development document}
+\newcommand{\shorttitle}{Hull–White calibration}
+\hypersetup{pdftitle={MDD-26 | Hull–White Calibration | Instrument fits and piecewise volatility reconstruction}}
+\begin{document}
+\paperheading{Hull–White Calibration}{Instrument fits and piecewise volatility reconstruction}
+\section{Purpose and intended use}
+The model estimates absolute short-rate volatilities from market option prices for use in callable bond valuation and simulation. The calibration report distinguishes the error of each individual fit from the repricing error when the complete volatility schedule is applied to the same instrument.
+\modelsection{Economic description}
+The calibration instruments are caplets and European payer swaptions. A caplet fixes at the start of an accrual period and pays the positive excess of the rate over the strike at the end, scaled by the accrual fraction. A payer swaption gives the holder the right to pay fixed and receive floating on the underlying swap.
+\modelsection{Scope of implementation}
+The one-factor Hull–White model uses fixed mean reversion. It converts Black or normal volatility quotes to prices and fits a constant short-rate volatility to each instrument separately. The resulting schedule can leave pricing errors because the procedure does not minimize an aggregate error across the basket.
+\modelsection{Model assumptions}
+A Gaussian factor reverts to its mean at a constant speed. A deterministic shift fits the initial curve. A caplet is equivalent to a scaled put on a zero-coupon bond. Jamshidian's decomposition of a swaption requires a unique critical short rate for the equivalent coupon bond.
+\division
+\revisionnote{\nolinkurl{HullWhite}, \nolinkurl{HullWhiteTimeDependentVolatility}, \nolinkurl{HullWhiteCalibrationQuality}}{32a57a7d1b445c1809a982e68e9ef58b55e3a3fe}
+\nextpage
+\supertitle{Methodology}
+\section{Mathematical specification}
+\begin{equation}
+  C_B=F\Phi(d_1)-K\Phi(d_2),\quad d_{1,2}=\frac{\ln(F/K)}{v_B\sqrt{T}}\pm\frac{v_B\sqrt{T}}{2}
+\end{equation}
+Black volatility $v_B$ gives the undiscounted call value for positive forward rate $F$ and strike $K$. Here $T$ is time to expiry and $\Phi$ is the standard normal cumulative distribution function.
+\division
+\begin{equation}
+  C_N=(F-K)\Phi(d)+v_N\sqrt{T}\,\varphi(d),\quad d=\frac{F-K}{v_N\sqrt{T}}
+\end{equation}
+The Bachelier formula uses normal volatility $v_N$ and the standard normal density $\varphi$. It admits negative rates when expiry time and volatility are positive.
+\division
+\begin{equation}
+  P_i^{\mathrm{HW}}(a,\sigma_i)=w_i\,C_i=P_i^{\mathrm{market}}
+\end{equation}
+For each instrument $i$, the weight $w_i$ converts the Black or Bachelier value into a market price. The solver varies constant short-rate volatility $\sigma_i$ while holding $a$ fixed.
+\division
+\begin{equation}
+  \sigma_{\mathrm{eff}}^2(T)=\frac{\int_0^T e^{-2a(T-u)}\sigma^2(u)\,du}{\int_0^T e^{-2a(T-u)}\,du}
+\end{equation}
+The effective volatility reproduces the factor variance at expiry under the full schedule $\sigma(u)$. The signed residual is the resulting model price less the market price.
+\modelsection{Worked example}
+A USD $1\,000\,000$ caplet expires in one year. The strike and forward rate are both 4\%. Normal volatility is 0.01 per square root of a year, the accrual year fraction is 0.25 and the payment discount factor is 0.96. Calculate the target price.
+\begin{equation*}
+  P_{\mathrm{target}}=1\,000\,000\cdot0.96\cdot0.25\cdot\frac{0.01}{\sqrt{2\pi}}\simeq957.46
+\end{equation*}
+The individual fit should reproduce USD 957.46 for this notional. Measure and explain any difference after repricing with the complete volatility schedule.
+\division
+\par\smallskip\hrule height .35pt\vspace{5pt}
+{\footnotesize\textit{Further reading.} J. Hull and A. White (1990). Pricing interest-rate-derivative securities. \emph{The Review of Financial Studies}, 3(4), 573--592.\par}
+\nextpage
+\supertitle{Implementation}
+\section{Inputs and data quality controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.204\linewidth}YY@{}}
+\toprule
+\textbf{Input} & \textbf{Definition and units} & \textbf{Proposed control} \\
+\midrule
+Initial curve & Discount factors by maturity, reference date and day-count convention. & Align reference dates and check coverage through the last underlying payment. \\[3pt]
+Option basket & Option expiry, underlying tenor and an absolute strike or offset from the forward rate. & When multiple strikes are available, select one strike rule for each expiry and tenor. \\[3pt]
+Quoted volatility & Direct market quote or interpolated surface or cube value under the Black or normal convention. & Check the quote convention against the source. Verify units and observation dates. \\[3pt]
+Mean reversion & Fixed positive parameter $a$, measured in inverse years. & Document the choice and assess the price impact of alternative values. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Conventions}
+Times are year fractions under the curve's day-count convention. Black volatility is relative. Normal volatility is in rate units per square root of a year. For a caplet, multiply the option value on the rate by the payment discount factor and accrual fraction. For a swaption, use the swap annuity with annual fixed payments. Both prices are per unit of notional.
+\modelsection{Calculation procedure}
+\begin{enumerate}
+\item Select the basket, resolve strikes against forward rates and retrieve the volatilities. Translate each quote to a target price using its quotation convention.
+\item Fit each volatility by bisection on $[0.00000001,2]$ with a limit of 200 iterations and an absolute price tolerance of $10^{-12}$. Reject nonfinite results and failed fits.
+\item Apply the first volatility from time zero and each later volatility from its own expiry. Integrate variance across intervals and compare individual and full-schedule prices with market targets.
+\end{enumerate}
+\modelsection{Sensitivities and interpretation}
+The procedure repeats each fit after increasing its input volatility by 0.000001. The Jacobian of fitted volatilities with respect to these inputs is diagonal. Interpolation distributes exposure across market quotes. This estimate holds strikes and curves fixed and excludes recalibration after curve changes. A final price can depend on several intervals.
+\nextpage
+\supertitle{Model review}
+\section{Limitations and mitigating controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.355\linewidth}Y@{}}
+\toprule
+\textbf{Limitation} & \textbf{Impact and proposed control} \\
+\midrule
+Independent fits can leave residuals under the full schedule. & Compare the final errors with bid–ask spreads. Require a joint fit if an error exceeds its approved tolerance. \\[3pt]
+Black requires positive forward rates and strikes. Input validation is incomplete. & Check that inputs are finite and positive where required. Use compatible normal quotes for negative rates. \\[3pt]
+The swaption decomposition assumes monotonicity and omits the inner solver's status. & Verify curve coverage and the critical-rate residual. Check negative-coupon cases by numerical integration. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Implementation tests}
+The following tests passed on the source revision identified on page~1.
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/models/hullwhite/hullwhitecalibration.rs\#L1057}{normal_and_black_quotes_calibrate_to_same_sigma}{Compares fitted short-rate volatilities from normal and Black quotes with the same market price.}
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/models/hullwhite/hullwhitecalibration.rs\#L803}{calibration_reports_independent_and_final_schedule_prices}{Checks individual fits, repricing differences under the full schedule and the weighting of earlier variance contributions.}
+\modelsection{Ongoing monitoring}
+For each expiry, record the market price, the individual fit and the price under the full schedule. If the final residual exceeds the approved band, review basket selection, quotation conventions and mean reversion before using the schedule.
+\modelsection{Implementation references}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/models/hullwhite/hullwhitecalibration.rs}{src/models/hullwhite/hullwhitecalibration.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/models/hullwhite/hullwhitemodel.rs}{src/models/hullwhite/hullwhitemodel.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/models/hullwhite/parameters.rs}{src/models/hullwhite/parameters.rs}
+\division
+\reviewnote
+\end{document}

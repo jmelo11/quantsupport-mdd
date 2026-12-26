@@ -1,0 +1,95 @@
+\documentclass[12pt,a4paper]{article}
+\input{preamble}
+\newcommand{\docnumber}{MDD-21}
+\newcommand{\doctype}{Model development document}
+\newcommand{\shorttitle}{Equity forward}
+\hypersetup{pdftitle={MDD-21 | Equity Forward | Cost of carry with separate collateral discounting}}
+\begin{document}
+\paperheading{Equity Forward}{Cost of carry with separate collateral discounting}
+\section{Purpose and intended use}
+The model determines the delivery price that gives a new equity forward zero value. For an existing position, it estimates the replacement value in the reporting currency and the sensitivity of that value to market quotes.
+\modelsection{Economic description}
+The buyer agrees to acquire shares or equivalent index exposure at a fixed price on the delivery date. The seller takes the opposite position. The buyer receives the economic equivalent of the delivery-date spot price less the agreed price, multiplied by the number of units.
+\modelsection{Scope of implementation}
+The contract has one delivery date. Curves represent financing and dividends. The collateral agreement may specify a separate discount curve for the payment. The model excludes early exercise, daily margin settlement and individual cash dividends.
+\modelsection{Model assumptions}
+Buying and financing the asset while receiving dividends must have the same economic cost as contracting for future delivery. The model represents dividends as a proportional yield and assumes that the financing curve captures the relevant borrowing costs.
+\division
+\revisionnote{\nolinkurl{EquityForward}}{32a57a7d1b445c1809a982e68e9ef58b55e3a3fe}
+\nextpage
+\supertitle{Methodology}
+\section{Mathematical specification}
+\begin{equation}
+  F=S\frac{P_q(T)}{P_r(T)}
+\end{equation}
+Spot $S$ and the dividend and financing factors $P_q(T)$ and $P_r(T)$ determine the forward price $F$ for delivery at $T$.
+\division
+\begin{equation}
+  V=sXN D(T)(F-K)
+\end{equation}
+The payment factor $D(T)$ discounts the difference between $F$ and the agreed price $K$. Quantity $N$ scales the payoff and $X$ converts it to the reporting currency. The position sign $s$ is $+1$ for the buyer and $-1$ for the seller.
+\division
+\begin{equation}
+  K^*=F,\qquad \frac{\partial V}{\partial S}=sXN D(T)\frac{P_q(T)}{P_r(T)}
+\end{equation}
+The fair delivery price $K^*$ sets the value to zero. With curves and FX fixed, the spot derivative measures the change in position value per unit change in spot.
+\modelsection{Worked example}
+A buyer contracts for 250 shares at USD 101 each. Spot is USD 100. At delivery the dividend factor is 0.98, the financing factor is 0.95 and the payment discount factor is 0.96. The reporting currency is USD.
+\begin{equation*}
+  V=250\cdot0.96\left(100\frac{0.98}{0.95}-101\right)\approx517.89
+\end{equation*}
+The fair delivery price is USD 103.1579 per share. The buyer has locked in a lower price, so the position is worth USD 517.89 today.
+\division
+\par\smallskip\hrule height .35pt\vspace{5pt}
+{\footnotesize\textit{Further reading.} J. C. Hull (2022). \emph{Options, Futures, and Other Derivatives}, 11th ed. Pearson.\par}
+\nextpage
+\supertitle{Implementation}
+\section{Inputs and data quality controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.204\linewidth}YY@{}}
+\toprule
+\textbf{Input} & \textbf{Definition and units} & \textbf{Proposed control} \\
+\midrule
+Delivery terms & Underlying, currency, delivery date and agreed price per unit. & Match the confirmation to the trading calendar and the underlying's quotation units. \\[3pt]
+Position & Number of shares or currency units per index point, and trade direction. & Check the multiplier, nonnegative quantity and long or short designation. \\[3pt]
+Spot price & Valuation-date price per share or index level in points. & Verify the date, currency and adjustments for splits and other corporate actions. \\[3pt]
+Carry & Financing and dividend factors for the underlying through delivery. & Check the implied forward against market quotes and document any zero-dividend assumption. \\[3pt]
+Discounting and FX & Payment discount factor under the collateral agreement and spot exchange rate. & Verify the collateral currency and the direction of conversion to the reporting currency. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Conventions}
+The spot observation is for the valuation date, even on an earlier trade. Each curve uses its own conventions to determine the factor at delivery. An absent dividend curve implies a factor of one. The pricer includes the delivery date. After delivery it returns zero value and no exposures.
+\modelsection{Calculation procedure}
+\begin{enumerate}
+\item Obtain the valuation-date spot and the financing and dividend factors at delivery. Stop if the spot observation is missing.
+\item Calculate the forward price per unit. A fair-price request accepts only a zero target value and returns the price in the underlying's quotation units.
+\item Discount the price difference on the collateral curve or, absent a discount policy, on the financing curve. Apply the quantity, position sign and any currency conversion.
+\end{enumerate}
+\modelsection{Sensitivities and interpretation}
+Automatic differentiation gives spot delta $\Delta$ in reporting currency per unit of spot and exposures to financing, dividends, payment discounting and FX. For a positive quantity, delta is positive for the buyer and negative for the seller. A higher dividend yield reduces the forward price at unchanged financing rates.
+\nextpage
+\supertitle{Model review}
+\section{Limitations and mitigating controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.355\linewidth}Y@{}}
+\toprule
+\textbf{Limitation} & \textbf{Impact and proposed control} \\
+\midrule
+A missing dividend curve implies zero yield. & Omitting expected dividends overstates the forward price. Review expected distributions and document the assumption. \\[3pt]
+Proportional yields approximate cash dividends. & Special dividends can change the replication cost. Compare against a calculation using the present value of announced payments. \\[3pt]
+Payment and delivery occur on the same date. & A contractual settlement lag can change the discount factor. Quantify its effect before accepting the trade. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Implementation tests}
+The following tests passed on the source revision identified on page~1.
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/equity/equityforwardpricer.rs\#L446}{prices_dividends_and_collateral_and_matches_finite_difference_risk}{Checks value, fair price and the short position's sign. Compares spot and three curve sensitivities with central differences.}
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/equity/equityforwardpricer.rs\#L504}{missing_dividends_and_market_data_and_unsupported_requests}{Checks the zero-dividend fallback, rejection of a missing spot and omission of unsupported measures.}
+\modelsection{Ongoing monitoring}
+At each close, compare forward prices by maturity with market quotes and reprice at the fair delivery price. If the discrepancy exceeds the bid–ask spread or the residual breaches the approved tolerance, review spot, dividends, financing and delivery dates.
+\modelsection{Implementation references}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/instruments/equity/equityforward.rs}{src/instruments/equity/equityforward.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/instruments/equity/makeequityforward.rs}{src/instruments/equity/makeequityforward.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/equity/equityforwardpricer.rs}{src/pricers/equity/equityforwardpricer.rs}
+\division
+\reviewnote
+\end{document}

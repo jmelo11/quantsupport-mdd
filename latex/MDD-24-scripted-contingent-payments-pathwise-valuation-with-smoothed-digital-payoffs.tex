@@ -1,0 +1,94 @@
+\documentclass[12pt,a4paper]{article}
+\input{preamble}
+\newcommand{\docnumber}{MDD-24}
+\newcommand{\doctype}{Model development document}
+\newcommand{\shorttitle}{Contingent payments}
+\hypersetup{pdftitle={MDD-24 | Scripted Contingent Payments | Pathwise valuation with smoothed digital payoffs}}
+\begin{document}
+\paperheading{Scripted Contingent Payments}{Pathwise valuation with smoothed digital payoffs}
+\section{Purpose and intended use}
+Translate dated contractual conditions into cash flows for each simulated market path. Assess the valuation and risk impact of smoothing a discontinuity. A financial reviewer must confirm the payoff specification before the trade enters aggregate exposure calculations.
+\modelsection{Economic description}
+An ordered sequence of events reads prices and index observations on specified dates. Each payment expression defines a contingent amount with its own date, currency and identifier. The expression supplies the signed amount. A payment outside the selected branch contributes zero.
+\modelsection{Scope of implementation}
+The specification covers a strict digital inequality and its linear approximation. Equality comparisons and explicit asymmetric bounds have different rules. The event program determines the cash amounts. The market model and subsequent aggregation of exposure are separate calculations.
+\modelsection{Model assumptions}
+Linear smoothing replaces a discontinuous indicator by a continuous function within a narrow interval. Its bias depends on the probability mass near the trigger. The pathwise amount precedes currency conversion, discounting and position aggregation.
+\division
+\revisionnote{\nolinkurl{ScriptedProduct}, \nolinkurl{ScriptedPayoff}, \nolinkurl{FuzzyEvaluator}}{32a57a7d1b445c1809a982e68e9ef58b55e3a3fe}
+\nextpage
+\supertitle{Methodology}
+\section{Mathematical specification}
+\begin{equation}
+  x=S-K,\qquad C=N\,\mathbf{1}_{\{x>0\}}
+\end{equation}
+The contract pays $N$ only when the observed value $S$ exceeds threshold $K$. A tie has zero payoff under this strict condition.
+\division
+\begin{equation}
+  \varepsilon=\max\{10^{-8},\,0.02\max(|S|,|K|)\}
+\end{equation}
+The default width for a continuous comparison depends on the larger absolute operand. A fixed width isolates the effect of this choice when testing sensitivity.
+\division
+\begin{equation}
+  C_{\varepsilon}=N\min\left(1,\max\left(0,\frac12+\frac{x}{\varepsilon}\right)\right)
+\end{equation}
+The linear function connects the two amounts across an interval centered at zero. Inside the interval, the derivative with respect to $x$ is $N/\varepsilon$ at fixed width.
+\modelsection{Worked example}
+The trade pays USD 1,000 if the index exceeds 100. On one simulated path, the observation equals 100 exactly. An explicit width of one index unit illustrates the effect of smoothing before discounting.
+\begin{equation*}
+  C=0,\qquad C_{1}=1\,000\left(\frac12+\frac{100-100}{1}\right)=500
+\end{equation*}
+The smoothed payoff is USD 500 at the trigger. The exact contractual payoff is zero. Settlement must follow the contractual condition.
+\division
+\par\smallskip\hrule height .35pt\vspace{5pt}
+{\footnotesize\textit{Further reading.} P. Glasserman (2004). \emph{Monte Carlo Methods in Financial Engineering}. Springer.\par}
+\nextpage
+\supertitle{Implementation}
+\section{Inputs and data quality controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.204\linewidth}YY@{}}
+\toprule
+\textbf{Input} & \textbf{Definition and units} & \textbf{Proposed control} \\
+\midrule
+Events & Dates, instruction order, shared variables and payment conditions. & Reconcile each event to the confirmation, including simultaneous conditions. \\[3pt]
+Observations & Scenario values by date, in the units of the specified market index. & Verify the observation order and exclude information from future dates. \\[3pt]
+Payoff amount & Signed amount $N$ in the payment currency as specified by the script. & Check that direction and notional enter the amount exactly once. \\[3pt]
+Transition width & Positive $\varepsilon$ in the units of the compared quantities. & Compare exact and smoothed amounts over a range of widths. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Conventions}
+An explicit payment date or currency takes precedence over the event date or local currency. The script must contain a payment, and none may precede the reference date. Each resulting claim uses unit notional and a receiving position. The expression carries the economic sign.
+\modelsection{Calculation procedure}
+\begin{enumerate}
+\item Index variables and payment expressions. Validate dates and link each required market observation to its simulation request.
+\item Reconstruct each path, execute events in order and capture the amount associated with each payment identifier.
+\item Pass dated amounts in their contractual currencies to the exposure calculation. Compare selected paths with an independent implementation of the term sheet.
+\end{enumerate}
+\modelsection{Sensitivities and interpretation}
+Pathwise differentiation holds the transition width fixed. Recomputing it after perturbing the market can change the finite-difference comparison. A narrower interval reduces the number of paths with nonzero derivatives and can increase the variance of the sensitivity estimate.
+\nextpage
+\supertitle{Model review}
+\section{Limitations and mitigating controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.355\linewidth}Y@{}}
+\toprule
+\textbf{Limitation} & \textbf{Impact and proposed control} \\
+\midrule
+Discrete observations may equal the trigger & Measure the frequency of ties and report the resulting smoothing bias separately. \\[3pt]
+Event order affects shared variables & Review all same-day events and retain paths with independently determined outcomes. \\[3pt]
+Payments depend on simulated observations & Repeat stressed paths with alternative seeds and distinguish sampling error from payoff implementation error. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Implementation tests}
+The following tests passed on the source revision identified on page~1.
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/scripting/visitors/fuzzyevaluator.rs\#L808}{smoothed_digital_at_the_strike_has_half_value_and_unit_slope}{Checks a half-unit payment and unit slope at the trigger with unit width and unit payoff.}
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/scripting/product.rs\#L296}{xva_engine_values_scripted_contingent_claims}{Verifies that scripted claims enter the XVA engine and produce the expected valuation.}
+\modelsection{Ongoing monitoring}
+After any payoff change, compare pathwise results against the exact condition. Measure mean price bias and the dispersion of sensitivities when the width is halved. Investigate changes exceeding the estimated sampling error.
+\modelsection{Implementation references}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/scripting/product.rs}{src/scripting/product.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/scripting/runtime.rs}{src/scripting/runtime.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/scripting/visitors/fuzzyevaluator.rs}{src/scripting/visitors/fuzzyevaluator.rs}
+\division
+\reviewnote
+\end{document}

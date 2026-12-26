@@ -1,304 +1,307 @@
 [
   {
     "id": "25",
-    "title": "Calibración de curvas de tasas",
-    "family": "Calibración de mercado",
-    "engine": "Construcción multicurva por dependencias y método de Newton",
+    "title": "Yield Curve Calibration",
+    "family": "Market calibration",
+    "engine": "Multi-curve bootstrapping with Newton’s method",
     "types": [
       "CurveConfiguration",
       "MultiCurveBootstrapper",
       "BootstrappedCurve"
     ],
-    "purpose": "Permite al equipo de valoración construir curvas coherentes para descontar pagos y proyectar índices de tasa. La calibración obtiene factores por fecha y sensibilidades frente a cotizaciones observadas. La mesa puede identificar qué instrumentos de mercado explican los cambios de valor y seleccionar coberturas.",
-    "contract": "Cada instrumento de calibración impone una condición económica. Un depósito determina el crecimiento entre dos fechas y un swap a la par iguala los valores de sus dos patas. Un contrato de divisas a plazo relaciona dos curvas de descuento con el cambio al contado. Las curvas que intervienen dependen de la moneda, el índice contractual y la política de garantías.",
-    "scope": "El ajuste admite depósitos, bonos de tasa fija, swaps de tasas y de base, operaciones entre monedas, futuros de tasas y divisas a plazo. Las curvas de datos directos y las compuestas siguen vías específicas. Las dependencias entre curvas deben permitir ordenarlas sin ciclos.",
+    "purpose": "The model builds curves for discounting cash flows and projecting interest rate indices. It estimates the curve factors at each maturity and their sensitivities to observed quotes. These sensitivities identify the market instruments that drive changes in value and inform hedge selection.",
+    "contract": "Each calibration instrument imposes a pricing condition. A deposit fixes the growth factor between two dates. A par swap has equal present values on its two legs. An FX forward links two discount curves through the spot exchange rate. Currency, contractual index and collateral terms determine which curves enter each condition.",
+    "scope": "The model supports deposits, fixed-rate bonds, interest rate and basis swaps, cross-currency trades, interest rate futures and FX forwards. Curves built directly from market data and composite curves use separate procedures. The dependencies must permit construction without cycles.",
     "inputs": [
       [
-        "Cotizaciones",
-        "Tasas, precios de bonos y futuros, rendimientos, diferenciales o puntos de cambio de mercado.",
-        "Verificar fecha, identificador, unidad y lado de mercado. Detectar cotizaciones ausentes."
+        "Quotes",
+        "Rates, bond and futures prices, yields, spreads and FX forward points.",
+        "Check dates, identifiers, units and quote side. Flag missing observations."
       ],
       [
-        "Instrumentos",
-        "Fechas de pago y fijación, índices, bases de días y vencimientos de los contratos de referencia.",
-        "Comparar calendarios generados con las convenciones del mercado y detectar nodos duplicados."
+        "Instruments",
+        "Payment and fixing dates, indices, day-count conventions and maturities.",
+        "Compare generated schedules with market conventions and check for duplicate curve nodes."
       ],
       [
-        "Curvas",
-        "Índice, fecha de referencia, base de días, interpolación y permiso de extrapolación por curva.",
-        "Documentar la cobertura efectiva y revisar los plazos que precisan extrapolación."
+        "Curve settings",
+        "Index, reference date, day-count convention, interpolation and extrapolation policy.",
+        "Document the range of quoted maturities and review any required extrapolation."
       ],
       [
-        "Política de descuento",
-        "Reglas de selección de la curva de descuento por moneda y garantía aplicable a cada pata.",
-        "Comprobar que existan todas las curvas requeridas y que puedan construirse en orden."
+        "Discount policy",
+        "Discount curve for each leg under its currency and collateral terms.",
+        "Confirm that all required curves are available and can be built in sequence."
       ],
       [
-        "Cambio y fijaciones",
-        "Cambios al contado e históricos de índices a un día cuando el instrumento los requiere.",
-        "Conciliar la orientación del par, las fechas de observación y los festivos."
+        "FX and fixings",
+        "Spot exchange rates and historical overnight fixings where required.",
+        "Reconcile currency pair direction, observation dates and holidays."
       ]
     ],
-    "conventions": "El factor en la fecha de referencia vale uno. Los tiempos de interpolación usan la base de la curva, y los cupones, su propia convención contractual. La tasa implícita de un depósito se compara con su cotización. Un bono se contrasta con su precio o con el precio obtenido del rendimiento. El cambio a plazo puede cotizarse directamente o en puntos.",
-    "assumptions": "Las cotizaciones deben admitir una solución local con factores positivos y un sistema de ecuaciones independiente. Se distingue la curva de proyección del índice de la curva de descuento. La interpolación determina el comportamiento entre nodos. Las curvas compuestas multiplican los factores de sus componentes.",
+    "conventions": "The factor at the reference date is one. Interpolation uses the curve's day-count convention. Each coupon uses its contractual accrual convention. Deposits are matched to quoted rates and bonds to quoted prices or prices implied by yield. FX forwards may be quoted outright or in points.",
+    "assumptions": "The quotes must admit a local solution with positive factors and independent pricing equations. Projection and discount curves may differ. The interpolation method determines values between nodes. A composite curve multiplies the factors of its components.",
     "math": [
       [
-        "L_i=\\frac{P(T_{i-1})/P(T_i)-1}{\\delta_i^{\\mathrm{ind}}}",
-        "En interés simple, la curva de proyección P determina la tasa a plazo L al anualizar el rendimiento del período con la fracción de año del índice."
+        "L_i=\\frac{P(T_{i-1})/P(T_i)-1}{\\delta_i^{\\mathrm{index}}}",
+        "With simple interest, the projection curve $P$ determines the forward rate $L_i$. Divide the return over the accrual period by the index year fraction $\\delta_i^{\\mathrm{index}}$."
       ],
       [
-        "K\\sum_j \\alpha_j D(U_j)-\\sum_i \\delta_i^{\\mathrm{cup}} L_i D(V_i)=0",
-        "En el swap a la par, K es la tasa fija y D descuenta los pagos en U y V. La pata fija devenga con α. La fracción de devengo del cupón variable puede diferir de la del índice."
+        "K\\sum_j \\alpha_j D(U_j)-\\sum_i \\delta_i^{\\mathrm{coupon}} L_i D(V_i)=0",
+        "For a par swap, $D$ discounts fixed and floating payments at $U_j$ and $V_i$. The fixed rate $K$ accrues over year fractions $\\alpha_j$. A floating coupon's year fraction can differ from the index year fraction."
       ],
       [
         "F(x,q,p)=0,\\qquad F_x\\,\\Delta x=-F,\\qquad x^{+}=x+\\eta\\,\\Delta x",
-        "Cada curva se ajusta conjuntamente en sus nodos x, con cotizaciones q y curvas previas p. La matriz de derivadas de los residuos F determina el paso de Newton. El factor η permite reducirlo."
+        "The solver fits all factors $x$ on one curve to quotes $q$, given earlier curves $p$. The residual Jacobian $F_x$ determines the Newton step $\\Delta x$. The damping factor $\\eta$ controls its size."
       ],
       [
         "F_x\\frac{dx}{dq}=-\\left(F_q+F_p\\frac{dp}{dq}\\right)",
-        "Al diferenciar el sistema resuelto se obtiene el efecto de las cotizaciones originales. El segundo término recoge el riesgo que se transmite a través de las curvas construidas previamente."
+        "Differentiation at the solution gives the response to the original quotes. The term $F_p\\,dp/dq$ captures the effect transmitted through earlier curves."
       ]
     ],
     "steps": [
-      "Resolver las cotizaciones y ordenar las curvas según sus dependencias. Para cada curva calibrada, fijar un nodo por instrumento e iniciar los factores desconocidos en 0,99.",
-      "Estimar el jacobiano por diferencias finitas. Resolver el sistema lineal por factorización LU y probar hasta doce tamaños de paso, exigiendo factores finitos positivos y que no aumente el residuo máximo.",
-      "En hasta 200 iteraciones exigir convergencia y máximo residuo absoluto inferior a una billonésima. Guardar factores, identificadores y derivadas de cotizaciones propias y relacionadas."
+      "Identify the quotes and order the curves by dependency. For each curve requiring calibration, assign one node per instrument and initialize each unknown factor at 0.99.",
+      "Estimate the Jacobian by finite differences and solve the linear system by LU factorization. Try up to 12 step sizes. Require finite positive factors and no increase in the largest absolute residual.",
+      "Require convergence within 200 iterations and a maximum absolute residual below $10^{-12}$. Retain the factors, quote identifiers and sensitivities to direct and indirect quotes."
     ],
-    "risk": "La derivada parcial respecto de cada cotización propia se obtiene según el instrumento. El efecto de las curvas previas se estima perturbando sus factores o entradas directas. La regla de la cadena lleva el riesgo al dato de origen. El signo y la escala dependen de si se mueve una tasa, un precio o puntos de cambio. Para una tasa decimal se aplica un cambio de 0,0001 por punto básico.",
+    "risk": "Each instrument determines the direct response of its residual to a quote. Perturbing factors or direct inputs on earlier curves estimates the indirect response. The chain rule maps both effects to the original quotes. Sign and scale depend on the quotation convention. A one-basis-point rate increase is 0.0001 in decimal units.",
     "example": {
-      "setup": "Swap a un año con dos pagos por pata, fracciones de 0,5 y tasa fija par del 2,5 %. Los descuentos a seis y doce meses son 0,99 y 0,975. La tasa flotante del primer semestre es 2 %. Se infiere la tasa del segundo semestre que iguala el valor de ambas patas.",
-      "eq": "L_2=\\frac{0{,}025(0{,}99+0{,}975)-0{,}02\\cdot0{,}99}{0{,}975}\\simeq0{,}0300769",
-      "reading": "La segunda tasa a plazo es 3,00769 % anual. Con interés simple se obtiene un factor de proyección a doce meses de 0,975430, distinto del descuento de 0,975."
+      "setup": "A one-year par swap pays twice on each leg. Each accrual period has a year fraction of 0.5. The fixed rate is 2.5% and the six- and twelve-month discount factors are 0.99 and 0.975. The first floating rate is 2%. Find the second forward rate that equates the two leg values.",
+      "eq": "L_2=\\frac{0.025(0.99+0.975)-0.02\\cdot0.99}{0.975}\\simeq0.0300769",
+      "reading": "The second annualized forward rate is 3.00769%. Compounding the two simple returns gives a twelve-month projection factor of 0.975430, distinct from the payment discount factor of 0.975."
     },
     "limits": [
       [
-        "Las dependencias circulares impiden resolver las curvas en secuencia.",
-        "Revisar las asignaciones de índices y garantías. Si el ciclo es económico, exigir un método de ajuste conjunto entre curvas."
+        "Circular dependencies prevent sequential calibration.",
+        "Review index and collateral assignments. If the cycle reflects the economics, use a joint calibration across curves."
       ],
       [
-        "Los residuos se comparan con una única tolerancia absoluta en unidades distintas.",
-        "Reexpresar cada error en la unidad de su cotización y contrastarlo con el diferencial de compra y venta antes de aceptar la curva."
+        "One absolute tolerance applies to residuals in different units.",
+        "Express each error in the original quote units and compare it with the bid–ask spread before accepting the curve."
       ],
       [
-        "La convergencia numérica no garantiza estabilidad del jacobiano ni tasas a plazo plausibles.",
-        "Perturbar los datos por vencimiento, revisar los cambios de pendiente y comparar el riesgo local con una recalibración completa."
+        "Convergence alone cannot establish a stable Jacobian or plausible forwards.",
+        "Perturb quotes by maturity, inspect changes in slope and compare local risk with a full recalibration."
       ]
     ],
     "checks": [
       [
         "src/rates/bootstrapping/multicurvebootstrapper.rs",
         "euribor_fixed_day_counts_match_independent_multicurve_cashflows",
-        "Contrasta la proyección EURIBOR a tres meses con una reconstrucción independiente bajo descuento €STR y varias bases de la pata fija."
+        "Compares three-month EURIBOR projections with independent cash flows discounted at €STR under several fixed-leg day-count conventions."
       ],
       [
         "src/rates/bootstrapping/multicurvebootstrapper.rs",
         "exhausted_newton_rejects_curve_even_with_a_jacobian",
-        "Verifica que se rechaza una curva al agotar las iteraciones, incluso si el método devuelve un jacobiano."
+        "Confirms rejection when the Newton solver exhausts its iteration limit, even if it returns a Jacobian."
       ]
     ],
-    "monitor": "En cada construcción, recalcular las cotizaciones de entrada, registrar los residuos en unidades de mercado y examinar variaciones de tasas a plazo entre días. Si falla la convergencia o se excede el límite aprobado por instrumento, retener la curva y todas las valoraciones que dependan de ella.",
+    "monitor": "At each build, reprice the calibration instruments, record residuals in market units and examine daily changes in forward rates. Withhold the curve and dependent valuations if calibration fails or an instrument breaches its approved limit.",
     "source": [
       "src/rates/bootstrapping/multicurvebootstrapper.rs",
       "src/rates/bootstrapping/bootstrapcalibrationinstrument.rs",
       "src/math/solvers/vectornewton.rs"
-    ]
+    ],
+    "running_title": "Yield curve calibration"
   },
   {
     "id": "26",
-    "title": "Calibración de Hull-White",
-    "family": "Modelos de tasas",
-    "engine": "Ajuste por instrumento y revaloración con volatilidad por tramos",
+    "title": "Hull–White Calibration",
+    "family": "Interest rate models",
+    "engine": "Instrument fits and piecewise volatility reconstruction",
     "types": [
       "HullWhite",
       "HullWhiteTimeDependentVolatility",
       "HullWhiteCalibrationQuality"
     ],
-    "purpose": "Permite al equipo de modelos estimar volatilidades absolutas de la tasa corta a partir de opciones de mercado y examinar su idoneidad para bonos rescatables y simulación. El informe separa el error del ajuste individual y el error de precio al aplicar a cada instrumento la estructura temporal completa.",
-    "contract": "La calibración emplea opciones sobre un período de tasa (caplets) y opciones europeas para entrar como pagador fijo en un swap. El caplet cubre el exceso de la tasa sobre el precio de ejercicio al inicio del período y paga al final. La opción sobre el swap permite ejercer cuando el intercambio de flujos resulta favorable al pagador fijo.",
-    "scope": "Se usa Hull-White de un factor con reversión fijada. El motor convierte cotizaciones Black o normales en precios y ajusta una volatilidad constante por instrumento. La estructura resultante por tramos puede generar errores frente a esos mismos precios. El ajuste no minimiza un error agregado de cartera.",
+    "purpose": "The model estimates absolute short-rate volatilities from market option prices for use in callable bond valuation and simulation. The calibration report distinguishes the error of each individual fit from the repricing error when the complete volatility schedule is applied to the same instrument.",
+    "contract": "The calibration instruments are caplets and European payer swaptions. A caplet fixes at the start of an accrual period and pays the positive excess of the rate over the strike at the end, scaled by the accrual fraction. A payer swaption gives the holder the right to pay fixed and receive floating on the underlying swap.",
+    "scope": "The one-factor Hull–White model uses fixed mean reversion. It converts Black or normal volatility quotes to prices and fits a constant short-rate volatility to each instrument separately. The resulting schedule can leave pricing errors because the procedure does not minimize an aggregate error across the basket.",
     "inputs": [
       [
-        "Curva inicial",
-        "Factores de descuento por vencimiento, fecha de referencia y convención de días del mercado.",
-        "Verificar cobertura hasta el último pago de cada subyacente y alinear fechas de referencia."
+        "Initial curve",
+        "Discount factors by maturity, reference date and day-count convention.",
+        "Align reference dates and check coverage through the last underlying payment."
       ],
       [
-        "Opciones elegidas",
-        "Vencimiento de opción, plazo y tasa de ejercicio absoluta o diferencial sobre la tasa a plazo.",
-        "Si hay varios precios de ejercicio, elegir una sola regla para fijarlos por plazo."
+        "Option basket",
+        "Option expiry, underlying tenor and an absolute strike or offset from the forward rate.",
+        "When multiple strikes are available, select one strike rule for each expiry and tenor."
       ],
       [
-        "Volatilidad cotizada",
-        "Dato de mercado directo o interpolado en superficie o cubo con convención Black o normal.",
-        "Exigir consistencia entre convención del instrumento y fuente. Revisar escala y vigencia."
+        "Quoted volatility",
+        "Direct market quote or interpolated surface or cube value under the Black or normal convention.",
+        "Check the quote convention against the source. Verify units and observation dates."
       ],
       [
-        "Reversión a la media",
-        "Parámetro positivo a, en años inversos, fijado por la configuración del modelo.",
-        "Justificar el valor elegido y medir la dispersión de precios al modificarlo."
+        "Mean reversion",
+        "Fixed positive parameter $a$, measured in inverse years.",
+        "Document the choice and assess the price impact of alternative values."
       ]
     ],
-    "conventions": "Los tiempos se miden en años según la curva. La volatilidad Black es relativa y la normal se expresa en unidades de tasa por raíz de año. El precio objetivo por unidad de nominal multiplica la opción sobre la tasa por el descuento y el devengo del caplet o por la anualidad del swap. La calibración de opciones sobre swaps usa pagos fijos anuales.",
-    "assumptions": "El factor gaussiano revierte a la media con velocidad constante y un desplazamiento ajusta la curva inicial. El caplet equivale a una opción de venta sobre un bono cupón cero. La descomposición de Jamshidian de la opción sobre el swap requiere una tasa crítica única para valorar los pagos del bono equivalente.",
+    "conventions": "Times are year fractions under the curve's day-count convention. Black volatility is relative. Normal volatility is in rate units per square root of a year. For a caplet, multiply the option value on the rate by the payment discount factor and accrual fraction. For a swaption, use the swap annuity with annual fixed payments. Both prices are per unit of notional.",
+    "assumptions": "A Gaussian factor reverts to its mean at a constant speed. A deterministic shift fits the initial curve. A caplet is equivalent to a scaled put on a zero-coupon bond. Jamshidian's decomposition of a swaption requires a unique critical short rate for the equivalent coupon bond.",
     "math": [
       [
         "C_B=F\\Phi(d_1)-K\\Phi(d_2),\\quad d_{1,2}=\\frac{\\ln(F/K)}{v_B\\sqrt{T}}\\pm\\frac{v_B\\sqrt{T}}{2}",
-        "La cotización Black determina el valor sin descuento para una tasa a plazo F y una tasa de ejercicio K positivas. T es el tiempo de opción y Φ la distribución normal estándar acumulada."
+        "Black volatility $v_B$ gives the undiscounted call value for positive forward rate $F$ and strike $K$. Here $T$ is time to expiry and $\\Phi$ is the standard normal cumulative distribution function."
       ],
       [
         "C_N=(F-K)\\Phi(d)+v_N\\sqrt{T}\\,\\varphi(d),\\quad d=\\frac{F-K}{v_N\\sqrt{T}}",
-        "Para una cotización normal se usa Bachelier. La densidad normal estándar se representa por φ. El valor puede calcularse con tasas negativas si el plazo y la volatilidad son positivos."
+        "The Bachelier formula uses normal volatility $v_N$ and the standard normal density $\\varphi$. It admits negative rates when expiry time and volatility are positive."
       ],
       [
-        "P_i^{\\mathrm{HW}}(a,\\sigma_i)=w_i\\,C_i=P_i^{\\mathrm{mercado}}",
-        "Se busca una volatilidad de tasa corta constante por instrumento. El peso w transforma el valor Black o normal en precio. La velocidad de reversión permanece fija durante la búsqueda."
+        "P_i^{\\mathrm{HW}}(a,\\sigma_i)=w_i\\,C_i=P_i^{\\mathrm{market}}",
+        "For each instrument $i$, the weight $w_i$ converts the Black or Bachelier value into a market price. The solver varies constant short-rate volatility $\\sigma_i$ while holding $a$ fixed."
       ],
       [
-        "\\sigma_{\\mathrm{ef}}^2(T)=\\frac{\\int_0^T e^{-2a(T-u)}\\sigma^2(u)\\,du}{\\int_0^T e^{-2a(T-u)}\\,du}",
-        "La volatilidad efectiva reproduce la varianza del factor al vencimiento bajo la estructura final. Se revalora cada opción con ella y se resta el precio objetivo para obtener el residuo firmado."
+        "\\sigma_{\\mathrm{eff}}^2(T)=\\frac{\\int_0^T e^{-2a(T-u)}\\sigma^2(u)\\,du}{\\int_0^T e^{-2a(T-u)}\\,du}",
+        "The effective volatility reproduces the factor variance at expiry under the full schedule $\\sigma(u)$. The signed residual is the resulting model price less the market price."
       ]
     ],
     "steps": [
-      "Seleccionar la cesta, resolver los precios de ejercicio respecto de las tasas a plazo y obtener las volatilidades de la fuente elegida. Calcular el precio objetivo bajo su convención.",
-      "Resolver por bisección la volatilidad de cada instrumento entre 0,00000001 y 2, con un máximo de 200 iteraciones y tolerancia de precio de una billonésima. Rechazar resultados no finitos o sin convergencia.",
-      "Aplicar la primera volatilidad desde el origen y las siguientes desde sus propios vencimientos. Integrar la varianza por tramos y comparar los precios individuales y finales con el mercado."
+      "Select the basket, resolve strikes against forward rates and retrieve the volatilities. Translate each quote to a target price using its quotation convention.",
+      "Fit each volatility by bisection on $[0.00000001,2]$ with a limit of 200 iterations and an absolute price tolerance of $10^{-12}$. Reject nonfinite results and failed fits.",
+      "Apply the first volatility from time zero and each later volatility from its own expiry. Integrate variance across intervals and compare individual and full-schedule prices with market targets."
     ],
-    "risk": "Cada ajuste individual se repite al aumentar en 0,000001 la volatilidad interpolada del instrumento. El jacobiano es diagonal respecto a esas volatilidades. La interpolación reparte el riesgo entre los nodos de mercado. Esta derivada mantiene fijos el ejercicio y las curvas y excluye la recalibración por cambios de curva. El precio final puede depender de varios tramos.",
+    "risk": "The procedure repeats each fit after increasing its input volatility by 0.000001. The Jacobian of fitted volatilities with respect to these inputs is diagonal. Interpolation distributes exposure across market quotes. This estimate holds strikes and curves fixed and excludes recalibration after curve changes. A final price can depend on several intervals.",
     "example": {
-      "setup": "Para un caplet de 1 000 000 USD con vencimiento de opción a un año, la tasa de ejercicio y la tasa a plazo coinciden en 4 %. La volatilidad normal es 0,01 por raíz de año, la fracción de devengo es 0,25 y el descuento al pago es 0,96. Se calcula el objetivo de calibración.",
-      "eq": "P_{\\mathrm{objetivo}}=1\\,000\\,000\\cdot0{,}96\\cdot0{,}25\\cdot\\frac{0{,}01}{\\sqrt{2\\pi}}\\simeq957{,}46",
-      "reading": "El ajuste individual debe reproducir 957,46 USD para ese nominal. Al aplicar la estructura final, cualquier diferencia de precio debe medirse y explicarse por separado."
+      "setup": "A USD $1\\,000\\,000$ caplet expires in one year. The strike and forward rate are both 4%. Normal volatility is 0.01 per square root of a year, the accrual year fraction is 0.25 and the payment discount factor is 0.96. Calculate the target price.",
+      "eq": "P_{\\mathrm{target}}=1\\,000\\,000\\cdot0.96\\cdot0.25\\cdot\\frac{0.01}{\\sqrt{2\\pi}}\\simeq957.46",
+      "reading": "The individual fit should reproduce USD 957.46 for this notional. Measure and explain any difference after repricing with the complete volatility schedule."
     },
     "limits": [
       [
-        "Los ajustes independientes no aseguran que la estructura temporal reproduzca todos los precios.",
-        "Comparar el error final con las horquillas de mercado y exigir una calibración conjunta si se excede la tolerancia aprobada."
+        "Independent fits can leave residuals under the full schedule.",
+        "Compare the final errors with bid–ask spreads. Require a joint fit if an error exceeds its approved tolerance."
       ],
       [
-        "Black necesita una tasa a plazo y una tasa de ejercicio positivas. La función no controla todos los dominios.",
-        "Revisar finitud y positividad antes del cálculo. Para tasas negativas utilizar cotizaciones normales compatibles."
+        "Black requires positive forward rates and strikes. Input validation is incomplete.",
+        "Check that inputs are finite and positive where required. Use compatible normal quotes for negative rates."
       ],
       [
-        "La descomposición de opciones sobre swaps presupone monotonía y no informa el estado de la raíz interior.",
-        "Comprobar la cobertura de la curva y el residuo de la tasa crítica. Contrastar casos con cupones negativos por integración numérica."
+        "The swaption decomposition assumes monotonicity and omits the inner solver's status.",
+        "Verify curve coverage and the critical-rate residual. Check negative-coupon cases by numerical integration."
       ]
     ],
     "checks": [
       [
         "src/models/hullwhite/hullwhitecalibration.rs",
         "normal_and_black_quotes_calibrate_to_same_sigma",
-        "Compara las volatilidades de tasa corta ajustadas con cotizaciones normales y Black equivalentes en precio."
+        "Compares fitted short-rate volatilities from normal and Black quotes with the same market price."
       ],
       [
         "src/models/hullwhite/hullwhitecalibration.rs",
         "calibration_reports_independent_and_final_schedule_prices",
-        "Comprueba el ajuste individual, la diferencia de precio con la estructura completa y la ponderación de las varianzas previas."
+        "Checks individual fits, repricing differences under the full schedule and the weighting of earlier variance contributions."
       ]
     ],
-    "monitor": "En cada calibración, registrar por vencimiento el precio de mercado, el ajustado individualmente y el obtenido con la estructura completa. Si el error final supera la banda aprobada, revisar la selección de opciones, las convenciones y el parámetro de reversión antes de usar la estructura.",
+    "monitor": "For each expiry, record the market price, the individual fit and the price under the full schedule. If the final residual exceeds the approved band, review basket selection, quotation conventions and mean reversion before using the schedule.",
     "source": [
       "src/models/hullwhite/hullwhitecalibration.rs",
       "src/models/hullwhite/hullwhitemodel.rs",
       "src/models/hullwhite/parameters.rs"
-    ]
+    ],
+    "running_title": "Hull–White calibration"
   },
   {
     "id": "27",
-    "title": "Diferenciación automática y riesgo",
-    "family": "Sensibilidades de mercado",
-    "engine": "Derivadas directas y propagación por función implícita",
+    "title": "Market Risk Sensitivities",
+    "family": "Market sensitivities",
+    "engine": "Automatic differentiation and implicit calibration risk",
     "types": [
       "Recorded",
       "CompiledFunction",
       "ImplicitDerivatives"
     ],
-    "purpose": "Permite al equipo de riesgos estimar el efecto monetario local de cambios en datos de mercado y asignarlo a las cotizaciones originales. La diferenciación automática obtiene derivadas del cálculo de valoración. Cuando el precio depende de parámetros calibrados, la función implícita permite incorporar su respuesta al mercado.",
-    "contract": "La operación conserva su nominal, sentido, calendario y condiciones contractuales. Se elige una salida, por ejemplo el valor de posición, y se identifican las entradas independientes. Una prima de CDS puede modificar las intensidades calibradas y, por esa vía, la supervivencia de varios vencimientos. El riesgo total recoge todas las dependencias incluidas en el cálculo.",
-    "scope": "Las funciones compiladas permiten calcular valores y primeras derivadas y, si se solicita, segundas derivadas. El módulo implícito requiere un sistema cuadrado de residuos y una solución ya calculada. La disponibilidad de esta capacidad no implica que todos los valoradores entreguen riesgo de segundo orden.",
+    "purpose": "The method estimates how small market moves affect position value and attributes those effects to the original quotes. Automatic differentiation computes the partial derivatives of the pricing calculation. Implicit differentiation adds the effect of changes in calibrated parameters.",
+    "contract": "Notional, trade direction, payment dates and other contract terms remain fixed. The analyst selects an output, such as present value, and identifies the independent market inputs. For example, a credit default swap spread can change calibrated default intensities and hence survival probabilities at several maturities. The total sensitivity includes each dependency represented in the calculation.",
+    "scope": "A compiled function can return values, first derivatives and, when requested, second derivatives. Implicit differentiation requires a square system of residual equations and a previously computed solution. The availability of second-order risk depends on how each pricer represents calibration.",
     "inputs": [
       [
-        "Factores independientes",
-        "Cotizaciones, tasas, precios o volatilidades en las unidades de sus fuentes de mercado.",
-        "Comprobar identificadores, unidades, orden y tratamiento de factores compartidos."
+        "Market inputs",
+        "Independent rates, prices, spreads or volatilities in their original quote units.",
+        "Check identifiers, units, ordering and the treatment of shared inputs."
       ],
       [
-        "Estado calibrado",
-        "Valores de los parámetros resueltos, por ejemplo intensidades de impago por tramo.",
-        "Exigir convergencia antes de derivar y verificar los residuos y restricciones activas."
+        "Calibrated states",
+        "Solved parameter values, such as default intensities by interval.",
+        "Confirm convergence and check residuals and active constraints before differentiation."
       ],
       [
-        "Función de cálculo",
-        "Ecuaciones de calibración y observaciones de interés definidas por el modelo de valoración.",
-        "Reconciliar la salida numérica con la valoración original y comprobar las dependencias."
+        "Model equations",
+        "Calibration residuals and the valuation outputs of interest.",
+        "Reconcile the outputs to the original valuation and verify all intended dependencies."
       ],
       [
-        "Orden y escala",
-        "Primera o segunda derivada requerida, moneda de informe y tamaño de perturbación por dato.",
-        "Distinguir una unidad de cotización, un punto porcentual y un punto básico."
+        "Order and scale",
+        "Derivative order, reporting currency and shock size for each market input.",
+        "Distinguish a full quote unit from a percentage point or a basis point."
       ]
     ],
-    "conventions": "El vector de entrada coloca los estados antes de los parámetros de mercado. La salida contiene primero un residuo por estado y luego las observaciones. El jacobiano se organiza por filas de salida y columnas de entrada. Cada matriz hessiana corresponde a una salida y se expresa respecto de pares de parámetros.",
-    "assumptions": "Se supone una solución localmente única, con jacobiano de los residuos respecto del estado invertible. Las ecuaciones deben ser diferenciables en la región analizada. El segundo orden exige derivadas segundas y una representación coherente de las restricciones que se mantienen activas.",
+    "conventions": "The input vector lists calibrated states before market parameters. The output vector starts with one residual per state, followed by the observations. Jacobian rows represent outputs and columns represent inputs. Each state or observation has a separate Hessian indexed by pairs of market parameters.",
+    "assumptions": "The calibrated solution must be locally unique and the residual Jacobian with respect to the states must be invertible. The equations must be differentiable near the solution. Second-order risk requires twice-differentiable equations and a consistent representation of any constraints that remain active.",
     "math": [
       [
         "F(x(q),q)=0,\\qquad F_x J=-F_q,\\quad J=\\frac{dx}{dq}",
-        "El vector x resuelve los residuos de calibración F para los datos q. Derivar la igualdad permite resolver la respuesta J de los estados sin diferenciar cada iteración del método numérico."
+        "The states $x$ solve the calibration equations $F$ for market inputs $q$. Differentiating the equations at the solution gives the response $J$ without differentiating the solver iterations."
       ],
       [
         "\\frac{dV}{dq}=V_q+V_x J",
-        "La sensibilidad total del valor V suma el efecto directo del dato y el indirecto transmitido por la calibración. Las derivadas parciales mantienen fija la otra variable."
+        "The total sensitivity of value $V$ combines the direct effect $V_q$ at fixed states and the indirect effect $V_x J$ transmitted through calibration."
       ],
       [
         "F_x x_{ij}=-u_i^\\top H_F u_j,\\qquad u_i=(J_{:,i},e_i)",
-        "La dirección conjunta contiene la columna i del jacobiano de estados y la dirección unitaria del dato i. La contracción con la hessiana de cada residuo determina las segundas derivadas del estado."
+        "The joint direction $u_i$ combines column $i$ of $J$ with the unit vector $e_i$ for quote $i$. Applying each residual Hessian to $u_i$ and $u_j$ gives the right-hand side for the second state derivatives $x_{ij}$."
       ],
       [
         "\\frac{d^2V}{dq_i\\,dq_j}=u_i^\\top H_V u_j+V_x x_{ij}",
-        "La curvatura del valor combina las segundas parciales directas y mixtas con la propia curvatura de la calibración. Esta última contribución se pierde si se linealizan los estados."
+        "The Hessian $H_V$ captures direct and mixed partial derivatives. The term $V_x x_{ij}$ adds calibration curvature, which a linear approximation to the states would omit."
       ]
     ],
     "steps": [
-      "Registrar las operaciones y las entradas independientes. Para un valor escalar, propagar los adjuntos en sentido inverso. Para varias salidas, obtener una fila del jacobiano por observación.",
-      "Para una calibración, evaluar las derivadas parciales en la solución verificada. Factorizar la matriz de derivadas respecto de los estados y resolver las columnas de sensibilidad.",
-      "Si se solicita segundo orden, incluir los términos mixtos y resolver la curvatura de los estados. Expresar los resultados en las unidades de riesgo pactadas y conciliar las etiquetas."
+      "Record independent inputs and the operations used to compute each output. For a scalar value, propagate derivatives in reverse. For multiple outputs, compute one Jacobian row per output.",
+      "Evaluate partial derivatives at the verified calibration solution. Factor the residual Jacobian with respect to the states and solve for the sensitivity to each market input.",
+      "For second-order risk, include mixed terms and solve for the state curvature. Convert the results to the agreed risk units and reconcile each sensitivity label to its source."
     ],
-    "risk": "Una derivada monetaria positiva indica una ganancia local al subir el dato. Para una tasa decimal, multiplicarla por 0,0001 estima el cambio firmado por punto básico. Al aproximar una variación de precio a segundo orden, se suma la mitad de la forma cuadrática de la hessiana. El efecto de una perturbación grande requiere revaloración completa.",
+    "risk": "A positive value derivative indicates a local gain when its input rises. For a rate quoted as a decimal, multiply the derivative by 0.0001 for the signed change per basis point. A second-order approximation adds half the quadratic form of the Hessian in the market moves. Large shocks require full revaluation.",
     "example": {
-      "setup": "Un cobro único de 1 000 000 EUR a seis meses se descuenta con el factor calibrado a un depósito de tasa simple anual del 4 % y fracción de año 0,5. El depósito inicia hoy. Se calcula el efecto de primer orden al elevar la tasa cotizada en un punto básico.",
-      "eq": "\\Delta V\\simeq-\\frac{1\\,000\\,000\\cdot0{,}5}{(1+0{,}04\\cdot0{,}5)^2}\\cdot10^{-4}\\simeq-48{,}0584",
-      "reading": "El valor cae unos 48,06 EUR. La revaloración completa arroja una caída de 48,0561 EUR. La diferencia de unos 0,0024 EUR refleja la curvatura del factor de descuento."
+      "setup": "A six-month cash inflow of EUR $1\\,000\\,000$ is discounted using a deposit that starts today. The deposit pays 4% annual simple interest and has a year fraction of 0.5. Estimate the first-order effect of raising the quoted rate by one basis point.",
+      "eq": "\\Delta V\\simeq-\\frac{1\\,000\\,000\\cdot0.5}{(1+0.04\\cdot0.5)^2}\\cdot10^{-4}\\simeq-48.0584",
+      "reading": "The estimated loss is EUR 48.06. Full revaluation gives a loss of EUR 48.0561. The difference of approximately EUR 0.0024 before rounding reflects the curvature of the discount factor."
     },
     "limits": [
       [
-        "La rutina de diferenciación implícita no comprueba la convergencia de la solución recibida.",
-        "Un estado mal calibrado puede producir derivadas finitas y erróneas. Verificar los residuos antes de liberar el riesgo."
+        "The implicit differentiation routine does not check convergence of the supplied solution.",
+        "A poorly calibrated state can produce finite but incorrect derivatives. Check residuals before releasing risk figures."
       ],
       [
-        "Cerca de un cambio de ejercicio, un límite o una restricción activa, la derivada puede ser discontinua.",
-        "Comparar perturbaciones positivas y negativas por separado y comunicar ambos efectos si la respuesta es asimétrica."
+        "Exercise boundaries and changes in active constraints can cause discontinuous derivatives.",
+        "Compare upward and downward shocks separately. Report both effects when the response is asymmetric."
       ],
       [
-        "La linealización de un estado calibrado conserva el primer orden, pero omite su curvatura.",
-        "Exigir la segunda derivada implícita o recalibrar bajo escenarios antes de atribuir el cambio de valor a la convexidad."
+        "Linearized states preserve first-order risk but omit calibration curvature.",
+        "Use implicit second derivatives or recalibrate under scenarios before attributing value changes to convexity."
       ]
     ],
     "checks": [
       [
         "src/ad/implicitderivatives.rs",
         "coupled_states_and_cross_parameter_curvature_match_closed_form",
-        "Contrasta jacobianos y hessianas de dos estados acoplados y una observación con sus derivadas analíticas, incluidos términos cruzados."
+        "Checks the Jacobians and Hessians of two coupled states and an observation against analytical derivatives, including cross terms."
       ],
       [
         "src/rates/bootstrapping/creditcurvebootstrapper.rs",
         "ad_credit_hessians_include_implicit_hazard_curvature",
-        "Comprueba la simetría y las segundas derivadas de supervivencia con perturbaciones centrales de primas y recalibración."
+        "Checks symmetry and second derivatives of survival probabilities against central spread shocks with recalibration."
       ]
     ],
-    "monitor": "En cada cambio de modelo, comparar derivadas con diferencias centrales a varios tamaños de perturbación y recalibrar en ambos sentidos. Registrar el error por factor y la simetría de las hessianas. Si la discrepancia persiste, revisar unidades, condicionamiento y restricciones antes de usar las coberturas.",
+    "monitor": "After each model change, compare derivatives with central differences at several shock sizes, recalibrating in both directions. Record errors by risk factor and check Hessian symmetry. Investigate units, conditioning and active constraints before using any disputed hedge ratio.",
     "source": [
       "src/ad/recorded.rs",
       "src/ad/compiledfunction.rs",
       "src/ad/implicitderivatives.rs"
-    ]
+    ],
+    "running_title": "Market risk sensitivities"
   }
 ]

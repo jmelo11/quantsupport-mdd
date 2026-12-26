@@ -1,0 +1,98 @@
+\documentclass[12pt,a4paper]{article}
+\input{preamble}
+\newcommand{\docnumber}{MDD-17}
+\newcommand{\doctype}{Model development document}
+\newcommand{\shorttitle}{Cross-currency basis swap}
+\hypersetup{pdftitle={MDD-17 | Cross-Currency Basis Swap | Dual-index projection and collateralized discounting}}
+\begin{document}
+\paperheading{Cross-Currency Basis Swap}{Dual-index projection and collateralized discounting}
+\section{Purpose and intended use}
+Estimate the value of exchanging floating cash flows in two currencies. The comparison between the contractual spread and the par basis spread supports price verification and funding decisions. The same calculation identifies the exposure to each reference index.
+\modelsection{Economic description}
+The parties exchange principals in different currencies, pay interest against their respective floating indices and reverse the principal exchanges at maturity. A contractual spread can adjust either leg. Differences in reset dates or payment frequencies can make the projected cash flows materially different even for matched starting notionals.
+\modelsection{Scope of implementation}
+The contract builder maintains constant principal between initial disbursement and maturity. The par spread calculation below is an independent check for a spread that enters each coupon linearly. Early termination rights and periodic resets of principal are outside scope.
+\modelsection{Model assumptions}
+The projection curves represent the contractual indices and the discount curves reflect a common collateral agreement. The spread annuity calculation holds all market inputs fixed and assumes no spread compounding within the coupon period.
+\division
+\revisionnote{\nolinkurl{FloatFloatCrossCurrencySwap}}{32a57a7d1b445c1809a982e68e9ef58b55e3a3fe}
+\nextpage
+\supertitle{Methodology}
+\section{Mathematical specification}
+\begin{equation}
+  C_{c,i}=N_c\alpha_{c,i}(L_{c,i}+b_c)
+\end{equation}
+The coupon in currency $c$ depends on notional $N_c$, accrual fraction $\alpha_{c,i}$, floating rate $L_{c,i}$ and contractual spread $b_c$.
+\division
+\begin{equation}
+  A_c=\sum_i N_c\alpha_{c,i}D_c(t,T_{c,i})
+\end{equation}
+$A_c$ is the present value of one unit of annual spread. Sum only outstanding coupons to which the spread applies. $D_c$ discounts each payment on its own date.
+\division
+\begin{equation}
+  V_d=s\,[P_d^0+b_d A_d-X(P_f^0+b_f A_f)]
+\end{equation}
+$P_c^0$ includes principal exchanges and interest at zero contractual spread. Conversion uses the spot quote $X$ for the foreign present value.
+\division
+\begin{equation}
+  b_d^*=\frac{X(P_f^0+b_f A_f)-P_d^0}{A_d}
+\end{equation}
+Setting the net value to zero gives the domestic par spread $b_d^*$ provided the domestic spread annuity is positive.
+\modelsection{Worked example}
+The domestic leg has a value of USD 998,000 before its spread. The foreign leg, including its spread and converted to USD, is worth USD 1,001,000. The domestic annuity is USD 1,500,000 per unit of annual spread. The position receives the domestic leg.
+\begin{equation*}
+  b_d^*=\frac{1\,001\,000-998\,000}{1\,500\,000}=0.0020
+\end{equation*}
+A domestic spread of 20 basis points offsets the USD 3,000 shortfall. With the curves unchanged, one additional basis point increases value by USD 150.
+\division
+\par\smallskip\hrule height .35pt\vspace{5pt}
+{\footnotesize\textit{Further reading.} D. Brigo and F. Mercurio (2006). \emph{Interest Rate Models---Theory and Practice}, 2nd ed. Springer.\par}
+\nextpage
+\supertitle{Implementation}
+\section{Inputs and data quality controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.204\linewidth}YY@{}}
+\toprule
+\textbf{Input} & \textbf{Definition and units} & \textbf{Proposed control} \\
+\midrule
+Principal and FX & Amounts in each contractual currency and domestic currency per foreign unit. & Check the original exchange amounts independently of the current spot rate. \\[3pt]
+Indices & Index fixings and projection curves by currency and tenor. & Reconcile the reset schedule and detect missing historical observations. \\[3pt]
+Spreads & Annual spreads $b_d$ and $b_f$ from the confirmation, in decimals. & Distinguish the trade spread from basis quotes used to calibrate curves. \\[3pt]
+Discount factors & Collateral-consistent curves through the final exchange date. & Confirm positive factors and the currency of eligible collateral. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Conventions}
+The domestic receiver has $s=+1$. The foreign receiver has $s=-1$. Each leg applies its own accrual fraction, reset convention and payment calendar. A spread of one basis point is $10^{-4}$ in decimal rate units. The spot rate $X$ converts foreign present value to domestic currency.
+\modelsection{Calculation procedure}
+\begin{enumerate}
+\item Construct and check the two schedules independently, including the direction and timing of principal exchanges.
+\item Apply known fixings, project remaining resets and calculate the interest due in each currency. Apply the contractual spreads once.
+\item Discount and convert the outstanding flows. For an independent check, calculate the spread annuity and revalue the trade at the implied domestic par spread.
+\end{enumerate}
+\modelsection{Sensitivities and interpretation}
+A one-basis-point change to the domestic contractual spread changes domestic present value by $sA_d\,10^{-4}$. The foreign spread contributes $-sXA_f\,10^{-4}$. Sensitivity to a quoted market basis requires curve recalibration and can differ from either contractual spread sensitivity.
+\nextpage
+\supertitle{Model review}
+\section{Limitations and mitigating controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.355\linewidth}Y@{}}
+\toprule
+\textbf{Limitation} & \textbf{Impact and proposed control} \\
+\midrule
+Different reset frequencies & Compare each index return over its own reference period before aggregating interest. \\[3pt]
+Potential double counting of basis & Separate market funding spreads embedded in the curves from the spreads in the trade confirmation. \\[3pt]
+Small residual annuity & The par spread becomes unstable near maturity. Report the present value and suspend spread inversion. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Implementation tests}
+The following tests passed on the source revision identified on page~1.
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/instruments/rates/makefloatfloatcrosscurrencyswap.rs\#L433}{test_build_float_float_cross_currency_swap_success}{Verifies the currencies and the reference indices assigned to the two legs.}
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/instruments/rates/makefloatfloatcrosscurrencyswap.rs\#L473}{float_float_cross_currency_swap_resolves_dates_before_building_legs}{Checks that the builder resolves relative dates before constructing the two payment schedules.}
+\modelsection{Ongoing monitoring}
+At each close, reconcile the leg values in their contractual currencies and compare the par spread with an independent market indication. The cited tests cover construction. An independent valuation comparison is required before using the results for risk limits.
+\modelsection{Implementation references}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/instruments/rates/makefloatfloatcrosscurrencyswap.rs}{src/instruments/rates/makefloatfloatcrosscurrencyswap.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/cashflows/discountedcashflowpricer.rs}{src/pricers/cashflows/discountedcashflowpricer.rs}
+\division
+\reviewnote
+\end{document}

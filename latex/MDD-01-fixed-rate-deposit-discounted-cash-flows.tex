@@ -1,0 +1,95 @@
+\documentclass[12pt,a4paper]{article}
+\input{preamble}
+\newcommand{\docnumber}{MDD-01}
+\newcommand{\doctype}{Model development document}
+\newcommand{\shorttitle}{Fixed-rate deposit}
+\hypersetup{pdftitle={MDD-01 | Fixed-Rate Deposit | Discounted cash flows}}
+\begin{document}
+\paperheading{Fixed-Rate Deposit}{Discounted cash flows}
+\section{Purpose and intended use}
+Treasury can compare a deposit at the agreed rate with an equivalent placement at current market rates. The model calculates the present value of outstanding cash flows in the reporting currency and the sensitivity of that value to the quotes underlying the discount curve.
+\modelsection{Economic description}
+The depositor advances the principal on the start date. At maturity, the deposit taker repays the principal in full and makes a single interest payment covering the entire contractual accrual period. The two parties have opposite cash flows. Once the advance settles, the depositor retains a claim to the full maturity payment, including interest accrued to date.
+\modelsection{Scope of implementation}
+The model covers a constant principal amount and a fixed rate through maturity. It discounts cash flows using the curve selected for the trade. Early withdrawals, penalties, default probabilities and recoveries lie outside its scope.
+\modelsection{Model assumptions}
+The model assumes full payment on the agreed dates. Interest accrues linearly on principal. The selected curve reflects the time value of money for each cash flow. The spot exchange rate converts the result to the reporting currency.
+\division
+\revisionnote{\nolinkurl{FixedRateDeposit}}{32a57a7d1b445c1809a982e68e9ef58b55e3a3fe}
+\nextpage
+\supertitle{Methodology}
+\section{Mathematical specification}
+\begin{equation}
+  \tau=\mathrm{YF}(S,T),\qquad G=1+K\tau
+\end{equation}
+The contractual day-count convention gives the year fraction $\tau$ from start $S$ to maturity $T$. At the annual simple rate $K$, one unit of principal grows to $G$.
+\division
+\begin{equation}
+  I=N(G-1),\qquad C_T=N+I=NG
+\end{equation}
+Interest $I$ plus principal $N$ gives the maturity payment $C_T$. The engine uses simple interest even if the rate definition specifies another compounding convention.
+\division
+\begin{equation}
+  V_t=sXN\left[G D_t(T) H_t(T)-D_t(S) H_t(S)\right]
+\end{equation}
+$D_t$ discounts to $t$. The indicator $H_t$ is one for payments due on or after $t$ and zero otherwise. $X$ is the FX conversion rate. The sign $s$ is positive for the depositor and negative for the deposit taker.
+\modelsection{Worked example}
+A depositor advances USD 100,000 today for 182 days at 5\% simple annual interest. The flat discount rate is 3\% on a simple annual basis. Both rates use ACT/360. The reporting currency is USD and the initial advance enters at par.
+\begin{equation*}
+  V=100\,000\left(\frac{1+0.05(182/360)}{1+0.03(182/360)}-1\right)\approx996.01
+\end{equation*}
+Interest totals USD 2,527.78. The maturity payment has a present value of USD 100,996.01, which exceeds the initial advance by USD 996.01.
+\division
+\par\smallskip\hrule height .35pt\vspace{5pt}
+{\footnotesize\textit{Further reading.} D. Brigo and F. Mercurio (2006). \emph{Interest Rate Models---Theory and Practice}, 2nd ed. Springer.\par}
+\nextpage
+\supertitle{Implementation}
+\section{Inputs and data quality controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.204\linewidth}YY@{}}
+\toprule
+\textbf{Input} & \textbf{Definition and units} & \textbf{Proposed control} \\
+\midrule
+Principal and direction & Principal in the contract currency and the party’s role, as stated in the confirmation. & Reconcile principal with the contract and the sign of the initial advance with Treasury. \\[3pt]
+Dates & Contractual start and maturity dates and the valuation date of the market data snapshot. & Check the date sequence and reconcile settlement status with the payments ledger. \\[3pt]
+Contract rate & Annual simple rate as a decimal and the day-count convention in the confirmation. & Convert other rates to equivalent simple rates for the period or exclude the deposit. \\[3pt]
+Discount curve & Discount factors from the currency curve or the curve assigned by the discount policy. & Check date coverage, positive factors and a factor of one on the reference date. \\[3pt]
+Currency conversion & Spot FX rate in reporting currency units per unit of contract currency, if different. & Check the currency pair direction and align the FX and curve observation times. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Conventions}
+The initial advance is an outflow for the depositor. Present value includes payments due on or after the valuation date. The year fraction for interest runs from the start date to maturity. Discounting covers only the time remaining to each payment.
+\modelsection{Calculation procedure}
+\begin{enumerate}
+\item Construct one leg with an initial advance, a single fixed coupon and a final principal repayment. Set the position amount and direction on the leg.
+\item Select the discount curve from the policy or the leg. Obtain discount factors for eligible payments and the spot exchange rate if conversion is necessary.
+\item Reverse the sign of the initial advance relative to the other cash flows, discount and sum. Report undiscounted cash flows, present value and accrued interest separately.
+\end{enumerate}
+\modelsection{Sensitivities and interpretation}
+Automatic differentiation measures the change in reporting currency per unit of each curve or FX quote. Multiplying the derivative of value with respect to a decimal rate by 0.0001 approximates a one-basis-point move. After funding, a parallel rate increase reduces the depositor’s claim value. An advance due today has no discount rate exposure.
+\nextpage
+\supertitle{Model review}
+\section{Limitations and mitigating controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.355\linewidth}Y@{}}
+\toprule
+\textbf{Limitation} & \textbf{Impact and proposed control} \\
+\midrule
+Payment selection uses dates without intraday settlement information. & An advance that settled earlier today may remain in value. Reconcile same-day transactions with cash records before close. \\[3pt]
+The model takes the principal and direction from the cash flow leg. & A discrepancy with the trade record can change the amount or sign. Compare both records before valuation. \\[3pt]
+Discounting does not isolate the deposit taker’s default risk. & An unsuitable curve may overstate the claim. Review the curve and assess any credit adjustment separately. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Implementation tests}
+The following tests passed on the source revision identified on page~1.
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/cashflows/discountedcashflowpricer.rs\#L874}{deposit_discounts_interest_and_principal_but_funds_at_par_today}{Checks price and rate sensitivity against the discounted 182-day receipt less the initial advance at par.}
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/cashflows/discountedcashflowpricer.rs\#L1359}{seasoned_deposit_value_and_risk_exclude_the_settled_advance}{Verifies for both positions that a settled advance affects neither value nor risk, even when historical flows are requested.}
+\modelsection{Ongoing monitoring}
+At each close, reconcile the initial and maturity amounts with the payments system and compare present value with an independent calculation. Withhold the valuation if a sign differs, a payment is missing or the difference exceeds the approved rounding tolerance. Review dates, principal and day count.
+\modelsection{Implementation references}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/instruments/fixedincome/makefixedratedeposit.rs}{src/instruments/fixedincome/makefixedratedeposit.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/instruments/cashflows/fixedratecoupon.rs}{src/instruments/cashflows/fixedratecoupon.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/cashflows/discountedcashflowpricer.rs}{src/pricers/cashflows/discountedcashflowpricer.rs}
+\division
+\reviewnote
+\end{document}

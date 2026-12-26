@@ -1,0 +1,93 @@
+\documentclass[12pt,a4paper]{article}
+\input{preamble}
+\newcommand{\docnumber}{MDD-16}
+\newcommand{\doctype}{Model development document}
+\newcommand{\shorttitle}{Fixed–floating currency swap}
+\hypersetup{pdftitle={MDD-16 | Fixed–Floating Cross-Currency Swap | Collateralized discounted cash flows}}
+\begin{document}
+\paperheading{Fixed–Floating Cross-Currency Swap}{Collateralized discounted cash flows}
+\section{Purpose and intended use}
+Estimate the replacement value of a fixed–floating cross-currency swap. Treasury can reconcile the present value of each funding obligation in its own currency and quantify how changes in interest rates and spot exchange rates affect the combined position.
+\modelsection{Economic description}
+One party receives a fixed rate in the domestic currency and pays a floating index plus a spread in the foreign currency. The counterparty takes the opposite side. Each leg has its own notional, initial exchange, interest schedule and final repayment. The two principal payments remain separate settlement obligations.
+\modelsection{Scope of implementation}
+The implementation covers fixed notionals and deterministic principal exchanges. The equations use the domestic currency for reporting. A contract that resets its foreign notional at periodic exchange rates requires a different principal schedule.
+\modelsection{Model assumptions}
+Both discount curves reflect the same collateral agreement. Conversion at spot combines present values under that agreement. The model assumes full contractual performance. Counterparty credit and funding adjustments require a separate calculation.
+\division
+\revisionnote{\nolinkurl{FixFloatCrossCurrencySwap}}{32a57a7d1b445c1809a982e68e9ef58b55e3a3fe}
+\nextpage
+\supertitle{Methodology}
+\section{Mathematical specification}
+\begin{equation}
+  C_{d,i}=N_d K\alpha_{d,i},\qquad C_{f,j}=N_f(L_j+b)\alpha_{f,j}
+\end{equation}
+The domestic coupon uses the fixed rate $K$. The foreign coupon uses the observed or projected rate $L_j$ plus spread $b$. Each notional $N$ and accrual fraction $\alpha$ belongs to its own leg.
+\division
+\begin{equation}
+  A_c=\sum_{k:T_k\geq t}D_c(t,T_k)\,(C_{c,k}+R_{c,k}-B_{c,k})
+\end{equation}
+For each currency $c$, discount outstanding coupons $C$, principal repayments $R$ and advances $B$ to date $t$. The expression represents the receiving side before the position sign is applied.
+\division
+\begin{equation}
+  V_d=s\left(A_d-X_{d/f}A_f\right)
+\end{equation}
+$X_{d/f}$ is the spot price of one unit of foreign currency in domestic currency. Changing the position sign reverses the value of both legs.
+\modelsection{Worked example}
+The position receives fixed USD and pays floating EUR. Outstanding receipts have a present value of USD 1,040,000. Payments have a present value of EUR 920,000. Spot is 1.10 USD per EUR. The example excludes bilateral credit adjustments.
+\begin{equation*}
+  V_{\mathrm{USD}}=1\,040\,000-1.10\times920\,000=28\,000
+\end{equation*}
+The position is worth USD 28,000. If the euro appreciates by 0.01 USD and both local present values remain fixed, the position loses USD 9,200.
+\division
+\par\smallskip\hrule height .35pt\vspace{5pt}
+{\footnotesize\textit{Further reading.} D. Brigo and F. Mercurio (2006). \emph{Interest Rate Models---Theory and Practice}, 2nd ed. Springer.\par}
+\nextpage
+\supertitle{Implementation}
+\section{Inputs and data quality controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.204\linewidth}YY@{}}
+\toprule
+\textbf{Input} & \textbf{Definition and units} & \textbf{Proposed control} \\
+\midrule
+Principal amounts & Positive contractual notionals in their respective currencies. & Reconcile opening and closing exchanges to the confirmation. \\[3pt]
+Rate and spread & Annual fixed rate and foreign spread, both in decimal units. & Check payment frequency and spread units against the term sheet. \\[3pt]
+Floating index & Historical observations and projection factors for the foreign leg. & Match the index, reset dates and applicable fixing source. \\[3pt]
+Discounting and FX & Currency curves under the collateral agreement and closing spot rate. & Verify the collateral currency, quote direction and market cut. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Conventions}
+Let $s=+1$ for receipt of the domestic leg and $s=-1$ for payment. Each leg uses its own day-count convention. Final principal and interest have the same sign. The initial exchange has the opposite sign. Payments due on the valuation date remain in the calculation.
+\modelsection{Calculation procedure}
+\begin{enumerate}
+\item Build each payment schedule and verify currency and direction. Identify any principal exchanges that have already settled.
+\item Apply available fixings and project the remaining coupons. Select each discount curve under the collateral agreement.
+\item Discount at the payment dates. Apply the position sign once, convert to the reporting currency and reconcile the result to the cash flow statement.
+\end{enumerate}
+\modelsection{Sensitivities and interpretation}
+With local present values held fixed, the spot derivative is $-sA_f$. Total spot risk can also include changes in curves calibrated with that spot quote. To estimate the effect of a one-basis-point rate change, move the annual decimal quote by $0.0001$ and rebuild the affected curves.
+\nextpage
+\supertitle{Model review}
+\section{Limitations and mitigating controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.355\linewidth}Y@{}}
+\toprule
+\textbf{Limitation} & \textbf{Impact and proposed control} \\
+\midrule
+Inconsistent collateral curves & An inconsistent basis can distort either leg. Verify the collateral currency before discounting. \\[3pt]
+Reversed exchange rate & Confirm the conversion of one foreign currency unit against the reciprocal quote and reconcile local values. \\[3pt]
+Unscheduled notional resets & A reset changes the funding profile. Exclude trades whose reset exchanges are absent from the schedule. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Implementation tests}
+The following tests passed on the source revision identified on page~1.
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/instruments/rates/makefixfloatcrosscurrencyswap.rs\#L443}{test_build_cross_currency_swap_success}{Checks the contract construction, payment currencies and floating index.}
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/cashflows/discountedcashflowpricer.rs\#L1576}{direct_rust_pricer_and_evaluator_convert_pv_curve_risk_and_fx_risk}{Checks conversion of present value, curve risk and FX risk through the common pricing engine.}
+\modelsection{Ongoing monitoring}
+At each close, reconcile the principal exchanges and compare both leg values to an independent cash flow valuation. Investigate discrepancies outside the approved tolerance by isolating the discount curves, foreign index and spot conversion in turn.
+\modelsection{Implementation references}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/instruments/rates/makefixfloatcrosscurrencyswap.rs}{src/instruments/rates/makefixfloatcrosscurrencyswap.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/cashflows/discountedcashflowpricer.rs}{src/pricers/cashflows/discountedcashflowpricer.rs}
+\division
+\reviewnote
+\end{document}

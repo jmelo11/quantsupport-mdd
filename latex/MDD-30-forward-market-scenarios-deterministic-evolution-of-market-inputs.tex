@@ -1,0 +1,94 @@
+\documentclass[12pt,a4paper]{article}
+\input{preamble}
+\newcommand{\docnumber}{MDD-30}
+\newcommand{\doctype}{Model development document}
+\newcommand{\shorttitle}{Forward market scenarios}
+\hypersetup{pdftitle={MDD-30 | Forward Market Scenarios | Deterministic evolution of market inputs}}
+\begin{document}
+\paperheading{Forward Market Scenarios}{Deterministic evolution of market inputs}
+\section{Purpose and intended use}
+Construct a market at a later valuation date to estimate how the passage of time affects a portfolio. The scenario allows risk managers to distinguish changes in remaining maturity from the effects of intervening cash payments, rate resets and market shocks.
+\modelsection{Economic description}
+Starting from a single market snapshot, the model advances curves to a chosen horizon under specified rules. Relative quote tenors roll from the new valuation date. Dated contracts retain their absolute dates or require a specified replacement. Intervening observations can be projected from the initial market.
+\modelsection{Scope of implementation}
+The output is a deterministic scenario without an assigned probability. The user can set rules by market index and apply shocks. Before interpreting the change in present value as economic profit or loss, reconcile cash flows paid or received between the two valuation dates.
+\modelsection{Model assumptions}
+Implied forwards preserve relative prices derived from the initial market. A constant-tenor assumption preserves the shape of the curve as a function of remaining maturity. Both are scenario assumptions. Projected fixings must remain distinguishable from observed data.
+\division
+\revisionnote{\nolinkurl{ForwardMarketConfiguration}, \nolinkurl{AdvanceInTime}}{32a57a7d1b445c1809a982e68e9ef58b55e3a3fe}
+\nextpage
+\supertitle{Methodology}
+\section{Mathematical specification}
+\begin{equation}
+  D_h(T)=\frac{D_t(T)}{D_t(h)},\qquad T\geq h
+\end{equation}
+Discounting from $h$ to $T$ uses the ratio of original discount factors. For survival curves, the analogous ratio conditions on survival to $h$.
+\division
+\begin{equation}
+  F_t(h)=S_t\,\frac{D_B(t,h)}{D_Q(t,h)}
+\end{equation}
+For base currency $B$ and quote currency $Q$, the horizon spot under implied forwards follows from the original spot $S_t$ in $Q$ per unit of $B$ and both currency curves.
+\division
+\begin{equation}
+  \sigma_h^2(T)=\frac{\sigma_t^2(T)\tau(t,T)-\sigma_t^2(h)\tau(t,h)}{\tau(h,T)}
+\end{equation}
+For $T>h$, the optional forward variance rule subtracts elapsed variance at the same smile coordinate. The function $\tau$ denotes the ACT/365 year fraction.
+\modelsection{Worked example}
+A USD 100 payment is due at $T$. The original discount factors to the horizon $h$ and payment date $T$ are 0.98 and 0.93, respectively. The scenario preserves implied forward rates and applies no additional shocks.
+\begin{equation*}
+  D_h(T)=\frac{0.93}{0.98}\simeq0.948980
+\end{equation*}
+At the horizon the payment is worth approximately USD 94.8980. Discounting that amount back to the original valuation date recovers USD 93.
+\division
+\par\smallskip\hrule height .35pt\vspace{5pt}
+{\footnotesize\textit{Further reading.} D. Brigo and F. Mercurio (2006). \emph{Interest Rate Models---Theory and Practice}, 2nd ed. Springer.\par}
+\nextpage
+\supertitle{Implementation}
+\section{Inputs and data quality controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.204\linewidth}YY@{}}
+\toprule
+\textbf{Input} & \textbf{Definition and units} & \textbf{Proposed control} \\
+\midrule
+Dates & Source valuation date $t$ and target horizon $h\geq t$. & Check absolute dates, relative tenors and expired contracts. \\[3pt]
+Curves & Discount, dividend or survival factors for each market index. & Document the choice of implied forwards or constant remaining tenor. \\[3pt]
+Observations & History available at $t$ and indices that reset by $h$. & Exclude observations known only after $t$. Identify projected fixings. \\[3pt]
+Volatility & Source grid and roll rule at a comparable smile coordinate. & Check date coverage and nonnegative residual variance. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Conventions}
+The defaults preserve ratios of discount factors at fixed dates, project intervening observations and retain volatility at constant remaining tenor. The optional forward variance calculation uses ACT/365. Record the replacements for any expired dated quotes.
+\modelsection{Calculation procedure}
+\begin{enumerate}
+\item Validate the horizon and select the evolution rules. Preserve the source snapshot so that the effect of shocking either date can be examined separately.
+\item Advance the curves, spot prices and observations. Regenerate relative quotes, replace dated quotes as required and preserve the selected quote side.
+\item Rebuild the horizon market and the requested models. Reprice the portfolio and separate the effect of intervening cash flows from changes in market levels and maturity.
+\end{enumerate}
+\modelsection{Sensitivities and interpretation}
+Shocks at the source date can affect both horizon factors and the observations generated en route. Applying the same shock directly to the horizon market measures a different exposure. Record the date of the shock, its units and the dependencies rebuilt before comparing sensitivities.
+\nextpage
+\supertitle{Model review}
+\section{Limitations and mitigating controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.355\linewidth}Y@{}}
+\toprule
+\textbf{Limitation} & \textbf{Impact and proposed control} \\
+\midrule
+A deterministic path gives no loss distribution & Use stressed scenarios and joint factor simulation for tail risk assessment. \\[3pt]
+Forward variance may be negative & Check expiry order and the source grid. The implementation rejects residual variance below $-10^{-12}$. \\[3pt]
+Observations depend on the source market & Preserve their provenance so projected values cannot inadvertently replace observed history. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Implementation tests}
+The following tests passed on the source revision identified on page~1.
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/core/forwardmarket/context.rs\#L295}{projects_intervening_fixings_without_future_information}{Verifies that future observations in the source snapshot cannot leak into projected intermediate fixings.}
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/core/forwardmarket/context.rs\#L839}{forward_variance_is_an_explicit_validated_convention}{Tests the explicit choice of forward variance and the rejection of an inadmissible residual variance.}
+\modelsection{Ongoing monitoring}
+Verify the identity at a zero horizon and reconcile the implied discount ratios for each scenario. If a required fixing is missing or the source snapshot changes unexpectedly, suspend the comparison and reconstruct the scenario.
+\modelsection{Implementation references}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/core/forwardmarket/configuration.rs}{src/core/forwardmarket/configuration.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/core/forwardmarket/quotation.rs}{src/core/forwardmarket/quotation.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/core/forwardmarket/context.rs}{src/core/forwardmarket/context.rs}
+\division
+\reviewnote
+\end{document}

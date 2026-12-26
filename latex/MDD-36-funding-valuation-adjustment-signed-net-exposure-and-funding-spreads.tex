@@ -1,0 +1,100 @@
+\documentclass[12pt,a4paper]{article}
+\input{preamble}
+\newcommand{\docnumber}{MDD-36}
+\newcommand{\doctype}{Model development document}
+\newcommand{\shorttitle}{FVA}
+\hypersetup{pdftitle={MDD-36 | Funding Valuation Adjustment | Signed net exposure and funding spreads}}
+\begin{document}
+\paperheading{Funding Valuation Adjustment}{Signed net exposure and funding spreads}
+\section{Purpose and intended use}
+FVA estimates the funding cost or benefit of a netting set over its remaining life. Treasury and risk managers can assess the contribution of future funding needs, collateral terms, and changes in the funding spread over the domestic discount curve.
+\modelsection{Economic description}
+The model uses the signed portfolio value after netting and any variation margin. For positive spreads, a positive residual value incurs a funding cost and a negative residual value generates a benefit. The same spread applies to both directions within an interval.
+\modelsection{Scope of implementation}
+The engine accepts a flat annual spread, an explicit spread curve, or a funding discount curve relative to the domestic curve. A separate spread curve can supplement the funding curve. The result uses signed exposure without default probability weights or a first-to-default stopping rule.
+\modelsection{Model assumptions}
+Funding spreads and adjustment discount factors are deterministic. Positive and negative funding needs offset across equally weighted paths. Funding is symmetric, with no separate borrowing and lending curves. The model assumes funding exposure persists through the simulation horizon without survival weighting.
+\division
+\revisionnote{\nolinkurl{XvaEngine}, \nolinkurl{FvaAggregator}, \nolinkurl{FvaFactory}, \nolinkurl{FundingCurveFvaFactory}}{32a57a7d1b445c1809a982e68e9ef58b55e3a3fe}
+\nextpage
+\supertitle{Methodology}
+\section{Mathematical specification}
+\begin{equation}
+  b_k=\frac1{h_k}\ln\left(\frac{D(u_k)P_f(u_{k-1})}{D(u_{k-1})P_f(u_k)}\right)
+\end{equation}
+For successive funding dates $u_{k-1}$ and $u_k$, domestic discount factors $D$ and funding factors $P_f$ imply a continuous forward spread $b_k$ over year fraction $h_k$.
+\division
+\begin{equation}
+  f_i=b(t_i)+g_i\quad\text{or}\quad f_i=f_{\mathrm{flat}}
+\end{equation}
+The effective spread adds any explicit spread $g_i$ to the interpolated funding spread $b(t_i)$. A missing curve contributes zero. The flat spread applies only if neither curve is present.
+\division
+\begin{equation}
+  \overline V_i=\frac1M\sum_{m=1}^M V_{im}
+\end{equation}
+$V_{im}$ is the signed net value on path $m$ after any margin. Average over all $M$ paths. Both positive and negative values enter with their original signs.
+\division
+\begin{equation}
+  \mathrm{FVA}=\sum_i D_i\,f_i\,\Delta t_i\,\overline V_i
+\end{equation}
+Each interval contributes its discounted funding cost or benefit. $D_i$ is the domestic discount factor and $\Delta t_i$ is the ACT/365 year fraction.
+\modelsection{Worked example}
+Over one ACT/365 year, two equally likely paths produce residual values of USD 100,000 and USD \ensuremath{-}40,000 after margin. The annual funding spread is 50 basis points and the year-end domestic discount factor is 0.96.
+\begin{equation*}
+  \mathrm{FVA}=0.96\cdot0.005\cdot1\cdot\frac{100\,000-40\,000}{2}=144
+\end{equation*}
+The signed average funding need is USD 30,000. The undiscounted cost is USD 150 and its present value is USD 144. The negative path offsets part of the positive funding need.
+\division
+\par\smallskip\hrule height .35pt\vspace{5pt}
+{\footnotesize\textit{Further reading.} J. Gregory (2020). \emph{The xVA Challenge}, 4th ed. Wiley.\par}
+\nextpage
+\supertitle{Implementation}
+\section{Inputs and data quality controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.204\linewidth}YY@{}}
+\toprule
+\textbf{Input} & \textbf{Definition and units} & \textbf{Proposed control} \\
+\midrule
+Trades and collateral & Netting terms, currencies, margin thresholds, minimum transfer amount, and collateral remuneration. & Verify enforceability, position signs, and the treatment of posted and received margin. \\[3pt]
+Path values & Jointly simulated values in domestic currency for all trades in a netting set. & Reconcile pre-margin values, collateral movements, and residual funding needs. \\[3pt]
+Domestic curve & Initial domestic discount factors at simulation dates and funding maturities. & Check positive factors, consistent dates, and the reporting currency. \\[3pt]
+Funding terms & Funding curve identifier, explicit annual spread curve, or flat spread as a decimal. & Check source priority and exclude any duplicate funding component. \\[3pt]
+Simulation grid & Reference date, observation dates, path count, and simulation seed. & Cover the last payment, verify increasing dates, and reconcile path counts. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Conventions}
+The accrual year fraction uses ACT/365. The spread, signed value, and domestic discount factor are taken at the interval end. Derived forward spreads use the funding curve’s day-count convention. They are interpolated linearly and held flat beyond the outer nodes. An explicit spread curve retains its own interpolation.
+\modelsection{Calculation procedure}
+\begin{enumerate}
+\item Revalue outstanding payments by path and date. Net within each agreement and apply any variation margin before measuring the funding balance.
+\item If a funding curve is present, derive its forward spreads over the domestic curve and interpolate to observation dates. Apply any explicit spread curve or the applicable flat fallback.
+\item Multiply each signed interval-end balance by its spread, accrual year fraction, and discount factor. Sum across intervals and average across paths.
+\end{enumerate}
+\modelsection{Sensitivities and interpretation}
+For positive mean exposure, a wider funding spread increases cost. The engine reports sensitivity per unit of derived forward spread separately from sensitivity to explicit spread curve nodes. It does not map derived spread risk back to the original funding quotes. Pathwise rate risk holds the final discount factors fixed.
+\nextpage
+\supertitle{Model review}
+\section{Limitations and mitigating controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.355\linewidth}Y@{}}
+\toprule
+\textbf{Limitation} & \textbf{Impact and proposed control} \\
+\midrule
+A single spread applies to both borrowing and lending. & When treasury rates differ by direction, estimate the impact using separate costs and benefits. \\[3pt]
+Interval-end observations can miss funding peaks between margin dates. & Refine the simulation grid around large payments and collateral transfers and compare the resulting cost. \\[3pt]
+Funding exposure receives no survival weighting. & Assess the impact of early termination under default scenarios and check consistency with other adjustments. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Implementation tests}
+The following tests passed on the source revision identified on page~1.
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/xva/aggregator.rs\#L836}{fva_constant_npv_analytic}{Checks constant exposure against an analytical result and compares flat and curve-based spreads under unit discounting.}
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/xva/aggregator.rs\#L992}{funding_curve_time_dependent_spreads_analytic}{Checks annual costs under a dated spread curve, including interpolation to 40 basis points at year two.}
+\modelsection{Ongoing monitoring}
+At each close, reconcile funding sources and reproduce interval costs from signed balances and spreads. Compare reported sensitivities with direct spread shocks using identical paths. If differences exceed tolerance, review curve priority, units, day-count conventions, and margin cash flows.
+\modelsection{Implementation references}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/xva/engine.rs}{src/xva/engine.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/xva/aggregator.rs}{src/xva/aggregator.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/xva/visitors/exposureevaluator.rs}{src/xva/visitors/exposureevaluator.rs}
+\division
+\reviewnote
+\end{document}

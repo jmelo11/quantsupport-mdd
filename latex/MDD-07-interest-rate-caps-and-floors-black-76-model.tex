@@ -1,0 +1,99 @@
+\documentclass[12pt,a4paper]{article}
+\input{preamble}
+\newcommand{\docnumber}{MDD-07}
+\newcommand{\doctype}{Model development document}
+\newcommand{\shorttitle}{Black–76 caps and floors}
+\hypersetup{pdftitle={MDD-07 | Interest Rate Caps and Floors | Black–76 model}}
+\begin{document}
+\paperheading{Interest Rate Caps and Floors}{Black–76 model}
+\section{Purpose and intended use}
+Treasury can estimate the cost of capping interest expense on floating-rate debt or setting a minimum yield on a floating-rate asset. Present value in the reporting currency and aggregate risk by quote help assess hedge size and exposure across reset dates.
+\modelsection{Economic description}
+A cap pays the buyer when the reference rate exceeds the strike. A floor pays when it falls below the strike. Each fixing determines a separate amount proportional to the notional and the accrual year fraction for that period. The seller owes the corresponding payments. The contract does not exchange principal.
+\modelsection{Scope of implementation}
+The standard builder uses one absolute strike and a constant trade notional. Individually specified options may instead use strikes equal or proportional to the applicable rate. The model excludes barriers, early cancellation and aggregate payout limits.
+\modelsection{Model assumptions}
+Linearity of expectation allows the model to add option values regardless of dependence across periods. Each payoff depends only on its own fixing. Black–76 models the rate for each future accrual period as lognormal under its payment date forward measure.
+\division
+\revisionnote{\nolinkurl{CapFloor}}{32a57a7d1b445c1809a982e68e9ef58b55e3a3fe}
+\nextpage
+\supertitle{Methodology}
+\section{Mathematical specification}
+\begin{equation}
+  C_i=N\tau_i\max\{\eta(L_i-K_i),0\}
+\end{equation}
+The buyer’s receipt depends on fixing $L_i$, strike $K_i$, notional $N$ and coupon year fraction $\tau_i$. Set $\eta=1$ for a cap and $\eta=-1$ for a floor.
+\division
+\begin{equation}
+  d_{1i}=\frac{\ln(F_i/K_i)}{v_i}+\frac{v_i}{2},\qquad d_{2i}=d_{1i}-v_i
+\end{equation}
+$F_i$ is the projected rate. Multiply the annualized lognormal volatility by the square root of time to fixing to obtain the total standard deviation $v_i$ of the log rate.
+\division
+\begin{equation}
+  B_i=D_i\tau_i\eta\left[F_i\Phi(\eta d_{1i})-K_i\Phi(\eta d_{2i})\right]
+\end{equation}
+$B_i$ is the option value per unit of notional, using the payment discount factor $D_i$ and standard normal distribution $\Phi$. At or after fixing, use discounted intrinsic value.
+\division
+\begin{equation}
+  V=sXN\sum_{i:T_i\geq t} B_i
+\end{equation}
+Sum the options with payment dates $T_i$ on or after valuation date $t$. The sign $s$ distinguishes buyer from seller and $X$ converts the value to the reporting currency.
+\modelsection{Worked example}
+A long USD 1,000,000 cap has a 4\% strike and two accrual year fractions of 0.25. Today’s fixing is projected at 5\%. The second rate fixes in 0.25 years with a 4\% forward and 20\% Black volatility. Payment discount factors are 0.99 and 0.975.
+\begin{equation*}
+  V=2\,475+9\,750\left[2\Phi(0.05)-1\right]\approx2\,863.81
+\end{equation*}
+The first receipt is worth USD 2,475. The second option contributes USD 388.81 and accounts for all volatility exposure. The cap is worth USD 2,863.81.
+\division
+\par\smallskip\hrule height .35pt\vspace{5pt}
+{\footnotesize\textit{Further reading.} F. Black (1976). The pricing of commodity contracts. \emph{Journal of Financial Economics}, 3, 167--179.\par}
+\nextpage
+\supertitle{Implementation}
+\section{Inputs and data quality controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.204\linewidth}YY@{}}
+\toprule
+\textbf{Input} & \textbf{Definition and units} & \textbf{Proposed control} \\
+\midrule
+Position and strike & Notional in the contract currency, position direction, cap or floor and strike as a decimal. & Reconcile notional and the contractual strike with the trade confirmation. \\[3pt]
+Contract schedule & Start, maturity, reset frequency, calendar and coupon day-count convention. & Check each period, including any first-period exclusion, fixing lag or payment delay. \\[3pt]
+Fixings, curves and FX & Published annual rates, projection and discount factors, and spot FX if required. & Reconcile fixings for unpaid coupons and check coverage through the last payment. \\[3pt]
+Black surface & Annualized lognormal volatility for each caplet or floorlet by strike and fixing date. & Distinguish individual option volatilities from flat volatility quotes for entire caps. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Conventions}
+By default, the builder generates quarterly periods backward from maturity without holiday adjustments. Each fixing falls at accrual start and payment at accrual end. The index day count governs rate projection and time to fixing. The coupon day count sets the accrual year fraction. Payments due today are included.
+\modelsection{Calculation procedure}
+\begin{enumerate}
+\item Create one option for each pair of consecutive dates and check the first covered period. Exclude earlier payments and collect required fixings for the outstanding options.
+\item Resolve each rate and strike. For each future fixing, query the index surface at that date and strike. Calculate the discounted option value using the coupon year fraction.
+\item Multiply each unit value by the signed trade notional, sum the results and convert to the reporting currency. Aggregate derivatives by market quote.
+\end{enumerate}
+\modelsection{Sensitivities and interpretation}
+The model differentiates total value in reporting currency per unit of each quote. Surface vega sums the contributions of all periods exposed to each volatility node. Resolved strikes stay fixed during differentiation. An observed fixing removes volatility risk for that coupon, while discount and any FX exposure can remain.
+\nextpage
+\supertitle{Model review}
+\section{Limitations and mitigating controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.355\linewidth}Y@{}}
+\toprule
+\textbf{Limitation} & \textbf{Impact and proposed control} \\
+\midrule
+The standard schedule fixes at accrual start and pays at accrual end. & Contractual lags can change value and risk. Verify each fixing and payment date before selecting this schedule. \\[3pt]
+The surface must describe individual caplets or floorlets. & Using whole-cap volatility can bias period premiums. Strip individual volatilities and reprice the quoted caps. \\[3pt]
+The lognormal formula requires positive forwards and strikes for each future period. & A single invalid period can compromise the strip. Check every period for domain and volatility coverage before pricing. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Implementation tests}
+The following tests passed on the source revision identified on page~1.
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/rates/closedformblackcappricer.rs\#L105}{quarterly_cap_and_floor_match_discounted_black_payoffs}{Compares total premium and vega for a quarterly cap and floor with the sums of individual Black option results.}
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/rates/closedformblackcappricer.rs\#L153}{quarterly_cap_curve_risk_matches_central_difference}{Compares quarterly cap sensitivity to a flat curve rate with a central difference from full repricing.}
+\modelsection{Ongoing monitoring}
+At each cutoff, reconcile the strip with its individual options and check cap–floor parity for identical terms. If a residual exceeds the approved tolerance, identify the affected period and verify its fixing, strike and volatility inputs before releasing the value.
+\modelsection{Implementation references}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/instruments/rates/makecapfloor.rs}{src/instruments/rates/makecapfloor.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/rates/optionlet.rs}{src/pricers/rates/optionlet.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/rates/closedformblackcappricer.rs}{src/pricers/rates/closedformblackcappricer.rs}
+\division
+\reviewnote
+\end{document}

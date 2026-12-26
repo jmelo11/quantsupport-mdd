@@ -1,0 +1,100 @@
+\documentclass[12pt,a4paper]{article}
+\input{preamble}
+\newcommand{\docnumber}{MDD-15}
+\newcommand{\doctype}{Model development document}
+\newcommand{\shorttitle}{CVA and CS01}
+\hypersetup{pdftitle={MDD-15 | Credit Valuation Adjustment | Counterparty exposure and default probabilities}}
+\begin{document}
+\paperheading{Credit Valuation Adjustment}{Counterparty exposure and default probabilities}
+\section{Purpose and intended use}
+Counterparty risk managers can estimate future exposure and the credit valuation adjustment (CVA) for each netting set. CVA measures the discounted expected loss from counterparty default. CS01 measures the change in CVA for a one-basis-point increase in an individual par CDS spread.
+\modelsection{Economic description}
+Outstanding payments under an enforceable agreement are valued and netted in a common currency. When variation margin applies, the model accrues interest on existing collateral and calculates a transfer using each party’s threshold and the minimum transfer amount. CVA uses the remaining exposure after that transfer.
+\modelsection{Scope of implementation}
+The model computes unilateral CVA. For calibrated credit curves, the user can request CS01 by CDS maturity. Exposure profiles in the valuation cube are measured before margin. These measures do not determine regulatory capital.
+\modelsection{Model assumptions}
+Default probabilities are deterministic and independent of exposure. With a flat spread, the hazard rate equals the spread divided by loss given default. The unilateral calculation assumes that the institution survives and does not model which party defaults first.
+\division
+\revisionnote{\nolinkurl{XvaEngine}, \nolinkurl{NpvCube}, \nolinkurl{CvaAggregator}, \nolinkurl{CdsSpreadSensitivity}}{32a57a7d1b445c1809a982e68e9ef58b55e3a3fe}
+\nextpage
+\supertitle{Methodology}
+\section{Mathematical specification}
+\begin{equation}
+  V_{im}=U_{im}-C_{im},\qquad \mathrm{EE}_i=\frac1M\sum_{m=1}^M\max(V_{im},0)
+\end{equation}
+For path $m$ and date $i$, subtract signed collateral $C_{im}$ from net value $U_{im}$. Expected exposure averages the positive part over all $M$ paths, including zero contributions.
+\division
+\begin{equation}
+  q_i^c=S_c(t_{i-1})-S_c(t_i),\qquad S_c(t)=e^{-st/(1-R_c)}\ \text{(flat spread)}
+\end{equation}
+The decline in survival gives interval default probability $q_i^c$. With flat annual spread $s$ and recovery $R_c$, survival decays exponentially over time $t$ in years.
+\division
+\begin{equation}
+  \mathrm{CVA}=(1-R_c)\sum_i D_i\,q_i^c\,\mathrm{EE}_i
+\end{equation}
+The loss combines expected exposure $\mathrm{EE}_i$, domestic discount factor $D_i$, interval default probability, and loss given counterparty default.
+\division
+\begin{equation}
+  \mathrm{CS01}_j=10^{-4}\sum_k\frac{\partial\mathrm{CVA}}{\partial S_k}\frac{\partial S_k}{\partial s_j}
+\end{equation}
+Each par CDS spread $s_j$ in decimal units can affect several survival nodes $S_k$. The calibration Jacobian maps survival sensitivities to the CVA change per basis point of spread $j$.
+\modelsection{Worked example}
+Over one year, two equally likely paths produce post-margin values of USD 100,000 and USD \ensuremath{-}40,000 at year-end. The discount factor is 0.96. Counterparty survival falls from 100\% to 98\% and recovery is 40\%.
+\begin{equation*}
+  \mathrm{CVA}=0.60\cdot0.96\cdot0.02\cdot\frac{100\,000+0}{2}=576
+\end{equation*}
+CVA is USD 576. The negative path contributes zero to expected positive exposure. Both paths count in the denominator, so expected positive exposure is USD 50,000.
+\division
+\par\smallskip\hrule height .35pt\vspace{5pt}
+{\footnotesize\textit{Further reading.} J. Gregory (2020). \emph{The xVA Challenge}, 4th ed. Wiley.\par}
+\nextpage
+\supertitle{Implementation}
+\section{Inputs and data quality controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.204\linewidth}YY@{}}
+\toprule
+\textbf{Input} & \textbf{Definition and units} & \textbf{Proposed control} \\
+\midrule
+Trades and netting & Cash flows, signs, currencies, and netting set under the agreements and legal opinion. & Confirm enforceability of netting and reconcile outstanding trades. \\[3pt]
+Collateral & Currency, remuneration index, thresholds, and minimum transfer amount in the collateral agreement. & Verify nonnegative terms, currency, and whether variation margin applies. \\[3pt]
+Credit & Counterparty survival probabilities or annual spread and assumed recovery. & Require nonincreasing survival probabilities and recovery below one. \\[3pt]
+CDS calibration & Par CDS spreads by maturity and derivatives of survival probabilities with respect to those spreads. & Verify quote units, maturity order, and complete calibration matrix coverage. \\[3pt]
+Scenarios and discounting & Joint paths, observation dates, and initial domestic discount factors. & Check seeds, coverage to the last payment, and alignment of dates and factors. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Conventions}
+Valuation excludes payments due on each observation date. The cube averages positive and negative values separately across paths and retains the negative sign. CVA uses exposure at the end of each default interval. Survival probabilities are interpolated in logarithms with the last hazard rate extended beyond the final node.
+\modelsection{Calculation procedure}
+\begin{enumerate}
+\item Resolve past fixings, simulate the market to the final payment, and aggregate outstanding cash flow values by netting set, date, and path.
+\item Save the pre-margin cube. If applicable, convert to collateral currency, accrue interest, transfer margin when the minimum is met, and convert the residual exposure back.
+\item Average discounted losses across paths. For CS01, project all survival derivatives through the calibration matrix and scale the result to one basis point.
+\end{enumerate}
+\modelsection{Sensitivities and interpretation}
+Positive CS01 means a higher loss for a one-basis-point spread increase at fixed exposure, recovery, discounting, and funding. Pathwise rate sensitivities exclude the derivative of the final adjustment discount factors. Sensitivity to a survival probability is distinct from sensitivity to a quoted CDS spread.
+\nextpage
+\supertitle{Model review}
+\section{Limitations and mitigating controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.355\linewidth}Y@{}}
+\toprule
+\textbf{Limitation} & \textbf{Impact and proposed control} \\
+\midrule
+Independence between credit and exposure excludes wrong-way risk. & Losses can be understated in adverse markets. Stress counterparty credit and the relevant market factors jointly. \\[3pt]
+Margin transfers occur on the simulated date without settlement delays or disputes. & Estimate additional exposure during the margin period of risk and review agreements with long operational delays. \\[3pt]
+A flat spread provides no maturity-specific CDS quotes. & Missing CS01 does not imply zero risk. Require a calibrated curve and complete Jacobian before hedging by maturity. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Implementation tests}
+The following tests passed on the source revision identified on page~1.
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/xva/aggregator.rs\#L800}{cva_and_dva_use_opposite_sides_of_exposure}{Checks that CVA vanishes for negative exposures and matches the corresponding own-credit benefit for opposite exposures under identical credit assumptions.}
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/xva/engine.rs\#L1711}{cs01_projection_uses_all_survival_nodes_and_requires_every_bucket}{Checks CS01 for two spreads with cross-dependencies and rejects missing derivatives or calibration data.}
+\modelsection{Ongoing monitoring}
+At each close, reconcile the valuation cube to the portfolio and reconstruct post-margin CVA. Check CS01 by recalibrating after symmetric spread shocks on identical paths. If the discrepancy exceeds the approved tolerance, review nodes, signs, and units before hedging.
+\modelsection{Implementation references}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/xva/engine.rs}{src/xva/engine.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/xva/aggregator.rs}{src/xva/aggregator.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/xva/visitors/exposureevaluator.rs}{src/xva/visitors/exposureevaluator.rs}
+\division
+\reviewnote
+\end{document}

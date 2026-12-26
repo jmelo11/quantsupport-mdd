@@ -1,0 +1,100 @@
+\documentclass[12pt,a4paper]{article}
+\input{preamble}
+\newcommand{\docnumber}{MDD-04}
+\newcommand{\doctype}{Model development document}
+\newcommand{\shorttitle}{Basis swap}
+\hypersetup{pdftitle={MDD-04 | Basis Swap | Dual-index projection and discounting}}
+\begin{document}
+\paperheading{Basis Swap}{Dual-index projection and discounting}
+\section{Purpose and intended use}
+Asset and liability managers can measure the cost of switching between two floating indexes in the same currency. The model calculates net value in the reporting currency, the par spread on the selected leg and the risk attributable to each curve.
+\modelsection{Economic description}
+One party pays interest linked to one index and receives interest linked to another. Each leg can have a different spread, accrual year fraction and payment frequency. The choice of pay and receive indexes determines the direction of the trade. Principal flows on the two legs offset when amounts, dates and discount factors match.
+\modelsection{Scope of implementation}
+The contract covers one currency and uses one observed or projected rate per coupon. Selecting an overnight index in the basis swap builder does not activate daily compounding. Cross-currency swaps require a separate treatment.
+\modelsection{Model assumptions}
+Each projection curve represents the term structure of its own index. The difference between the two rates may vary by tenor. Spreads enter each coupon linearly and the collateral agreement determines the applicable discounting policy.
+\division
+\revisionnote{\nolinkurl{BasisSwap}}{32a57a7d1b445c1809a982e68e9ef58b55e3a3fe}
+\nextpage
+\supertitle{Methodology}
+\section{Mathematical specification}
+\begin{equation}
+  F_{\ell j}=\frac{P_\ell(S_j)/P_\ell(E_j)-1}{\delta_{\ell j}}
+\end{equation}
+For simple interest, the projection curve $P_\ell$ and the index year fraction $\delta_{\ell j}$ determine the annual rate for period $j$. A required historical fixing replaces the projected rate.
+\division
+\begin{equation}
+  B_\ell=\sum_j N_jD_j\beta_{\ell j}(L_{\ell j}+b_\ell)
+\end{equation}
+$B_\ell$ is the present value of outstanding coupons before applying the leg direction. $L_{\ell j}$ is the observed or projected rate, $b_\ell$ the spread and $\beta_{\ell j}$ the coupon year fraction.
+\division
+\begin{equation}
+  V=B_{\mathrm{rec}}-B_{\mathrm{pay}}+V_N
+\end{equation}
+Subtract the pay leg from the receive leg in the contract currency. $V_N$ includes the signed present value of any initial principal flows and repayments.
+\division
+\begin{equation}
+  b^*_{\mathrm{pay}}=b_{\mathrm{pay}}+\frac{V}{\sum_j N_jD_j\beta_{\mathrm{pay},j}}
+\end{equation}
+A positive initial value allows a larger common spread on the pay leg. Dividing $V$ by the pay-leg annuity gives the spread adjustment that sets the swap value to zero.
+\modelsection{Worked example}
+A USD 10,000,000 swap has one 90-day payment remaining. Both legs use ACT/360 and a discount factor of 0.99. The holder receives 4.30\% and pays 4.00\% plus 10 basis points. Principal flows offset and the reporting currency is USD.
+\begin{equation*}
+  V=10\,000\,000\frac{90}{360}\,0.99(0.043-0.041)=4\,950
+\end{equation*}
+A net spread of 20 basis points gives a positive value of USD 4,950. The par spread on the pay leg is 30 basis points over its index.
+\division
+\par\smallskip\hrule height .35pt\vspace{5pt}
+{\footnotesize\textit{Further reading.} D. Brigo and F. Mercurio (2006). \emph{Interest Rate Models---Theory and Practice}, 2nd ed. Springer.\par}
+\nextpage
+\supertitle{Implementation}
+\section{Inputs and data quality controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.204\linewidth}YY@{}}
+\toprule
+\textbf{Input} & \textbf{Definition and units} & \textbf{Proposed control} \\
+\midrule
+Notional and currency & Common notional in the currency of both legs, as stated in the confirmation. & Check both index currencies and reconcile principal amounts and dates. \\[3pt]
+Indexes and spreads & Pay and receive indexes, tenors and annual spreads in decimal units. & Identify which leg carries the quoted basis and convert basis points to a decimal. \\[3pt]
+Schedules & Contractual start, maturity, frequencies, day counts and business day rules for each leg. & Reconcile coupon counts and accrual year fractions separately for each tenor. \\[3pt]
+Projection and fixings & Projection factors for each index and published historical rates by date in decimal units. & Match indexes to curves and fixing series. Check coverage through maturity. \\[3pt]
+Discounting and FX & Discount curve under the collateral agreement and spot FX if the reporting currency differs. & Confirm that the policy selects an unambiguous discount curve for each leg. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Conventions}
+The first leg, indexed zero, pays. The second receives. Both default to quarterly payments and zero spreads. For a trade built from a basis quote, the first index carries the quoted spread on the pay leg and the second is received. Historical fixings apply to observations before the valuation date when enabled.
+\modelsection{Calculation procedure}
+\begin{enumerate}
+\item Build the two schedules and assign each leg its index, direction, spread and day-count convention. Check initial and final principal flows.
+\item Retrieve required historical fixings and project the remaining rates from each index curve. Apply the index compounding convention and the coupon day count separately.
+\item Discount under the assigned policy, apply leg signs and sum. To solve for a par spread, leave the other leg and all principal flows unchanged.
+\end{enumerate}
+\modelsection{Sensitivities and interpretation}
+Quote sensitivities are in reporting currency per unit of each market quote. With discount factors fixed, a higher received rate increases value and a higher paid rate reduces it. One quote may affect both curves through calibration dependencies. To assess the combined effect, perturb the source quote and recalibrate the dependent curves.
+\nextpage
+\supertitle{Model review}
+\section{Limitations and mitigating controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.355\linewidth}Y@{}}
+\toprule
+\textbf{Limitation} & \textbf{Impact and proposed control} \\
+\midrule
+The pay and receive indexes determine trade direction. & Changing only the position flag does not reverse the legs. Reconcile each cash flow with the confirmation. \\[3pt]
+The default quarterly frequency may differ from the index tenor. & The model may project over incorrect periods. Set both frequencies explicitly and check the period end dates. \\[3pt]
+Two projection curves in one currency can make discounting ambiguous. & Valuation may fail. Assign a collateral policy and verify the discounting applied to each leg. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Implementation tests}
+The following tests passed on the source revision identified on page~1.
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/instruments/rates/makebasisswap.rs\#L395}{test_build_basis_swap_success}{Checks currency, SOFR on the pay leg, three-month Term SOFR on the receive leg and cash flows on both legs.}
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/rates/bootstrapping/multicurvebootstrapper.rs\#L1283}{bootstrap_basis_swap_two_curves}{Builds two curves using a basis quote and checks that a Term SOFR discount factor lies between zero and one in this case.}
+\modelsection{Ongoing monitoring}
+At each cutoff, compare the par spread and value of a sample with independent calculations by leg. If value per unit of notional, spread differences in basis points or recalibrated sensitivities breach approved tolerances, review index ordering and curve dependencies.
+\modelsection{Implementation references}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/instruments/rates/makebasisswap.rs}{src/instruments/rates/makebasisswap.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/quotes/quote.rs}{src/quotes/quote.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/cashflows/discountedcashflowpricer.rs}{src/pricers/cashflows/discountedcashflowpricer.rs}
+\division
+\reviewnote
+\end{document}

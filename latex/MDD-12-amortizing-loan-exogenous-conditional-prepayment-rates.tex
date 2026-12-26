@@ -1,0 +1,100 @@
+\documentclass[12pt,a4paper]{article}
+\input{preamble}
+\newcommand{\docnumber}{MDD-12}
+\newcommand{\doctype}{Model development document}
+\newcommand{\shorttitle}{Loan \textperiodcentered{} Exogenous CPR}
+\hypersetup{pdftitle={MDD-12 | Amortizing Loan | Exogenous conditional prepayment rates}}
+\begin{document}
+\paperheading{Amortizing Loan}{Exogenous conditional prepayment rates}
+\section{Purpose and intended use}
+The lender can estimate the present value of receipts and the timing of unscheduled principal repayments. Treasury can assess how alternative prepayment assumptions affect interest income and portfolio life. Risk managers can compare prepayment and credit scenarios.
+\modelsection{Economic description}
+The borrower pays interest on outstanding principal and repays principal under a bullet, level-payment, balloon, or custom schedule. Prepayment reduces the balance available for subsequent payments. On default, the lender recovers a fraction of the opening balance for the period.
+\modelsection{Scope of implementation}
+The model values receipts strictly after valuation. The initial advance appears in historical reporting but carries no present value in this calculation. The annual conditional prepayment rate (CPR) is fixed or specified by effective date. A credit curve is optional. Refinancing-dependent prepayment is covered separately.
+\modelsection{Model assumptions}
+Prepayment applies after scheduled principal repayment. The model multiplies the fraction remaining after prepayment by credit survival without further dependence between the two events. Recovery is payable on the scheduled payment date. Without a credit curve the model assumes full survival.
+\division
+\revisionnote{\nolinkurl{Loan}, \nolinkurl{LoanTrade}, \nolinkurl{LoanPricer}, \nolinkurl{PrepaymentModelConfiguration}}{32a57a7d1b445c1809a982e68e9ef58b55e3a3fe}
+\nextpage
+\supertitle{Methodology}
+\section{Mathematical specification}
+\begin{equation}
+  c_i=\begin{cases}0 & a_i<d_1,\\ c(d_k)&d_k\le a_i<d_{k+1},\end{cases}\qquad d_{n+1}=+\infty
+\end{equation}
+A constant CPR applies to every period. For a schedule of $n$ effective dates $d_k$, use the rate in force at period start $a_i$. The last rate remains in force indefinitely.
+\division
+\begin{equation}
+  p_i=1-(1-c_i)^{h_i},\qquad Q_i=Q_{i-1}(1-p_i)
+\end{equation}
+The annual CPR implies a conditional prepayment probability $p_i$ over $h_i$ years. The fraction $Q_i$ remaining after cumulative prepayments starts at one at origination.
+\division
+\begin{equation}
+  F_i=Q_{i-1}S_i\left[B_i r_i\delta_i+A_i+(B_i-A_i)p_i\right]
+\end{equation}
+Interest on opening principal $B_i$, scheduled principal $A_i$, and prepayment of the remainder are weighted by prior retention $Q_{i-1}$ and credit survival $S_i$ to the payment date.
+\division
+\begin{equation}
+  V_t=\sum_{T_i>t}\frac{D(T_i)}{D(t)}\left[F_i+Q_{i-1}R B_i(S_{i-1}-S_i)\right]
+\end{equation}
+On default in the interval, the lender recovers a fraction $R$ of opening principal. The ratio of discount factors brings both expected receipts to the valuation date.
+\modelsection{Worked example}
+A EUR 100,000 loan repays EUR 1,000 of scheduled principal at the end of the first full month. Assume a constant annual CPR of 12\%, no defaults, and no prior prepayments. Calculate expected unscheduled principal before discounting.
+\begin{equation*}
+  \mathrm{Prepayment}_1=(100\,000-1\,000)(1-0.88^{1/12})\simeq1\,049.03
+\end{equation*}
+The monthly conditional prepayment probability is 1.0596\%. After both principal payments, the expected balance that continues to earn interest is EUR 97,950.97.
+\division
+\par\smallskip\hrule height .35pt\vspace{5pt}
+{\footnotesize\textit{Further reading.} B. Tuckman and A. Serrat (2011). \emph{Fixed Income Securities}, 3rd ed. Wiley.\par}
+\nextpage
+\supertitle{Implementation}
+\section{Inputs and data quality controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.204\linewidth}YY@{}}
+\toprule
+\textbf{Input} & \textbf{Definition and units} & \textbf{Proposed control} \\
+\midrule
+Loan terms & Principal in loan currency, dates, installments, coupon rates, and residual balance. & Reconcile the amortization schedule and outstanding principal to the loan ledger. \\[3pt]
+Prepayment & Annual CPR as a decimal, supplied as a constant or a schedule of effective dates and rates. & Require strictly increasing dates and rates between zero and one inclusive. \\[3pt]
+Coupon rates & Published fixings and projection curves for floating coupons, with annual rates in decimals. & Verify each index tenor and the availability of fixings from origination. \\[3pt]
+Credit & Cumulative survival probabilities from the credit curve and the loan recovery rate. & Check borrower identity, nonincreasing survival probabilities, and recovery bounds. \\[3pt]
+Discounting & Discount factors selected by the loan policy and exchange rate into the reporting currency. & Verify currency, date coverage, and the discount factor at valuation. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Conventions}
+The prepayment year fraction is one twelfth when advancing the start date by one month gives the end date. Other periods use ACT/365. The coupon may use a different day-count convention. Future credit survival is conditional on survival to the valuation date.
+\modelsection{Calculation procedure}
+\begin{enumerate}
+\item Reconstruct the schedule from origination using the required fixings. For level-payment loans, recalculate the installment at each reset using the remaining accrual year fractions.
+\item Calculate scheduled principal and the residual balance. Select the applicable CPR, verify the conditional probability, and update the fraction remaining after prepayment.
+\item Discount future receipts, apply the position sign, and convert to the reporting currency. Report scheduled amounts, prepayments, and recoveries separately.
+\end{enumerate}
+\modelsection{Sensitivities and interpretation}
+Automatic differentiation propagates market changes through installments, balances, credit survival, and discounting. The supplied CPR remains fixed. Each derivative measures the change in value per unit of the relevant input. Assess prepayment risk separately by varying the CPR and recomputing cash flows.
+\nextpage
+\supertitle{Model review}
+\section{Limitations and mitigating controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.355\linewidth}Y@{}}
+\toprule
+\textbf{Limitation} & \textbf{Impact and proposed control} \\
+\midrule
+The model reconstructs expected prepayments from origination, including elapsed periods. & The resulting balance may differ from actual principal. Reconcile realized repayments and rebuild the position if the difference is material. \\[3pt]
+An exogenous CPR does not respond automatically to refinancing incentives. & It may miss seasonality and borrower selection. Compare realized prepayments by cohort, loan age, and rate type. \\[3pt]
+Recovery applies to opening principal without a further collection delay. & Legal delays may reduce present value. Estimate the impact of deferred recoveries by portfolio segment. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Implementation tests}
+The following tests passed on the source revision identified on page~1.
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/fixedincome/loanpricer.rs\#L2994}{seasoned_prepayment_replays_origination_and_report_window_does_not_change_value}{Checks the expected balance after one year at a 12\% CPR and verifies that filtering the reported cash flows leaves value unchanged.}
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/models/prepaymentmodelconfiguration.rs\#L155}{dated_cpr_uses_interval_start_and_validates_dates}{Checks that the rate effective at the start of the period applies and rejects duplicate effective dates and nonfinite rates.}
+\modelsection{Ongoing monitoring}
+Each month, compare actual and expected prepayments by cohort relative to eligible balances. Track cumulative bias and valuation impact. If deviations exceed the approved range, reconcile balances and fixings, reestimate CPRs, and test them on a separate period.
+\modelsection{Implementation references}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/fixedincome/loanpricer.rs}{src/pricers/fixedincome/loanpricer.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/models/prepaymentmodelconfiguration.rs}{src/models/prepaymentmodelconfiguration.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/instruments/fixedincome/loanrepaymentstructure.rs}{src/instruments/fixedincome/loanrepaymentstructure.rs}
+\division
+\reviewnote
+\end{document}

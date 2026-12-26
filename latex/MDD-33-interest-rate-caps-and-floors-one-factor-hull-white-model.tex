@@ -1,0 +1,100 @@
+\documentclass[12pt,a4paper]{article}
+\input{preamble}
+\newcommand{\docnumber}{MDD-33}
+\newcommand{\doctype}{Model development document}
+\newcommand{\shorttitle}{Hull–White caps and floors}
+\hypersetup{pdftitle={MDD-33 | Interest Rate Caps and Floors | One-factor Hull–White model}}
+\begin{document}
+\paperheading{Interest Rate Caps and Floors}{One-factor Hull–White model}
+\section{Purpose and intended use}
+Treasury can price a cap on floating borrowing costs or a floor on floating income under a common short-rate model. The calculation measures the total position value in the reporting currency and the combined curve and FX exposures of all outstanding periods.
+\modelsection{Economic description}
+A cap or floor consists of a series of single-period options. A cap pays when a fixing exceeds its strike and a floor pays when it falls below the strike. Each payment equals the positive rate difference times the notional and the coupon year fraction. The option writer pays the amounts owed. No principal changes hands.
+\modelsection{Scope of implementation}
+The model sums caplet or floorlet values over the outstanding schedule. One pair of constant short-rate parameters applies to the whole strip. The standard builder uses one absolute strike and a common trade notional. Aggregate payoff limits and early termination are outside scope.
+\modelsection{Model assumptions}
+Each future rate option replicates a bond option under a one-factor Gaussian short-rate model with simple rates, one curve and no lags. The expectation of the sum equals the sum of expectations. The method therefore requires no independence assumption across fixing dates.
+\division
+\revisionnote{\nolinkurl{CapFloor}}{32a57a7d1b445c1809a982e68e9ef58b55e3a3fe}
+\nextpage
+\supertitle{Methodology}
+\section{Mathematical specification}
+\begin{equation}
+  g_i=1+K_i\tau_i,\qquad B_i=\frac{1-e^{-a(S_i-T_i)}}{a}
+\end{equation}
+For period $i$, $T_i$ and $S_i$ are times to accrual start and payment. The index year fraction $\tau_i$ sets the repayment factor $g_i$. Mean reversion $a$ determines the bond loading $B_i$.
+\division
+\begin{equation}
+  v_i=\sigma_r B_i\sqrt{\frac{1-e^{-2aT_i}}{2a}},\quad d_{1i,2i}=\frac{\ln[g_iP(S_i)/P(T_i)]}{v_i}\pm\frac{v_i}{2}
+\end{equation}
+The common short-rate volatility $\sigma_r$ gives a different total bond volatility $v_i$ at each expiry. Use the plus sign for $d_{1i}$ and the minus sign for $d_{2i}$. $P$ denotes projection factors.
+\division
+\begin{equation}
+  U_i=\eta\frac{\beta_i}{\tau_i}\left[P(T_i)\Phi(-\eta d_{2i})-g_iP(S_i)\Phi(-\eta d_{1i})\right]
+\end{equation}
+For each future option, use $\eta=1$ for a cap and $\eta=-1$ for a floor. The coupon year fraction $\beta_i$ scales the unit value $U_i$. $\Phi$ denotes the standard normal cumulative distribution.
+\division
+\begin{equation}
+  V=sXN\sum_{i\ \mathrm{unpaid}} U_i\frac{D(S_i)}{P(S_i)}
+\end{equation}
+Sum unpaid unit values after applying the payment curve ratio $D/P$. For a fixed coupon, $U_i$ is intrinsic value discounted on $P$. Apply sign $s$, FX rate $X$ and notional $N$.
+\modelsection{Worked example}
+A long USD 1,000,000 floor at 4\% has two periods of 0.25 years starting in 1 and 1.25 years. One curve gives a factor of 0.96 at year 1, divided by 1.01 each quarter thereafter. Annual mean reversion is 0.10 and short-rate volatility is 0.01 per square root of a year.
+\begin{equation*}
+  V=10^6\sum_{i=0}^{1}\frac{0.96}{1.01^i}\left[2\Phi(v_i/2)-1\right]\approx1\,884.82
+\end{equation*}
+Both forwards equal the strike. The floorlets are worth USD 900.22 and USD 984.60. Summing their unrounded premiums gives a floor value of USD 1,884.82.
+\division
+\par\smallskip\hrule height .35pt\vspace{5pt}
+{\footnotesize\textit{Further reading.} J. Hull and A. White (1990). Pricing interest-rate-derivative securities. \emph{The Review of Financial Studies}, 3(4), 573--592.\par}
+\nextpage
+\supertitle{Implementation}
+\section{Inputs and data quality controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.204\linewidth}YY@{}}
+\toprule
+\textbf{Input} & \textbf{Definition and units} & \textbf{Proposed control} \\
+\midrule
+Position & Cap or floor, long or short side, notional in contract currency and strike rate in decimals. & Check trade size, strike and whether the first accrual period is covered. \\[3pt]
+Coupon schedule & Accrual intervals, fixing and payment dates, calendar and coupon day-count convention. & Compare each period with the confirmation and identify any stubs or settlement lags. \\[3pt]
+Index and fixings & Index rate convention, historical observations and projection factors for all periods. & Reconcile earlier fixings for unpaid coupons and check the last projection date. \\[3pt]
+Short-rate parameters & Common annual mean reversion and absolute short-rate volatility per square root of a year. & Verify finite values, positive mean reversion and nonnegative volatility across maturities. \\[3pt]
+Payment curves and FX & Payment discount factors under the collateral policy and spot FX for reporting. & Check factor positivity, date coverage and currency pair direction. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Conventions}
+By default, the builder generates quarterly periods backward from maturity. Fixing occurs at accrual start and payment at accrual end. Payments due today remain in value. For each future period, the index day count determines model times and the index year fraction. A coupon day-count override changes the payoff scale.
+\modelsection{Calculation procedure}
+\begin{enumerate}
+\item Generate one rate option per covered period. Exclude earlier payments. Use published rates for past fixings when enabled and project today’s fixing under the index convention.
+\item Discount intrinsic value for fixings through today or zero volatility. For later fixings, price bond puts for a cap or bond calls for a floor, using each period’s dates and strike.
+\item Adjust for the payment curve where applicable. Sum signed values across all periods, convert to the reporting currency and aggregate sensitivities by market quote.
+\end{enumerate}
+\modelsection{Sensitivities and interpretation}
+The model differentiates the aggregate value in reporting currency per unit of each curve or FX quote. It holds resolved strikes and both model parameters fixed. Selling reverses the signs of value and risk. The result excludes the effect of refitting the common parameters. Reprice the entire strip under alternative parameters to assess that exposure.
+\nextpage
+\supertitle{Model review}
+\section{Limitations and mitigating controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.355\linewidth}Y@{}}
+\toprule
+\textbf{Limitation} & \textbf{Impact and proposed control} \\
+\midrule
+A single volatility and mean reversion apply to every expiry. & The model can miss the observed term structure. Compare model and market premiums by maturity before setting usage limits. \\[3pt]
+The standard schedule aligns fixing and payment with the accrual boundaries. & Contractual lags can change the replication. Reconcile all dates and quantify the effect of any mismatch. \\[3pt]
+Separate discounting uses a deterministic factor ratio for each payment. & The adjustment omits basis volatility. Compare full strip values with an independent multicurve model under stressed basis scenarios. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Implementation tests}
+The following tests passed on the source revision identified on page~1.
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/rates/closedformhullwhitecappricer.rs\#L98}{quarterly_cap_and_floor_match_sums_of_hull_white_bond_options}{Checks quarterly cap and floor premiums against sums of individual Hull–White bond option values.}
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/rates/closedformhullwhitecappricer.rs\#L140}{quarterly_cap_curve_risk_matches_central_difference}{Checks the aggregate sensitivity of a quarterly cap against a central difference from full curve repricing.}
+\modelsection{Ongoing monitoring}
+At each close, compare the total premium with the sum of independently valued periods and test cap–floor parity under matching terms. If an error exceeds tolerance, identify the affected expiry and review the schedule, curve ratios and common parameter fit.
+\modelsection{Implementation references}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/rates/optionlet.rs}{src/pricers/rates/optionlet.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/rates/closedformhullwhitecapletpricer.rs}{src/pricers/rates/closedformhullwhitecapletpricer.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/rates/closedformhullwhitecappricer.rs}{src/pricers/rates/closedformhullwhitecappricer.rs}
+\division
+\reviewnote
+\end{document}

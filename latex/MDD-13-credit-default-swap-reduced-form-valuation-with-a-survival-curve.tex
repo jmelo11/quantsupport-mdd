@@ -1,0 +1,100 @@
+\documentclass[12pt,a4paper]{article}
+\input{preamble}
+\newcommand{\docnumber}{MDD-13}
+\newcommand{\doctype}{Model development document}
+\newcommand{\shorttitle}{Credit default swap}
+\hypersetup{pdftitle={MDD-13 | Credit Default Swap | Reduced-form valuation with a survival curve}}
+\begin{document}
+\paperheading{Credit Default Swap}{Reduced-form valuation with a survival curve}
+\section{Purpose and intended use}
+The credit desk can value protection on a reference entity and determine the annual par spread that equalizes the present values of both legs. Risk managers can estimate how changes in the CDS quotes used to calibrate the credit curve affect position value.
+\modelsection{Economic description}
+The protection buyer pays a periodic premium on the notional while the reference entity survives. Upon a covered default, the buyer receives the unrecovered portion of notional and owes premium accrued to default. The seller holds the opposite position. Protection applies only during the contractual coverage period.
+\modelsection{Scope of implementation}
+The model values a single-name CDS with running premiums and fixed recovery. It calculates present value, par spread, and sensitivities. It excludes a separate upfront payment, a recovery auction, and the risk that the protection seller defaults.
+\modelsection{Model assumptions}
+Discount factors and survival probabilities are deterministic. The model discounts protection to the end of the default period and approximates accrued premium on default by half that period’s premium. Credit calibration uses a constant hazard rate between successive quoted maturities.
+\division
+\revisionnote{\nolinkurl{CreditDefaultSwap}, \nolinkurl{CdsTrade}, \nolinkurl{CdsPricer}}{32a57a7d1b445c1809a982e68e9ef58b55e3a3fe}
+\nextpage
+\supertitle{Methodology}
+\section{Mathematical specification}
+\begin{equation}
+  q_i=S_{i-1}-S_i
+\end{equation}
+The decline in cumulative survival $S$ gives the probability of default in the interval. For protection already in force, survival starts at one for the first remaining interval.
+\division
+\begin{equation}
+  A=\sum_i D_i\,\delta_i\left(S_i+\frac{q_i}{2}\right)
+\end{equation}
+The risky annuity $A$ is the present value per unit of notional and annual spread. It includes a full coupon on survival and half a coupon on default. $D_i$ discounts to the payment date.
+\division
+\begin{equation}
+  L=(1-R)\sum_i D_i\,q_i
+\end{equation}
+Protection value per unit of notional equals loss given default weighted by discounted interval default probabilities. $R$ is the recovery fraction.
+\division
+\begin{equation}
+  V=\varepsilon N(L-sA),\qquad s_{\mathrm{par}}=\frac{L}{A}
+\end{equation}
+For contractual spread $s$ and notional $N$, $\varepsilon$ is positive for the protection buyer and negative for the seller. The par spread sets value to zero for a positive annuity.
+\modelsection{Worked example}
+A buyer acquires USD 1,000,000 of protection for one 90-day ACT/360 period starting today. The annual spread is 4\%, recovery is 40\%, and survival falls from one to 98\%. The payment discount factor is 0.98. Premium accrual on default is approximated by half a period.
+\begin{equation*}
+  V=10^6\cdot0.98\left(0.6\cdot0.02-0.04\cdot0.25\cdot0.99\right)=2\,058
+\end{equation*}
+The protection leg is worth USD 11,760 and the expected discounted premium is USD 9,702. The difference favors the protection buyer. The annual par spread is 4.8485\%.
+\division
+\par\smallskip\hrule height .35pt\vspace{5pt}
+{\footnotesize\textit{Further reading.} D. O'Kane (2008). \emph{Modelling Single-name and Multi-name Credit Derivatives}. Wiley.\par}
+\nextpage
+\supertitle{Implementation}
+\section{Inputs and data quality controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.204\linewidth}YY@{}}
+\toprule
+\textbf{Input} & \textbf{Definition and units} & \textbf{Proposed control} \\
+\midrule
+Contract & Reference entity, currency, notional, protection buyer or seller, and coverage dates. & Verify entity, debt seniority, direction, and consistency with the credit curve identifier. \\[3pt]
+Running premium & Annual contractual spread as a decimal, frequency, and day-count convention from the confirmation. & Distinguish the contractual spread from the par quote. Convert 100 basis points to 0.01. \\[3pt]
+Recovery & Contractual or assumed fraction of notional recovered after a credit event. & Require a nonnegative fraction strictly below one and reconcile it to calibration. \\[3pt]
+Credit curve & Survival probabilities by date calibrated to the reference entity’s par CDS spreads. & Reprice calibration instruments and check for nonincreasing survival probabilities. \\[3pt]
+Discount curve & Factors selected by the discounting policy or the contract’s market index. & Align reference dates, currency, and collateral terms for both legs. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Conventions}
+The builder defaults to quarterly premiums, ACT/360, and 40\% recovery. Start date, maturity, and frequency determine the schedule. The model excludes payments on or before the discount curve reference date. For forward starts, the first interval begins with survival to the coverage start date.
+\modelsection{Calculation procedure}
+\begin{enumerate}
+\item Generate premium periods and select the credit and discount curves. If calibration is required, solve sequentially for the hazard rates implied by market spreads.
+\item Process payments strictly after the reference date. Calculate the decline in survival and accumulate the risky annuity and protection value using the same discount factors.
+\item Apply notional, position sign, and currency conversion. For the par spread, divide protection value by the risky annuity and reject a numerically zero denominator.
+\end{enumerate}
+\modelsection{Sensitivities and interpretation}
+Implicit differentiation links survival probabilities to par spreads. Automatic differentiation aggregates market sensitivities. Multiply the derivative per unit of decimal spread by 0.0001 for the effect of one basis point. Higher default risk generally benefits the buyer of active protection. For forward starts, survival to inception also matters.
+\nextpage
+\supertitle{Model review}
+\section{Limitations and mitigating controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.355\linewidth}Y@{}}
+\toprule
+\textbf{Limitation} & \textbf{Impact and proposed control} \\
+\midrule
+Protection is paid at period end and premium accrual on default is approximate. & For high spreads or long intervals, compare with daily integration of default probabilities and exact accrued premium. \\[3pt]
+The current period retains its full coupon year fraction even if the reference date falls after the accrual start. & Reconcile prior accrual and settlement conventions separately before comparing with a clean quote. \\[3pt]
+The schedule uses start date, maturity, and frequency without all standard market conventions. & Check protection dates, payments, and standard maturities against the confirmation. Exclude material discrepancies. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Implementation tests}
+The following tests passed on the source revision identified on page~1.
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/credit/cdspricer.rs\#L489}{matches_continuous_time_closed_form}{Compares value and par spread with a continuous-time benchmark at flat rates within 0.5\% relative error and checks buyer–seller symmetry.}
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/rates/bootstrapping/creditcurvebootstrapper.rs\#L604}{pillar_cds_reprices_at_par}{Reprices the five-year calibration CDS and checks near-zero value, the par spread, and the risk label.}
+\modelsection{Ongoing monitoring}
+At each calibration, measure the difference in basis points between repriced and quoted par spreads by maturity. If the approved limit is exceeded or survival rises between nodes, suspend use of the curve and investigate recovery, dates, and market inputs.
+\modelsection{Implementation references}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/instruments/credit/creditdefaultswap.rs}{src/instruments/credit/creditdefaultswap.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/credit/cdspricer.rs}{src/pricers/credit/cdspricer.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/rates/bootstrapping/creditcurvebootstrapper.rs}{src/rates/bootstrapping/creditcurvebootstrapper.rs}
+\division
+\reviewnote
+\end{document}

@@ -2,3 +2,9 @@ __pycache__/
 .venv/
 build/
 *.log
+latex/*.aux
+latex/*.out
+latex/*.fls
+latex/*.fdb_latexmk
+latex/*.pdf
+latex/*.synctex.gz

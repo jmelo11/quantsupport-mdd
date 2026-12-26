@@ -45,17 +45,17 @@
       "line": 264,
       "test": "pricers::rates::closedformblackcapletpricer::tests::caplet_floorlet_parity_matches_fra_value"
     },
-    "src/pricers/rates/closedformhullwhitecapletpricer.rs#caplet_and_floorlet_match_scalar_hull_white_bond_options": {
-      "line": 212,
-      "test": "pricers::rates::closedformhullwhitecapletpricer::tests::caplet_and_floorlet_match_scalar_hull_white_bond_options"
+    "src/pricers/rates/closedformblackcapletpricer.rs#black_caplet_vega_matches_parallel_surface_shift": {
+      "line": 242,
+      "test": "pricers::rates::closedformblackcapletpricer::tests::black_caplet_vega_matches_parallel_surface_shift"
     },
     "src/pricers/rates/closedformblackcappricer.rs#quarterly_cap_and_floor_match_discounted_black_payoffs": {
       "line": 105,
       "test": "pricers::rates::closedformblackcappricer::tests::quarterly_cap_and_floor_match_discounted_black_payoffs"
     },
-    "src/pricers/rates/closedformhullwhitecappricer.rs#quarterly_cap_and_floor_match_sums_of_hull_white_bond_options": {
-      "line": 98,
-      "test": "pricers::rates::closedformhullwhitecappricer::tests::quarterly_cap_and_floor_match_sums_of_hull_white_bond_options"
+    "src/pricers/rates/closedformblackcappricer.rs#quarterly_cap_curve_risk_matches_central_difference": {
+      "line": 153,
+      "test": "pricers::rates::closedformblackcappricer::tests::quarterly_cap_curve_risk_matches_central_difference"
     },
     "src/pricers/rates/closedformhullwhiteswaptionpricer.rs#receiver_payer_parity_holds": {
       "line": 1087,
@@ -73,13 +73,13 @@
       "line": 1097,
       "test": "pricers::fixedincome::bondpricer::tests::fixed_bond_face_scales_cash_amounts_and_risk_once"
     },
-    "src/pricers/fixedincome/treebasedbondpricer.rs#engines_agree_for_positional_mixed_coupons_and_amortization": {
-      "line": 1221,
-      "test": "pricers::fixedincome::treebasedbondpricer::tests::engines_agree_for_positional_mixed_coupons_and_amortization"
+    "src/pricers/fixedincome/treebasedbondpricer.rs#tree_refinement_improves_the_callable_zero_coupon_price": {
+      "line": 1115,
+      "test": "pricers::fixedincome::treebasedbondpricer::tests::tree_refinement_improves_the_callable_zero_coupon_price"
     },
-    "src/pricers/fixedincome/treebasedbondpricer.rs#interior_window_exercise_reduces_price_in_both_engines": {
-      "line": 1129,
-      "test": "pricers::fixedincome::treebasedbondpricer::tests::interior_window_exercise_reduces_price_in_both_engines"
+    "src/pricers/fixedincome/treebasedbondpricer.rs#oas_price_anchor_round_trip_and_sensitivity_share_the_risk_table": {
+      "line": 1348,
+      "test": "pricers::fixedincome::treebasedbondpricer::tests::oas_price_anchor_round_trip_and_sensitivity_share_the_risk_table"
     },
     "src/pricers/cashflows/discountedcashflowpricer.rs#floating_accrual_uses_the_index_day_count_instead_of_the_curve_day_count": {
       "line": 1486,
@@ -93,9 +93,9 @@
       "line": 2994,
       "test": "pricers::fixedincome::loanpricer::tests::seasoned_prepayment_replays_origination_and_report_window_does_not_change_value"
     },
-    "src/pricers/fixedincome/loanpricer.rs#discount_forward_credit_and_refinancing_risk_match_bumps": {
-      "line": 2350,
-      "test": "pricers::fixedincome::loanpricer::tests::discount_forward_credit_and_refinancing_risk_match_bumps"
+    "src/models/prepaymentmodelconfiguration.rs#dated_cpr_uses_interval_start_and_validates_dates": {
+      "line": 155,
+      "test": "models::prepaymentmodelconfiguration::tests::dated_cpr_uses_interval_start_and_validates_dates"
     },
     "src/pricers/credit/cdspricer.rs#matches_continuous_time_closed_form": {
       "line": 489,
@@ -173,9 +173,9 @@
       "line": 681,
       "test": "pricers::equity::blackeuropeanoptionpricer::tests::equity_option_sensitivities_match_closed_form_delta_and_vega"
     },
-    "src/pricers/equity/blackmceuropeanoptionpricer.rs#stored_paths_require_exact_expiry_and_signed_payoff": {
-      "line": 355,
-      "test": "pricers::equity::blackmceuropeanoptionpricer::tests::stored_paths_require_exact_expiry_and_signed_payoff"
+    "src/pricers/equity/blackeuropeanoptionpricer.rs#put_call_parity_includes_financing_and_distinct_collateral_risk": {
+      "line": 534,
+      "test": "pricers::equity::blackeuropeanoptionpricer::tests::put_call_parity_includes_financing_and_distinct_collateral_risk"
     },
     "src/instruments/equity/makefutures.rs#equity_future_resolves_relative_expiry": {
       "line": 194,
@@ -229,9 +229,9 @@
       "line": 253,
       "test": "volatility::interpolatedvolatilitysurface::tests::recorded_midpoint_assigns_equal_risk_to_all_four_quotes"
     },
-    "src/volatility/interpolatedvolatilitycube.rs#cube_reproduces_quoted_nodes_including_upper_boundaries": {
-      "line": 332,
-      "test": "volatility::interpolatedvolatilitycube::tests::cube_reproduces_quoted_nodes_including_upper_boundaries"
+    "src/volatility/interpolatedvolatilitysurface.rs#prepared_surface_rejects_sparse_gaps_and_applies_flat_policy_per_smile": {
+      "line": 336,
+      "test": "volatility::interpolatedvolatilitysurface::tests::prepared_surface_rejects_sparse_gaps_and_applies_flat_policy_per_smile"
     },
     "src/core/forwardmarket/context.rs#projects_intervening_fixings_without_future_information": {
       "line": 295,
@@ -240,6 +240,66 @@
     "src/core/forwardmarket/context.rs#forward_variance_is_an_explicit_validated_convention": {
       "line": 839,
       "test": "core::forwardmarket::context::tests::forward_variance_is_an_explicit_validated_convention"
+    },
+    "src/pricers/equity/blackmceuropeanoptionpricer.rs#stored_paths_require_exact_expiry_and_signed_payoff": {
+      "line": 355,
+      "test": "pricers::equity::blackmceuropeanoptionpricer::tests::stored_paths_require_exact_expiry_and_signed_payoff"
+    },
+    "src/pricers/equity/blackmceuropeanoptionpricer.rs#mc_price_converges_to_black_closed_form": {
+      "line": 429,
+      "test": "pricers::equity::blackmceuropeanoptionpricer::tests::mc_price_converges_to_black_closed_form"
+    },
+    "src/pricers/rates/closedformhullwhitecapletpricer.rs#caplet_and_floorlet_match_scalar_hull_white_bond_options": {
+      "line": 212,
+      "test": "pricers::rates::closedformhullwhitecapletpricer::tests::caplet_and_floorlet_match_scalar_hull_white_bond_options"
+    },
+    "src/pricers/rates/closedformhullwhitecapletpricer.rs#hw_caplet_sensitivities_bump_and_reprice": {
+      "line": 240,
+      "test": "pricers::rates::closedformhullwhitecapletpricer::tests::hw_caplet_sensitivities_bump_and_reprice"
+    },
+    "src/pricers/rates/closedformhullwhitecappricer.rs#quarterly_cap_and_floor_match_sums_of_hull_white_bond_options": {
+      "line": 98,
+      "test": "pricers::rates::closedformhullwhitecappricer::tests::quarterly_cap_and_floor_match_sums_of_hull_white_bond_options"
+    },
+    "src/pricers/rates/closedformhullwhitecappricer.rs#quarterly_cap_curve_risk_matches_central_difference": {
+      "line": 140,
+      "test": "pricers::rates::closedformhullwhitecappricer::tests::quarterly_cap_curve_risk_matches_central_difference"
+    },
+    "src/pricers/fixedincome/backwardfourierevolutionbondpricer.rs#backward_fourier_zero_coupon_matches_hull_white_bond_option_formula": {
+      "line": 372,
+      "test": "pricers::fixedincome::backwardfourierevolutionbondpricer::tests::backward_fourier_zero_coupon_matches_hull_white_bond_option_formula"
+    },
+    "src/pricers/fixedincome/backwardfourierevolutionbondpricer.rs#backward_fourier_oas_sensitivity_is_in_common_table": {
+      "line": 384,
+      "test": "pricers::fixedincome::backwardfourierevolutionbondpricer::tests::backward_fourier_oas_sensitivity_is_in_common_table"
+    },
+    "src/xva/aggregationplan.rs#native_plans_match_all_builtin_adjustment_transforms": {
+      "line": 83,
+      "test": "xva::aggregationplan::tests::native_plans_match_all_builtin_adjustment_transforms"
+    },
+    "src/xva/aggregator.rs#fva_constant_npv_analytic": {
+      "line": 836,
+      "test": "xva::aggregator::tests::fva_constant_npv_analytic"
+    },
+    "src/xva/aggregator.rs#funding_curve_time_dependent_spreads_analytic": {
+      "line": 992,
+      "test": "xva::aggregator::tests::funding_curve_time_dependent_spreads_analytic"
+    },
+    "src/volatility/interpolatedvolatilitycube.rs#cube_interpolates_interior_f64": {
+      "line": 271,
+      "test": "volatility::interpolatedvolatilitycube::tests::cube_interpolates_interior_f64"
+    },
+    "src/volatility/interpolatedvolatilitycube.rs#cube_reproduces_quoted_nodes_including_upper_boundaries": {
+      "line": 332,
+      "test": "volatility::interpolatedvolatilitycube::tests::cube_reproduces_quoted_nodes_including_upper_boundaries"
+    },
+    "src/models/prepaymentmodelconfiguration.rs#refinancing_incentive_increases_prepayment_and_caps_at_one": {
+      "line": 177,
+      "test": "models::prepaymentmodelconfiguration::tests::refinancing_incentive_increases_prepayment_and_caps_at_one"
+    },
+    "src/pricers/fixedincome/loanpricer.rs#discount_forward_credit_and_refinancing_risk_match_bumps": {
+      "line": 2350,
+      "test": "pricers::fixedincome::loanpricer::tests::discount_forward_credit_and_refinancing_risk_match_bumps"
     }
   }
 }

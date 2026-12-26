@@ -1,300 +1,394 @@
 [
   {
     "id": "21",
-    "title": "Forward de renta variable",
-    "family": "Renta variable",
-    "engine": "Precio a plazo por financiación y dividendos, con descuento al pago",
+    "title": "Equity Forward",
+    "family": "Equity derivatives",
+    "engine": "Cost of carry with separate collateral discounting",
     "types": [
       "EquityForward"
     ],
-    "purpose": "La mesa de renta variable puede determinar el precio de entrega que deja un contrato a plazo con valor inicial nulo y estimar el coste de sustituir un contrato vigente. El modelo devuelve el precio de equilibrio por unidad, el valor de la posición en moneda de reporte y sus sensibilidades.",
-    "contract": "El comprador se obliga a adquirir una cantidad pactada de acciones o la exposición equivalente a un índice a un precio fijo en la fecha de entrega. El vendedor asume la obligación opuesta. El resultado económico del comprador en esa fecha es la diferencia entre el precio del subyacente y el precio pactado, multiplicada por la cantidad de unidades.",
-    "scope": "Se valora un contrato lineal de entrega única con financiación y dividendos reflejados en curvas. La política de garantías puede seleccionar otra curva para el pago. No se modelan decisiones de ejercicio, ajustes diarios de margen ni dividendos discretos como pagos individuales.",
+    "purpose": "The model determines the delivery price that gives a new equity forward zero value. For an existing position, it estimates the replacement value in the reporting currency and the sensitivity of that value to market quotes.",
+    "contract": "The buyer agrees to acquire shares or equivalent index exposure at a fixed price on the delivery date. The seller takes the opposite position. The buyer receives the economic equivalent of the delivery-date spot price less the agreed price, multiplied by the number of units.",
+    "scope": "The contract has one delivery date. Curves represent financing and dividends. The collateral agreement may specify a separate discount curve for the payment. The model excludes early exercise, daily margin settlement and individual cash dividends.",
     "inputs": [
       [
-        "Condiciones de entrega",
-        "Subyacente, moneda, fecha de entrega y precio pactado por unidad según confirmación.",
-        "Contrastar la fecha con el calendario de negociación y el precio con las unidades del subyacente."
+        "Delivery terms",
+        "Underlying, currency, delivery date and agreed price per unit.",
+        "Match the confirmation to the trading calendar and the underlying's quotation units."
       ],
       [
-        "Cantidad y posición",
-        "Número de unidades o importe por punto del índice, y sentido comprador o vendedor.",
-        "Revisar el multiplicador, la cantidad no negativa y el sentido de la operación."
+        "Position",
+        "Number of shares or currency units per index point, and trade direction.",
+        "Check the multiplier, nonnegative quantity and long or short designation."
       ],
       [
-        "Precio al contado",
-        "Observación del subyacente en la fecha de valoración, en moneda por acción o puntos de índice.",
-        "Comprobar fecha, moneda y tratamiento de desdoblamientos y demás operaciones societarias."
+        "Spot price",
+        "Valuation-date price per share or index level in points.",
+        "Verify the date, currency and adjustments for splits and other corporate actions."
       ],
       [
-        "Financiación y dividendos",
-        "Factores de financiación y de dividendos del índice a la entrega, obtenidos de sus curvas.",
-        "Contrastar el precio a plazo implícito con referencias de mercado y justificar dividendos nulos."
+        "Carry",
+        "Financing and dividend factors for the underlying through delivery.",
+        "Check the implied forward against market quotes and document any zero-dividend assumption."
       ],
       [
-        "Descuento y conversión",
-        "Factor de descuento del pago según garantía y cambio al contado a la moneda de reporte.",
-        "Conciliar garantía y moneda, y verificar la orientación del par de divisas."
+        "Discounting and FX",
+        "Payment discount factor under the collateral agreement and spot exchange rate.",
+        "Verify the collateral currency and the direction of conversion to the reporting currency."
       ]
     ],
-    "conventions": "La fecha de valoración determina el precio al contado, aunque la contratación sea anterior. Los factores se consultan en la fecha de entrega según las convenciones de cada curva. Si falta la curva de dividendos se usa un factor unitario. Se incluye el día de entrega. Tras esa fecha, el valor es cero y no se reportan exposiciones.",
-    "assumptions": "El precio a plazo se obtiene por ausencia de arbitraje entre adquirir y financiar el activo o contratar su entrega futura. Se supone que los dividendos se representan por un rendimiento proporcional y que la curva de financiación recoge los costes relevantes de mantener el activo.",
+    "conventions": "The spot observation is for the valuation date, even on an earlier trade. Each curve uses its own conventions to determine the factor at delivery. An absent dividend curve implies a factor of one. The pricer includes the delivery date. After delivery it returns zero value and no exposures.",
+    "assumptions": "Buying and financing the asset while receiving dividends must have the same economic cost as contracting for future delivery. The model represents dividends as a proportional yield and assumes that the financing curve captures the relevant borrowing costs.",
     "math": [
       [
         "F=S\\frac{P_q(T)}{P_r(T)}",
-        "S es el contado, T la entrega y los factores de dividendos y financiación son P con subíndices q y r. El cociente refleja el coste neto de mantener la posición."
+        "Spot $S$ and the dividend and financing factors $P_q(T)$ and $P_r(T)$ determine the forward price $F$ for delivery at $T$."
       ],
       [
         "V=sXN D(T)(F-K)",
-        "La diferencia entre precio a plazo y precio de entrega K se descuenta con D. N escala la posición y X convierte a moneda de reporte. El signo s vale uno para compra y menos uno para venta."
+        "The payment factor $D(T)$ discounts the difference between $F$ and the agreed price $K$. Quantity $N$ scales the payoff and $X$ converts it to the reporting currency. The position sign $s$ is $+1$ for the buyer and $-1$ for the seller."
       ],
       [
         "K^*=F,\\qquad \\frac{\\partial V}{\\partial S}=sXN D(T)\\frac{P_q(T)}{P_r(T)}",
-        "El precio de entrega de equilibrio anula el valor. Al mantener las curvas y el cambio constantes, la pendiente respecto del contado da la cobertura lineal de la posición."
+        "The fair delivery price $K^*$ sets the value to zero. With curves and FX fixed, the spot derivative measures the change in position value per unit change in spot."
       ]
     ],
     "steps": [
-      "Obtener la observación del subyacente en la fecha de valoración y los factores de financiación y dividendos hasta la entrega. Si falta el precio al contado, interrumpir el cálculo.",
-      "Determinar el precio a plazo por unidad. La solicitud de precio de equilibrio utiliza el objetivo cero y devuelve ese precio en las unidades de cotización del subyacente.",
-      "Aplicar el descuento de la política de garantías o, en su ausencia, el de financiación. Multiplicar la diferencia por la cantidad, el signo y el tipo de cambio si procede."
+      "Obtain the valuation-date spot and the financing and dividend factors at delivery. Stop if the spot observation is missing.",
+      "Calculate the forward price per unit. A fair-price request accepts only a zero target value and returns the price in the underlying's quotation units.",
+      "Discount the price difference on the collateral curve or, absent a discount policy, on the financing curve. Apply the quantity, position sign and any currency conversion."
     ],
-    "risk": "La diferenciación automática obtiene la delta en moneda de reporte por unidad de precio del subyacente y las sensibilidades por cotización de financiación, dividendos, descuento y cambio. A curvas constantes, la delta es positiva para la compra y negativa para la venta. Una subida del rendimiento por dividendos reduce el precio a plazo si la financiación no cambia.",
+    "risk": "Automatic differentiation gives spot delta $\\Delta$ in reporting currency per unit of spot and exposures to financing, dividends, payment discounting and FX. For a positive quantity, delta is positive for the buyer and negative for the seller. A higher dividend yield reduces the forward price at unchanged financing rates.",
     "example": {
-      "setup": "Se compran a plazo 250 acciones a 101 USD cada una. El precio al contado es 100 USD. A la entrega, los factores de dividendos y financiación son 0,98 y 0,95. La curva de descuento del pago da 0,96. Se reporta en USD.",
-      "eq": "V=250\\cdot0{,}96\\left(100\\frac{0{,}98}{0{,}95}-101\\right)\\approx517{,}89",
-      "reading": "El precio de equilibrio es 103,1579 USD por acción. El precio pactado es inferior, de modo que el contrato vale hoy 517,89 USD para el comprador."
+      "setup": "A buyer contracts for 250 shares at USD 101 each. Spot is USD 100. At delivery the dividend factor is 0.98, the financing factor is 0.95 and the payment discount factor is 0.96. The reporting currency is USD.",
+      "eq": "V=250\\cdot0.96\\left(100\\frac{0.98}{0.95}-101\\right)\\approx517.89",
+      "reading": "The fair delivery price is USD 103.1579 per share. The buyer has locked in a lower price, so the position is worth USD 517.89 today."
     },
     "limits": [
       [
-        "Si la curva de dividendos falta, se supone un rendimiento por dividendos nulo.",
-        "Un dividendo omitido eleva el precio a plazo. Revisar la distribución prevista y exigir justificación del supuesto."
+        "A missing dividend curve implies zero yield.",
+        "Omitting expected dividends overstates the forward price. Review expected distributions and document the assumption."
       ],
       [
-        "Los dividendos se representan mediante factores proporcionales.",
-        "Pagos extraordinarios pueden alterar la réplica. Comparar con el valor presente de los dividendos anunciados."
+        "Proportional yields approximate cash dividends.",
+        "Special dividends can change the replication cost. Compare against a calculation using the present value of announced payments."
       ],
       [
-        "El pago se descuenta en la misma fecha que la entrega.",
-        "Un desfase contractual puede generar un error de descuento. Separar y valorar el efecto antes de admitir el contrato."
+        "Payment and delivery occur on the same date.",
+        "A contractual settlement lag can change the discount factor. Quantify its effect before accepting the trade."
       ]
     ],
     "checks": [
       [
         "src/pricers/equity/equityforwardpricer.rs",
         "prices_dividends_and_collateral_and_matches_finite_difference_risk",
-        "Verifica el valor, el precio de equilibrio, el signo de venta y las derivadas del contado y tres curvas por diferencias centrales."
+        "Checks value, fair price and the short position's sign. Compares spot and three curve sensitivities with central differences."
       ],
       [
         "src/pricers/equity/equityforwardpricer.rs",
         "missing_dividends_and_market_data_and_unsupported_requests",
-        "Comprueba el supuesto de dividendos nulos si falta la curva, el error por contado ausente y la omisión de medidas no admitidas."
+        "Checks the zero-dividend fallback, rejection of a missing spot and omission of unsupported measures."
       ]
     ],
-    "monitor": "En cada cierre, comparar el precio a plazo por vencimiento con las cotizaciones observadas y revalorar al precio de equilibrio. Si la desviación supera el diferencial comprador y vendedor o el residuo excede la tolerancia aprobada, revisar contado, dividendos, financiación y fecha de entrega.",
+    "monitor": "At each close, compare forward prices by maturity with market quotes and reprice at the fair delivery price. If the discrepancy exceeds the bid–ask spread or the residual breaches the approved tolerance, review spot, dividends, financing and delivery dates.",
     "source": [
       "src/instruments/equity/equityforward.rs",
       "src/instruments/equity/makeequityforward.rs",
       "src/pricers/equity/equityforwardpricer.rs"
-    ]
+    ],
+    "running_title": "Equity forward"
   },
   {
     "id": "22",
-    "title": "Opción europea de renta variable",
-    "family": "Renta variable",
-    "engine": "Fórmula de Black y Monte Carlo con trayectorias almacenadas",
+    "title": "European Equity Option",
+    "family": "Equity derivatives",
+    "engine": "Analytical Black model",
     "types": [
       "EquityEuropeanOption"
     ],
-    "purpose": "La mesa de derivados puede estimar el valor de una opción sobre una acción o índice y contrastar el precio analítico con una estimación por simulación. Ambos métodos entregan un importe en moneda de reporte. La cobertura del riesgo del subyacente y de volatilidad requiere distinguir qué variables se derivan en cada método.",
-    "contract": "El titular de una opción de compra puede adquirir el subyacente al precio de ejercicio en la fecha de vencimiento. El titular de una opción de venta puede venderlo en esa fecha al precio pactado. El vendedor de la opción asume la obligación correspondiente. El modelo valora el beneficio positivo del ejercicio para el titular y su opuesto para el vendedor.",
-    "scope": "Se cubren opciones europeas de compra y venta con una única observación terminal. Black calcula una esperanza analítica. Monte Carlo promedia pagos sobre trayectorias ya generadas. Ninguno de estos dos métodos incorpora ejercicio anticipado ni barreras.",
+    "purpose": "The model values a European equity option in the reporting currency and estimates the exposures needed to hedge spot, volatility, rates and currency risk. The price also provides an analytical benchmark for a simulation with the same forward, strike, variance and discount factor.",
+    "contract": "A call gives the holder the right to buy the underlying at the strike on the expiration date. A put gives the right to sell. The holder receives the positive part of the exercise gain. The writer owes the same amount. The position size determines the number of underlying units.",
+    "scope": "The model covers European calls and puts on a share or index with one terminal observation. It excludes early exercise and barriers. A strike-dependent volatility surface supplies a separate Black volatility for each option.",
     "inputs": [
       [
-        "Términos de la opción",
-        "Tipo de derecho, compra o venta de la posición, unidades, ejercicio, moneda y vencimiento.",
-        "Separar tipo de opción de sentido de posición y conciliar multiplicador y precio de ejercicio."
+        "Option terms",
+        "Call or put, expiration date, strike, currency, units and position side.",
+        "Distinguish the holder from the writer and verify strike units and the contract multiplier."
       ],
       [
-        "Contado y financiación",
-        "Contado de la acción o índice y factores de financiación y dividendos para Black.",
-        "Alinear la fecha del contado y la de la curva. Justificar la ausencia de dividendos."
+        "Spot and carry",
+        "Spot price and the financing and dividend factors at expiration.",
+        "Align spot and curve dates. Document any assumption of zero dividend yield."
       ],
       [
-        "Volatilidad Black",
-        "Volatilidad lognormal anualizada decimal de la superficie por vencimiento y precio de ejercicio.",
-        "Confirmar eje de precios de ejercicio y positividad de los argumentos del logaritmo."
+        "Black volatility",
+        "Annualized decimal lognormal volatility by expiration and strike.",
+        "Require a Black surface indexed by strike. Check coverage and input units."
       ],
       [
-        "Trayectorias simuladas",
-        "Precios del subyacente por trayectoria y fecha, en unidades de cotización, para Monte Carlo.",
-        "Verificar presencia exacta del vencimiento, muestra no vacía, medida de valoración y convergencia."
-      ],
-      [
-        "Descuento y conversión",
-        "Factor al vencimiento según política de garantías y cambio al contado a la moneda de reporte.",
-        "Verificar moneda, fecha de corte y consistencia con los supuestos de la simulación."
+        "Discounting and FX",
+        "Payment discount factor and spot exchange rate to the reporting currency.",
+        "Confirm the collateral terms and direction of the FX conversion."
       ]
     ],
-    "conventions": "Black mide el plazo desde la referencia de la curva de financiación con la base del contrato, ACT/360 por defecto. El ejercicio ATM toma el precio a plazo en Black y la media terminal en Monte Carlo. El ejercicio relativo añade un importe en unidades de precio. Tras el vencimiento ambos métodos devuelven valor cero.",
-    "assumptions": "Black supone precios terminales lognormales con media igual al precio a plazo. Monte Carlo requiere trayectorias equiponderadas bajo una medida compatible con el descuento al pago. Para contrastar ambos precios, la distribución simulada debe ser coherente con la volatilidad, la financiación y los dividendos de Black.",
+    "conventions": "The option's day-count convention, ACT/360 by default, gives the year fraction $T$ from the financing curve's reference date to expiration. An at-the-money strike equals the forward. A relative strike adds a price offset to the forward. After expiration the pricer returns zero value and no exposures.",
+    "assumptions": "At the selected strike, the terminal price has a lognormal distribution with mean equal to the equity forward. Financing and proportional dividends determine this forward. The collateral policy can change the discount factor applied to the payoff without changing the forward.",
     "math": [
       [
         "F=S\\frac{P_q}{P_r},\\qquad v=\\sigma\\sqrt{T}",
-        "El contado S y los factores de dividendos y financiación dan el precio a plazo F. Si falta la curva de dividendos su factor vale uno. La volatilidad anualizada y el plazo en años determinan v."
+        "Spot $S$, the dividend factor $P_q$ and the financing factor $P_r$ give the forward $F$. A missing dividend curve sets $P_q=1$. The annualized volatility $\\sigma$ gives the standard deviation $v$ of the log return."
       ],
       [
         "d_1=\\frac{\\ln(F/K)}{v}+\\frac{v}{2},\\qquad d_2=d_1-v",
-        "Para precio de ejercicio K y volatilidad acumulada positiva, ambas variables normalizadas determinan las probabilidades ponderadas que intervienen en Black."
+        "For positive $F$, strike $K$ and $v$, the normalized terms $d_1$ and $d_2$ determine the weights on the forward and strike."
       ],
       [
         "V_B=sXN D\\,\\eta\\left[F\\Phi(\\eta d_1)-K\\Phi(\\eta d_2)\\right]",
-        "Φ es la normal acumulada. El signo η vale +1 para el derecho de compra y −1 para el de venta. Se aplican signo de posición s, conversión X, cantidad N y descuento D."
-      ],
-      [
-        "\\widehat V=sXN D\\,\\frac{1}{M}\\sum_{p=1}^{M}\\max\\{\\eta(S_T^p-K),0\\}",
-        "En Monte Carlo se usa un ejercicio común para las M trayectorias. Cada precio terminal determina un pago. La media de los pagos se descuenta y se escala como el precio analítico."
+        "Here $\\Phi$ is the standard normal cumulative distribution function. Set $\\eta=+1$ for calls and $-1$ for puts. Position sign $s$ is $+1$ for the holder and $-1$ for the writer. Apply quantity $N$, payment discount factor $D$ and FX conversion $X$."
       ]
     ],
     "steps": [
-      "Seleccionar el método y determinar el ejercicio. En Black usar el mismo precio de ejercicio para consultar la superficie lognormal y para calcular el pago.",
-      "En Black aplicar la fórmula o el valor intrínseco si el plazo o la volatilidad son nulos. En Monte Carlo localizar el vencimiento exacto en la malla y calcular la media de pagos sin interpolar.",
-      "Descontar con la curva elegida por la política o la del índice. Aplicar una vez la cantidad y el signo de la posición y convertir a la moneda de reporte si corresponde."
+      "Retrieve spot at the financing curve's reference date and compute the forward. Resolve the strike once for both the volatility lookup and the payoff.",
+      "For positive time to expiration, obtain Black volatility at the strike and expiration date. Use intrinsic value on the forward when time or volatility is zero.",
+      "Discount the expected payoff on the collateral curve or, absent a discount policy, on the financing curve. Apply position size, direction and any currency conversion."
     ],
-    "risk": "Black deriva el valor en moneda de reporte por unidad de contado, volatilidad, tasas y cambio con el ejercicio resuelto fijo. Un punto de volatilidad equivale a 0,01 en decimal. Monte Carlo trata las trayectorias como constantes y solo recoge descuento y conversión de moneda. No proporciona delta ni vega del subyacente. Vender la opción invierte el signo de las exposiciones.",
+    "risk": "Automatic differentiation holds the resolved strike fixed. Spot delta $\\Delta$ measures the value change per unit of spot. Volatility sensitivities are per unit of decimal volatility, so a one-point move is 0.01. The calculation also captures financing, dividend, discount and FX exposures. Writing the option reverses their signs.",
     "example": {
-      "setup": "Se adquiere el derecho a comprar 10 acciones en un año a 50 USD. El precio a plazo es 50 USD, la volatilidad Black es 30 % y el descuento es 0,96. Para ilustrar la media de Monte Carlo se usan cuatro precios terminales de 37, 42, 58 y 63 USD.",
-      "eq": "V_B=480[2\\Phi(0{,}15)-1]\\approx57{,}23,\\qquad \\widehat V=9{,}6\\,\\frac{8+13}{4}=50{,}40",
-      "reading": "Black da 57,23 USD. En la muestra solo dos trayectorias generan un cobro y el precio estimado es 50,40 USD. Cuatro observaciones ilustran el cálculo y no permiten establecer convergencia."
+      "setup": "A one-year call gives the holder the right to buy 10 shares at USD 50 each. The forward price is USD 50, annualized Black volatility is 30% and the payment discount factor is 0.96.",
+      "eq": "V_B=480[2\\Phi(0.15)-1]\\approx57.23",
+      "reading": "The forward equals the strike, so $d_1=0.15$ and $d_2=-0.15$. The discounted value of the 10-share position is USD 57.23 to the holder."
     },
     "limits": [
       [
-        "La fecha del contado solicitada y la referencia de la curva de financiación pueden diferir.",
-        "La fórmula puede quedar sin observación válida. Exigir la misma fecha de corte en el contexto y en la curva."
+        "The requested spot date can differ from the financing curve's reference date.",
+        "A valid spot may then be unavailable. Align the valuation and curve dates before pricing."
       ],
       [
-        "Monte Carlo requiere una observación exacta al vencimiento y conserva las trayectorias sin cambios.",
-        "La ausencia de la fecha impide valorar. Incluirla en la malla y regenerar las trayectorias para obtener riesgo del subyacente."
+        "The logarithm requires positive forward and strike values.",
+        "Check finiteness and positivity independently. Review any extrapolation beyond quoted strikes and expirations."
       ],
       [
-        "Un ejercicio relativo puede variar entre dos valoraciones sucesivas.",
-        "Una perturbación puede modificar el contrato implícito. Fijar el ejercicio absoluto al conciliar el riesgo de una opción contratada."
+        "A relative strike can change when spot moves between valuations.",
+        "Use the booked absolute strike when comparing sensitivities with a full revaluation."
       ]
     ],
     "checks": [
       [
         "src/pricers/equity/blackeuropeanoptionpricer.rs",
         "equity_option_sensitivities_match_closed_form_delta_and_vega",
-        "Compara delta y vega de una opción de compra calculadas por diferenciación automática con las expresiones analíticas."
+        "Compares the call's spot delta and vega from automatic differentiation with closed-form derivatives."
       ],
       [
-        "src/pricers/equity/blackmceuropeanoptionpricer.rs",
-        "stored_paths_require_exact_expiry_and_signed_payoff",
-        "Contrasta valor y riesgo para ambas posiciones, el rechazo de vencimientos fuera de malla y el valor nulo tras vencer."
+        "src/pricers/equity/blackeuropeanoptionpricer.rs",
+        "put_call_parity_includes_financing_and_distinct_collateral_risk",
+        "Checks put–call parity against an equity forward for both value and sensitivities to financing, dividends and separate collateral discounting."
       ]
     ],
-    "monitor": "Para un ejercicio absoluto, comparar ambos precios con parámetros comunes y estimar externamente el error estándar de la media descontada. Si la diferencia supera la banda estadística aprobada, aumentar la muestra y revisar la media terminal y la volatilidad antes de utilizar el resultado.",
+    "monitor": "At each close, check put–call parity at matched strikes and expirations using the same payment curve. Compare spot and volatility sensitivities with independent price changes at fixed strike. Investigate breaches of approved tolerances before using the hedge ratios.",
     "source": [
       "src/instruments/equity/equityeuropeanoption.rs",
       "src/pricers/equity/blackeuropeanoptionpricer.rs",
-      "src/pricers/equity/blackmceuropeanoptionpricer.rs"
-    ]
+      "src/models/brownianmotion/brownianmotionmodel.rs"
+    ],
+    "running_title": "Equity option · Black"
   },
   {
     "id": "23",
-    "title": "Futuro genérico de renta variable",
-    "family": "Renta variable",
-    "engine": "Registro contractual y cálculo del nominal sin modelo de valoración",
+    "title": "Equity Futures",
+    "family": "Equity derivatives",
+    "engine": "Contract terms and notional reconciliation",
     "types": [
       "Futures"
     ],
-    "purpose": "Operaciones puede registrar un futuro y conciliar la cantidad de contratos y el nominal de referencia con el intermediario. El componente calcula un importe a partir del precio registrado y del multiplicador. El motor revisado carece de un método de valoración para este tipo de instrumento.",
-    "contract": "Un futuro negociado en bolsa obliga a las partes conforme a las condiciones de entrega o liquidación que publica el mercado. La posición compradora se beneficia de las subidas del precio y la vendedora de las bajadas. La cámara de compensación gestiona los ajustes diarios. La representación disponible conserva el contrato y el sentido de la posición, sin ejecutar esas liquidaciones.",
-    "scope": "El alcance se limita a construir el instrumento y registrar la posición, consultar sus atributos y calcular el nominal con el precio informado. Se excluyen el precio teórico, el valor de mercado, las garantías, la liquidación diaria y las sensibilidades. El futuro de tasa es un instrumento diferente.",
+    "purpose": "Operations staff can reconcile futures positions, contract counts and reference notionals with broker records. The component calculates notional from the booked price and contract multiplier. The equity module has no valuation model for this generic futures contract.",
+    "contract": "An exchange-traded future commits both parties to the exchange's delivery or settlement terms. The long benefits from rising prices and the short from falling prices. The clearinghouse settles daily gains and losses. This component records the contract and position side but does not process those settlements.",
+    "scope": "The component builds the instrument, records the position and calculates reference notional. Fair value, margin, daily settlement and market risk sensitivities are outside its scope. Interest rate futures use a separate instrument type.",
     "inputs": [
       [
-        "Identificación",
-        "Código del contrato, subyacente y moneda de cotización según la ficha de la bolsa.",
-        "Conciliar mercado, serie y moneda con el intermediario y el catálogo de instrumentos."
+        "Contract",
+        "Exchange code, underlying and quotation currency.",
+        "Match the exchange, series and currency to the broker statement and security master."
       ],
       [
-        "Vencimiento",
-        "Fecha explícita o plazo relativo a la referencia de valoración y base de días registrada.",
-        "Contrastar la fecha resuelta con el calendario oficial de la serie y el último día de negociación."
+        "Expiration",
+        "An explicit date or a tenor from the reference date, plus the recorded day-count convention.",
+        "Compare the resolved date with the official expiration and last trading day."
       ],
       [
-        "Precio registrado",
-        "Precio pactado en puntos de índice o unidades monetarias por acción, según confirmación.",
-        "Verificar escala y fecha de contratación. Conservar separado el precio diario de liquidación."
+        "Trade price",
+        "Agreed price in index points or currency units per share.",
+        "Verify scale and trade date. Retain the daily settlement price separately."
       ],
       [
-        "Multiplicador",
-        "Importe por punto del índice o número de acciones por contrato según el mercado.",
-        "Comprobar el valor contractual y los ajustes de la bolsa por operaciones societarias."
+        "Multiplier",
+        "Currency per index point or number of shares per contract.",
+        "Check exchange specifications and adjustments for corporate actions."
       ],
       [
-        "Posición",
-        "Fecha de negociación, número de contratos y sentido largo o corto según el registro de posiciones.",
-        "Exigir cantidad positiva y entera si lo requiere la bolsa. Conciliar compras y ventas."
+        "Position",
+        "Trade date, number of contracts and long or short designation.",
+        "Check for a positive whole number of contracts where required. Reconcile buys and sells."
       ]
     ],
-    "conventions": "El constructor acepta una fecha explícita o resuelve un plazo sin ajuste por día hábil. Si faltan el multiplicador, la moneda o la base de días, adopta uno, USD y ACT/360, respectivamente. El sentido se asigna a la posición. El cálculo del nominal multiplica la cantidad, el tamaño y el precio sin aplicar el signo de compra o venta.",
-    "assumptions": "La interpretación monetaria del nominal supone que la unidad del precio y el multiplicador son compatibles. Para un índice, el multiplicador convierte puntos en moneda por contrato. Esta relación aritmética no requiere una hipótesis sobre precios futuros, financiación o dividendos.",
+    "conventions": "The builder accepts an explicit expiration date or adds a tenor without a business-day adjustment. The default multiplier is one, the default currency is USD and the default day-count convention is ACT/360. The trade stores its direction separately. The notional calculation uses the same formula for long and short positions.",
+    "assumptions": "Price and multiplier must use compatible units. For an index future, the multiplier converts index points to currency per contract. The calculation requires no assumptions about future prices, financing costs or dividend yields.",
     "math": [
       [
         "U=n\\,m",
-        "El producto del número de contratos n y el multiplicador m determina las unidades totales. En un futuro sobre índice, U se expresa en moneda por punto."
+        "The number of contracts $n$ times the multiplier $m$ gives total units $U$. For an index future, $U$ is the currency amount per index point."
       ],
       [
         "N=U Q_0=n\\,m Q_0",
-        "El método de la posición devuelve el nominal N usando el precio inicial registrado. Se trata de un importe de referencia sin signo de posición y sin actualización a precios de cierre."
+        "The recorded trade price $Q_0$ determines the reference notional $N$. The calculation excludes the position sign and subsequent changes in settlement prices."
       ],
       [
-        "N_{\\mathrm{conc}}=sN",
-        "Solo para conciliación externa puede asignarse un signo al nominal. El signo s vale uno para compra y menos uno para venta. Este importe no se calcula en el método de nominal."
+        "N_{\\mathrm{signed}}=sN",
+        "For external reconciliation, set $s=+1$ for a long position and $s=-1$ for a short position. The notional method does not compute this signed amount."
       ]
     ],
     "steps": [
-      "Registrar el identificador, el índice, el precio y el vencimiento. Si este último es relativo, resolverlo desde la fecha de referencia antes de construir el instrumento.",
-      "Comprobar multiplicador, moneda y base de días contra la ficha del contrato. Asociar a la operación su fecha, el número de contratos y el sentido de la posición.",
-      "Calcular el nominal con el precio registrado y conciliarlo con los datos del intermediario. Mantener los procesos de valoración y gestión de garantías fuera de este componente."
+      "Record the contract identifier, underlying, trade price and expiration. Resolve a relative expiration from the reference date before building the instrument.",
+      "Check the multiplier, currency and day-count convention against the contract specifications. Record the trade date, contract count and position side.",
+      "Calculate notional using the trade price and reconcile it to the broker statement. Obtain valuations and margin balances separately."
     ],
-    "risk": "El instrumento carece de cálculo de sensibilidades. El nominal conserva la misma magnitud para compra y venta con datos idénticos. El multiplicador permite verificar unidades monetarias por punto, pero no acredita una delta respecto del contado. Las cifras de riesgo de mercado y las necesidades de margen requieren una fuente o un modelo independiente.",
+    "risk": "The component provides no sensitivities. Otherwise identical long and short positions have the same reference notional. The multiplier establishes currency units per index point, but it does not establish spot delta $\\Delta$. Market risk and margin requirements need an independent source or model.",
     "example": {
-      "setup": "Se registran cuatro contratos vendidos de un futuro sobre un índice a 5 200 puntos. La ficha de la serie establece 50 USD por punto y por contrato. Se utiliza únicamente el precio pactado, sin introducir una cotización de cierre.",
+      "setup": "A trader sells four index futures at $5\\,200$ points. The exchange specifies a multiplier of USD 50 per point per contract. The calculation uses the agreed trade price.",
       "eq": "N=4\\cdot50\\cdot5\\,200=1\\,040\\,000\\ \\mathrm{USD}",
-      "reading": "El nominal registrado es 1 040 000 USD. El sentido vendedor se conserva por separado. El importe no representa un pago, una ganancia o una pérdida de la posición."
+      "reading": "The recorded notional is USD $1\\,040\\,000$. The position is short. This amount represents neither a cash payment nor a trading gain or loss."
     },
     "limits": [
       [
-        "No existe un valorador de este futuro genérico en el módulo de renta variable.",
-        "Evitar que el nominal se contabilice como valor razonable. Conciliar precios y liquidaciones con una fuente independiente."
+        "The equity module has no pricer for this generic future.",
+        "Keep notional separate from fair value. Reconcile prices and settlements to an independent source."
       ],
       [
-        "La resolución del vencimiento relativo no incorpora reglas de la bolsa.",
-        "Puede seleccionarse una serie incorrecta. Usar la fecha oficial y revisar ajustes por días inhábiles."
+        "Relative expiration dates omit exchange rules.",
+        "Use the exchange's official date and check holiday adjustments to avoid selecting the wrong series."
       ],
       [
-        "El constructor admite valores por defecto y la cantidad se almacena como número real.",
-        "Un multiplicador omitido o una cantidad fraccionaria puede falsear el nominal. Validar ambos contra las condiciones de negociación."
+        "The builder supplies defaults and the trade stores the contract count as a real number.",
+        "An incorrect multiplier or quantity can distort notional. Check both against the exchange's trading rules."
       ]
     ],
     "checks": [
       [
         "src/instruments/equity/makefutures.rs",
         "equity_future_resolves_relative_expiry",
-        "Verifica que un vencimiento relativo de un año se resuelve desde la referencia del contexto. No comprueba precios ni nominales."
+        "Checks that a one-year tenor resolves from the valuation context's reference date. It does not test the price or notional."
       ],
       [
         "src/instruments/rates/makeratefutures.rs",
         "test_build_rate_futures_success_with_default_contract_size",
-        "Contraste con otro instrumento. RateFutures usa un multiplicador por defecto de 2 500. La prueba no verifica el futuro genérico."
+        "This comparison test confirms the default multiplier of $2\\,500$ for RateFutures. It provides no direct coverage of the generic future."
       ]
     ],
-    "monitor": "En cada alta y cierre, conciliar cantidad, sentido, precio pactado, multiplicador y nominal con el registro del intermediario. Si la serie no coincide, el nominal difiere o una posición carece de valoración externa, separar la incidencia y evitar su incorporación automática a los informes de valor o riesgo.",
+    "monitor": "At trade entry and each close, reconcile the series, quantity, direction, price, multiplier and notional to the broker statement. Hold any unmatched position or position without an independent valuation out of automated valuation and risk reports pending review.",
     "source": [
       "src/instruments/equity/futures.rs",
       "src/instruments/equity/makefutures.rs",
       "src/pricers/equity/mod.rs"
-    ]
+    ],
+    "running_title": "Equity futures"
+  },
+  {
+    "id": "31",
+    "title": "European Equity Option",
+    "family": "Equity derivatives",
+    "engine": "Monte Carlo valuation with simulated equity prices",
+    "types": [
+      "EquityEuropeanOption"
+    ],
+    "purpose": "The model estimates the value of a European equity option from simulated terminal prices. Reusing the same paths permits consistent comparisons across contracts on one underlying. An analytical Black price provides a benchmark when the carry, strike, total variance and discounting agree.",
+    "contract": "At expiration a call holder receives the excess of the share price or index level over the strike, floored at zero. A put holder receives the shortfall below the strike, floored at zero. The writer owes the holder's payoff. The position size scales the number of underlying units.",
+    "scope": "The pricer uses equally weighted stored observations at one expiration date. It covers European calls and puts. It excludes early exercise, barriers and other path-dependent payoffs. The simulation builder generates the paths separately from the valuation.",
+    "inputs": [
+      [
+        "Option terms",
+        "Underlying, currency, call or put, expiration, strike, quantity and position side.",
+        "Match the underlying and expiry to the stored simulation. Verify units and the contract multiplier."
+      ],
+      [
+        "Spot and carry",
+        "Reference-date spot, financing curve and continuous dividend yield.",
+        "Reconcile the implied forward. An omitted yield means zero dividends."
+      ],
+      [
+        "Volatility",
+        "Fixed lognormal volatility or a term structure from Black quotes at absolute strikes.",
+        "Check annualized decimal units, expiry coverage and nonnegative forward variances."
+      ],
+      [
+        "Simulation",
+        "Horizon, frequency, day-count convention, path count and random seed.",
+        "Require increasing dates, exact expiry coverage and a nonempty sample. Retain the seed for replication."
+      ],
+      [
+        "Discounting and FX",
+        "Payment discount factor and spot exchange rate to the reporting currency.",
+        "Verify collateral terms and consistency with the simulated pricing measure."
+      ]
+    ],
+    "conventions": "The simulation uses its own day-count convention to measure year fractions from the market reference date. The generated grid starts strictly after that date. An at-the-money strike equals the sample mean at expiration. A relative strike adds a fixed price offset to that mean. All paths use one strike. After expiration the value is zero.",
+    "assumptions": "The builder uses geometric Brownian motion with deterministic financing, a constant dividend yield and volatility that may vary over time. The estimator assumes equally likely paths under a measure consistent with payment discounting. A single term structure cannot reproduce a full strike smile.",
+    "math": [
+      [
+        "Y_0=S_0,\\quad Y_i=Y_{i-1}\\exp\\!\\left[\\left(-q-\\tfrac12\\sigma_i^2\\right)\\Delta t_i+\\sigma_i\\sqrt{\\Delta t_i}\\,Z_i\\right]",
+        "Starting at spot $S_0$, the builder first evolves a process with zero financing rate. Each step uses dividend yield $q$, end-of-step volatility $\\sigma_i$, year fraction $\\Delta t_i$ and a standard normal draw $Z_i$."
+      ],
+      [
+        "S_i=\\frac{Y_i}{P_r(t_i)},\\qquad \\mathbb{E}[S_i]=\\frac{S_0 e^{-qt_i}}{P_r(t_i)}",
+        "Dividing each simulated level by the financing discount factor $P_r(t_i)$ at its own grid date restores the forward carry. The expected level is the model forward."
+      ],
+      [
+        "\\widehat V=sXN D\\,\\frac{1}{M}\\sum_{p=1}^{M}\\max\\{\\eta(S_T^p-K),0\\}",
+        "Each of $M$ paths supplies a terminal price $S_T^p$ for the common strike $K$. Set $\\eta=+1$ for a call and $-1$ for a put. Apply discount factor $D$, quantity $N$, FX rate $X$ and position sign $s$, positive for a holder and negative for a writer."
+      ]
+    ],
+    "steps": [
+      "Build the time grid. Use fixed volatility or derive piecewise constant forward volatilities from successive Black total variances. Generate seeded normal draws and store the financed price paths.",
+      "Locate the exact expiration without interpolation. Reject a missing date, an empty sample or a path missing its terminal observation. Resolve the common strike and average the individual payoffs.",
+      "Discount the mean on the collateral curve or, absent a discount policy, on the financing curve. Apply the position size, direction and currency conversion once."
+    ],
+    "risk": "The pricer treats stored prices as constants. Reported sensitivities cover payment discounting and FX only. They exclude spot delta $\\Delta$, vega and any effect of recalibration on paths. To measure these exposures, regenerate paths under each market shock with common random numbers and a fixed contractual strike.",
+    "example": {
+      "setup": "A one-year call covers 10 shares at a strike of USD 50. The payment discount factor is 0.96. Four terminal prices of USD 37, 42, 58 and 63 give payoffs of USD 0, 0, 8 and 13 per share.",
+      "eq": "\\widehat V=9.6\\,\\frac{8+13}{4}=50.40",
+      "reading": "The estimated value is USD 50.40. With a forward of USD 50 and Black volatility of 30%, the analytical value is USD 57.23. Four observations illustrate averaging and cannot establish convergence."
+    },
+    "limits": [
+      [
+        "The grid must include expiration exactly.",
+        "Add the date and regenerate the paths if it is absent. A newly generated grid cannot cover same-day expiration."
+      ],
+      [
+        "The sample mean and any strike based on it vary with the seed.",
+        "Use a fixed absolute strike for a booked trade. Estimate sampling error separately across independent runs."
+      ],
+      [
+        "Step-end volatility can miss a change within a time step.",
+        "Align the grid with volatility changes. Compare total variance and the terminal mean with the inputs to the Black benchmark."
+      ]
+    ],
+    "checks": [
+      [
+        "src/pricers/equity/blackmceuropeanoptionpricer.rs",
+        "stored_paths_require_exact_expiry_and_signed_payoff",
+        "Checks value and risk for both position sides, rejection of an off-grid expiration and zero value after expiration."
+      ],
+      [
+        "src/pricers/equity/blackmceuropeanoptionpricer.rs",
+        "mc_price_converges_to_black_closed_form",
+        "Checks that a seeded simulation of $50\\,000$ paths prices a call within 2% of its Black benchmark and reports discount curve exposure."
+      ]
+    ],
+    "monitor": "For a fixed strike, compare the sample mean with the implied forward and the estimated price with Black under matching assumptions. Estimate the standard error of the discounted payoff externally. If the discrepancy exceeds the approved statistical band, increase the sample and review carry and variance.",
+    "source": [
+      "src/instruments/equity/equityeuropeanoption.rs",
+      "src/pricers/equity/blackmceuropeanoptionpricer.rs",
+      "src/simulations/simulationbuilder.rs",
+      "src/models/brownianmotion/brownianmotionmodel.rs"
+    ],
+    "running_title": "Equity option · Monte Carlo"
   }
 ]

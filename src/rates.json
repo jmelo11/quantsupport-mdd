@@ -1,814 +1,1023 @@
 [
   {
     "id": "01",
-    "title": "Depósito a tasa fija",
-    "family": "Tasas de interés",
-    "engine": "Descuento del desembolso, los intereses y la devolución del capital",
+    "title": "Fixed-Rate Deposit",
+    "family": "Interest rates",
+    "engine": "Discounted cash flows",
     "types": [
       "FixedRateDeposit"
     ],
-    "purpose": "Tesorería puede comparar el valor económico de colocar fondos a la tasa pactada con el de una colocación a tasas de mercado. El modelo estima el valor presente de los pagos pendientes en la moneda de reporte y su sensibilidad a las cotizaciones que determinan la curva de descuento.",
-    "contract": "El depositante entrega el capital en la fecha de inicio. Al vencimiento recibe el principal íntegro y un único pago de intereses calculado desde el inicio contractual. Para el captador se invierten ambos signos. Después de la entrega inicial, el derecho del depositante comprende todo el importe al vencimiento, incluidos los intereses de la parte ya transcurrida.",
-    "scope": "Se cubre un depósito con principal constante y tasa fija hasta el vencimiento. El descuento utiliza la curva seleccionada para la operación. El cálculo no incorpora retiros anticipados, penalizaciones, probabilidad de impago ni recuperaciones explícitas.",
+    "purpose": "Treasury can compare a deposit at the agreed rate with an equivalent placement at current market rates. The model calculates the present value of outstanding cash flows in the reporting currency and the sensitivity of that value to the quotes underlying the discount curve.",
+    "contract": "The depositor advances the principal on the start date. At maturity, the deposit taker repays the principal in full and makes a single interest payment covering the entire contractual accrual period. The two parties have opposite cash flows. Once the advance settles, the depositor retains a claim to the full maturity payment, including interest accrued to date.",
+    "scope": "The model covers a constant principal amount and a fixed rate through maturity. It discounts cash flows using the curve selected for the trade. Early withdrawals, penalties, default probabilities and recoveries lie outside its scope.",
     "inputs": [
       [
-        "Capital y sentido",
-        "Importe nominal en moneda contractual y posición del depositante o del captador, según confirmación.",
-        "Conciliar el nominal de la pata con el contrato y el signo del desembolso con tesorería."
+        "Principal and direction",
+        "Principal in the contract currency and the party’s role, as stated in the confirmation.",
+        "Reconcile principal with the contract and the sign of the initial advance with Treasury."
       ],
       [
-        "Fechas",
-        "Inicio y vencimiento de la operación según contrato, y fecha de valoración del corte de mercado.",
-        "Verificar el orden de las fechas y contrastar el estado de liquidación con el registro de pagos."
+        "Dates",
+        "Contractual start and maturity dates and the valuation date of the market data snapshot.",
+        "Check the date sequence and reconcile settlement status with the payments ledger."
       ],
       [
-        "Tasa pactada",
-        "Tasa simple anual en decimal y convención de cómputo de días de la confirmación.",
-        "Convertir otras capitalizaciones a tasa simple equivalente para el período o excluir el depósito."
+        "Contract rate",
+        "Annual simple rate as a decimal and the day-count convention in the confirmation.",
+        "Convert other rates to equivalent simple rates for the period or exclude the deposit."
       ],
       [
-        "Curva de descuento",
-        "Factores adimensionales de la curva de la moneda o de la política de descuento asignada.",
-        "Confirmar factores positivos, cobertura de las fechas y factor unitario en la fecha de referencia."
+        "Discount curve",
+        "Discount factors from the currency curve or the curve assigned by the discount policy.",
+        "Check date coverage, positive factors and a factor of one on the reference date."
       ],
       [
-        "Conversión monetaria",
-        "Tipo de cambio al contado en unidades de reporte por unidad contractual si las monedas difieren.",
-        "Comprobar el sentido del par y la coincidencia del corte con las curvas."
+        "Currency conversion",
+        "Spot FX rate in reporting currency units per unit of contract currency, if different.",
+        "Check the currency pair direction and align the FX and curve observation times."
       ]
     ],
-    "conventions": "El desembolso tiene signo negativo para el depositante. Los flujos con fecha de pago anterior a la valoración se excluyen del valor presente. Los del día se incluyen. La fracción de año del interés siempre va del inicio al vencimiento, aunque la curva descuente solo el tiempo restante hasta el pago.",
-    "assumptions": "Se supone cumplimiento íntegro en las fechas pactadas. El interés se devenga de forma lineal sobre el capital. La curva elegida representa el coste temporal aplicable a cada flujo. El cambio al contado expresa el resultado en la moneda de reporte.",
+    "conventions": "The initial advance is an outflow for the depositor. Present value includes payments due on or after the valuation date. The year fraction for interest runs from the start date to maturity. Discounting covers only the time remaining to each payment.",
+    "assumptions": "The model assumes full payment on the agreed dates. Interest accrues linearly on principal. The selected curve reflects the time value of money for each cash flow. The spot exchange rate converts the result to the reporting currency.",
     "math": [
       [
         "\\tau=\\mathrm{YF}(S,T),\\qquad G=1+K\\tau",
-        "S y T son inicio y vencimiento. La base contractual determina la fracción de año. Con tasa simple anual K, el factor G acumula una unidad de principal."
+        "The contractual day-count convention gives the year fraction $\\tau$ from start $S$ to maturity $T$. At the annual simple rate $K$, one unit of principal grows to $G$."
       ],
       [
         "I=N(G-1),\\qquad C_T=N+I=NG",
-        "El interés I se añade al nominal N para obtener el cobro final. El cupón utiliza interés simple aunque se declare otra forma de capitalización."
+        "Interest $I$ plus principal $N$ gives the maturity payment $C_T$. The engine uses simple interest even if the rate definition specifies another compounding convention."
       ],
       [
         "V_t=sXN\\left[G D_t(T) H_t(T)-D_t(S) H_t(S)\\right]",
-        "D descuenta a t y H vale uno para pagos desde t y cero para los anteriores. X convierte a moneda de reporte. El signo s vale uno para el depositante y menos uno para el captador."
+        "$D_t$ discounts to $t$. The indicator $H_t$ is one for payments due on or after $t$ and zero otherwise. $X$ is the FX conversion rate. The sign $s$ is positive for the depositor and negative for the deposit taker."
       ]
     ],
     "steps": [
-      "Construir una pata de pago único con el capital inicial, el cupón fijo y la devolución final. Conservar en la pata el sentido y el nominal de la posición.",
-      "Seleccionar el índice de descuento según la política o la pata. Obtener los factores para los pagos incluidos y el cambio al contado si se requiere conversión.",
-      "Aplicar el signo opuesto al desembolso, descontar y sumar. Separar el informe de flujos sin descontar del valor presente y del cálculo de intereses devengados."
+      "Construct one leg with an initial advance, a single fixed coupon and a final principal repayment. Set the position amount and direction on the leg.",
+      "Select the discount curve from the policy or the leg. Obtain discount factors for eligible payments and the spot exchange rate if conversion is necessary.",
+      "Reverse the sign of the initial advance relative to the other cash flows, discount and sum. Report undiscounted cash flows, present value and accrued interest separately."
     ],
-    "risk": "La diferenciación automática obtiene el cambio de valor en moneda de reporte por unidad de cada cotización de curva y de cambio. Para una tasa decimal, multiplicar por 0,0001 aproxima el efecto de un punto básico. Tras el desembolso, un alza paralela de tasas reduce el valor del cobro del depositante. El capital entregado hoy carece de riesgo de descuento.",
+    "risk": "Automatic differentiation measures the change in reporting currency per unit of each curve or FX quote. Multiplying the derivative of value with respect to a decimal rate by 0.0001 approximates a one-basis-point move. After funding, a parallel rate increase reduces the depositor’s claim value. An advance due today has no discount rate exposure.",
     "example": {
-      "setup": "El depositante entrega hoy 100 000 USD por 182 días al 5 % simple anual. La tasa plana de descuento es del 3 % simple anual. Ambas bases son ACT/360, la moneda de reporte es USD y el desembolso se incluye por su importe íntegro.",
-      "eq": "V=100\\,000\\left(\\frac{1+0{,}05(182/360)}{1+0{,}03(182/360)}-1\\right)\\approx996{,}01",
-      "reading": "El interés asciende a 2 527,78 USD. El cobro final vale hoy 100 996,01 USD y supera en 996,01 USD el capital que se entrega en la fecha de valoración."
+      "setup": "A depositor advances USD 100,000 today for 182 days at 5% simple annual interest. The flat discount rate is 3% on a simple annual basis. Both rates use ACT/360. The reporting currency is USD and the initial advance enters at par.",
+      "eq": "V=100\\,000\\left(\\frac{1+0.05(182/360)}{1+0.03(182/360)}-1\\right)\\approx996.01",
+      "reading": "Interest totals USD 2,527.78. The maturity payment has a present value of USD 100,996.01, which exceeds the initial advance by USD 996.01."
     },
     "limits": [
       [
-        "La fecha del flujo decide su inclusión, sin información intradía de liquidación.",
-        "Puede incluirse un desembolso ya ejecutado hoy. Conciliar las partidas del día con caja antes del cierre."
+        "Payment selection uses dates without intraday settlement information.",
+        "An advance that settled earlier today may remain in value. Reconcile same-day transactions with cash records before close."
       ],
       [
-        "La valoración usa el nominal y el sentido de la pata construida.",
-        "Una discrepancia con los datos de la operación altera el importe o el signo. Comparar ambos registros antes de valorar."
+        "The model takes the principal and direction from the cash flow leg.",
+        "A discrepancy with the trade record can change the amount or sign. Compare both records before valuation."
       ],
       [
-        "El descuento no separa el riesgo de incumplimiento del captador.",
-        "Una curva inadecuada puede sobrevalorar el crédito. Revisar la curva y estimar por separado cualquier ajuste de crédito pertinente."
+        "Discounting does not isolate the deposit taker’s default risk.",
+        "An unsuitable curve may overstate the claim. Review the curve and assess any credit adjustment separately."
       ]
     ],
     "checks": [
       [
         "src/pricers/cashflows/discountedcashflowpricer.rs",
         "deposit_discounts_interest_and_principal_but_funds_at_par_today",
-        "Compara precio y derivada con el descuento simple del cobro a 182 días y el desembolso a la par."
+        "Checks price and rate sensitivity against the discounted 182-day receipt less the initial advance at par."
       ],
       [
         "src/pricers/cashflows/discountedcashflowpricer.rs",
         "seasoned_deposit_value_and_risk_exclude_the_settled_advance",
-        "Verifica para ambos sentidos que la entrega pasada queda fuera del valor y del riesgo, incluso al pedir el historial."
+        "Verifies for both positions that a settled advance affects neither value nor risk, even when historical flows are requested."
       ]
     ],
-    "monitor": "En cada cierre, conciliar los importes de inicio y vencimiento con el sistema de pagos y comparar el valor con un descuento independiente. Si cambia un signo, falta un pago o la diferencia supera la tolerancia de redondeo aprobada, retener la valoración y revisar fechas, capital y base de días.",
+    "monitor": "At each close, reconcile the initial and maturity amounts with the payments system and compare present value with an independent calculation. Withhold the valuation if a sign differs, a payment is missing or the difference exceeds the approved rounding tolerance. Review dates, principal and day count.",
     "source": [
       "src/instruments/fixedincome/makefixedratedeposit.rs",
       "src/instruments/cashflows/fixedratecoupon.rs",
       "src/pricers/cashflows/discountedcashflowpricer.rs"
-    ]
+    ],
+    "running_title": "Fixed-rate deposit"
   },
   {
     "id": "02",
-    "title": "Swap fijo-variable",
-    "family": "Tasas de interés",
-    "engine": "Proyección de tasas y descuento de los flujos de ambas patas",
+    "title": "Fixed–Floating Interest Rate Swap",
+    "family": "Interest rates",
+    "engine": "Multi-curve discounted cash flows",
     "types": [
       "Swap"
     ],
-    "purpose": "Tesorería y gestión de riesgos pueden estimar el coste de sustituir intereses variables por fijos o realizar la operación inversa. El modelo entrega el valor presente neto en moneda de reporte, la tasa de equilibrio o el margen equivalente y la exposición por cotización.",
-    "contract": "Las contrapartes intercambian intereses en una misma moneda. Una paga una tasa fija y recibe un índice más un margen. La otra asume los flujos opuestos. Ambas patas se calculan sobre el nominal acordado, con frecuencias que pueden diferir. El constructor representa desembolsos y devoluciones de principal en ambas patas, que se compensan si coinciden importe, fecha y descuento.",
-    "scope": "El alcance comprende cupones fijos y cupones variables con una única fijación por periodo. Designar un índice a un día no activa la capitalización diaria. Se excluyen opciones incorporadas y cualquier estimación explícita de riesgo de contraparte.",
+    "purpose": "Treasury and risk management can estimate the cost of switching between fixed and floating interest payments. The model calculates net present value in the reporting currency, the par fixed rate or floating spread, and sensitivities to market quotes.",
+    "contract": "The counterparties exchange interest payments in one currency. One pays a fixed rate and receives a floating index plus a spread. The other takes the opposite side. Both legs use the agreed notional and may pay at different frequencies. The builder includes initial and final principal flows on both legs. These offset when amounts, dates and discount factors match.",
+    "scope": "The model covers fixed coupons and floating coupons with one fixing per accrual period. Selecting an overnight index does not trigger daily compounding. The model excludes embedded options and explicit counterparty credit adjustments.",
     "inputs": [
       [
-        "Condiciones económicas",
-        "Nominal en moneda contractual, sentido de la pata fija, tasa fija y margen en decimales.",
-        "Conciliar cada pata con la confirmación y convertir los puntos básicos a decimales."
+        "Trade terms",
+        "Notional in the contract currency, fixed-leg direction, fixed rate and spread in decimal units.",
+        "Reconcile both legs to the confirmation and convert basis points to decimal rates."
       ],
       [
-        "Calendarios",
-        "Inicio, vencimiento, frecuencias, días hábiles y bases de devengo pactadas para cada pata.",
-        "Comparar fechas ajustadas, periodos irregulares y días de devengo con el calendario contractual."
+        "Schedules",
+        "Effective date, maturity, frequencies, business day rules and day-count conventions for each leg.",
+        "Check adjusted dates, stub periods and accrual days against the contractual schedules."
       ],
       [
-        "Índice y fijaciones",
-        "Índice de la pata variable y tasas publicadas por fecha de fijación, en decimales anuales.",
-        "Confirmar índice, plazo, fecha de observación y cobertura de fijaciones históricas exigibles."
+        "Index and fixings",
+        "Floating index and published annual rates by fixing date, expressed as decimals.",
+        "Confirm index, tenor, observation dates and completeness of required fixings."
       ],
       [
-        "Proyección y descuento",
-        "Curva del índice y factores de descuento según el acuerdo de garantías y la política asignada.",
-        "Confirmar cobertura de fechas y selección inequívoca cuando coexistan curvas en la misma moneda."
+        "Projection and discounting",
+        "Index curve and discount factors under the collateral agreement and assigned policy.",
+        "Check date coverage and resolve any ambiguity among curves in the same currency."
       ],
       [
-        "Moneda de reporte",
-        "Cambio al contado del corte de mercado para convertir flujos en otra moneda.",
-        "Contrastar la orientación del par y su fecha con las de los datos de valoración."
+        "Reporting currency",
+        "Spot exchange rate at the valuation cutoff for converting cash flows to the reporting currency.",
+        "Check currency pair direction and align the FX observation with the market data cutoff."
       ]
     ],
-    "conventions": "La pata cero es fija y la uno variable. La posición receptora de fijo lleva signo positivo en la primera. Si faltan convenciones, el constructor consulta las del índice para el plazo. Con el histórico activado se usan las fijaciones anteriores al corte y se proyecta la del día. Se incluyen pagos desde el día de valoración.",
-    "assumptions": "El modelo toma como dadas las curvas de proyección y descuento. Para cada cupón variable basta una tasa observada o implícita sobre su periodo. El descuento se supone coherente con la garantía. La solución mediante anualidad exige dependencia lineal de la tasa o margen elegido.",
+    "conventions": "The fixed leg has index zero and the floating leg index one. Receiving fixed gives the fixed leg a positive sign. Missing conventions default to those of the index for the swap tenor. With historical fixings enabled, earlier fixings are observed and today’s fixing is projected. Payments due today are included.",
+    "assumptions": "The model takes projection and discount curves as given. A single observed or implied rate determines each floating coupon. Discounting reflects the collateral terms. The annuity method for a par rate or spread requires linear exposure to the selected quote.",
     "math": [
       [
         "F_j=\\frac{P_f(S_j)/P_f(E_j)-1}{\\delta_j}",
-        "Para interés simple, la razón de factores de proyección entre inicio y fin genera el rendimiento del periodo. La fracción de año del índice permite anualizarlo."
+        "For simple interest, the ratio of projection factors at accrual start $S_j$ and end $E_j$ implies a period return. The index year fraction $\\delta_j$ annualizes that return."
       ],
       [
         "C_i^f=N_iK\\tau_i,\\qquad C_j^v=N_j(L_j+b)\\beta_j",
-        "Con tasa fija simple K, cada cupón usa su propio nominal y fracción de devengo. L es la fijación conocida o la tasa proyectada y b representa el margen variable."
+        "The fixed rate $K$ accrues as simple interest. The floating coupon adds the spread $b$ to the observed or projected rate $L_j$. Each leg uses its own notional and coupon year fraction, $\\tau_i$ or $\\beta_j$."
       ],
       [
         "V=\\sum_i D_i C_i^f-\\sum_j D_j C_j^v+V_N",
-        "Para el receptor de fijo, D descuenta cada pago pendiente. El último término recoge los flujos netos de principal. La expresión está en la moneda contractual."
+        "For the fixed-rate receiver, $D$ discounts each outstanding payment. $V_N$ is the net present value of the principal flows. The result is in the contract currency."
       ],
       [
         "A=\\sum_i N_i\\tau_iD_i,\\qquad K^*=K-\\frac{V}{A}",
-        "La anualidad A mide cuánto cambia el valor por unidad de tasa fija. Con un cupón fijo común y lineal, sustituir K por la tasa de equilibrio anula el valor."
+        "The annuity $A$ measures the change in value per unit of fixed rate. Replacing the common fixed rate $K$ with the par rate $K^*$ sets the swap value to zero."
       ]
     ],
     "steps": [
-      "Generar las patas con calendarios propios y sentidos opuestos. Calcular cada interés fijo multiplicando el nominal por la tasa anual y la fracción de devengo contractual.",
-      "Resolver las observaciones históricas exigibles. Para las demás, convertir el cociente de factores de proyección según la definición del índice y añadir el margen al cupón.",
-      "Descontar y convertir los flujos pendientes. Para obtener la tasa de equilibrio, conservar los demás flujos y dividir el ajuste de valor por la anualidad con signo de la pata elegida."
+      "Build separate schedules for the two opposing legs. Calculate each fixed coupon as notional times the annual rate times the contractual accrual year fraction.",
+      "Load required historical fixings. For other periods, convert the ratio of projection factors using the index rate convention and add the contractual spread.",
+      "Discount and convert outstanding cash flows. To solve for the par quote, hold the other flows fixed and divide the required value adjustment by the signed annuity of the selected leg."
     ],
-    "risk": "El motor deriva el valor respecto de las cotizaciones de proyección, descuento y cambio, en moneda de reporte por unidad cotizada. Las tasas históricas quedan fijas. Para el receptor de fijo, una subida de las tasas proyectadas reduce el valor si el descuento se mantiene. El efecto de un punto básico se estima escalando la derivada de una tasa decimal por 0,0001.",
+    "risk": "Sensitivities measure the change in reporting currency per unit of each projection, discount or FX quote. Historical fixings remain fixed. Higher projected rates reduce the fixed-rate receiver’s value at unchanged discount factors. For a decimal rate, multiply the derivative by 0.0001 to estimate the effect of a one-basis-point increase.",
     "example": {
-      "setup": "Queda un pago anual sobre 1 000 000 EUR. Se recibe el 4,5 % fijo simple y se paga el 4 % proyectado, sin margen. Ambas fracciones de devengo son uno y el descuento común es 0,96. Los principales se compensan y el informe se expresa en EUR.",
-      "eq": "V=1\\,000\\,000(0{,}045-0{,}04)\\,0{,}96=4\\,800",
-      "reading": "La pata fija vale 43 200 EUR y la variable 38 400 EUR. El receptor de fijo tiene un valor neto positivo de 4 800 EUR. La tasa fija de equilibrio es 4 %."
+      "setup": "One annual payment remains on EUR 1,000,000. The holder receives 4.5% simple interest and pays a projected rate of 4% with no spread. Both year fractions are one and the discount factor is 0.96. Principal flows offset. Results are in EUR.",
+      "eq": "V=1\\,000\\,000(0.045-0.04)\\,0.96=4\\,800",
+      "reading": "The fixed and floating coupons are worth EUR 43,200 and EUR 38,400, respectively. The fixed-rate receiver’s net value is EUR 4,800. The par fixed rate is 4%."
     },
     "limits": [
       [
-        "El cupón fijo se calcula con interés simple.",
-        "Si se pacta otra capitalización, verificar la tasa simple equivalente de cada período. Excluir la operación si no puede representarse."
+        "Fixed coupons accrue simple interest.",
+        "For other conventions, verify the equivalent simple rate for each period. Exclude trades the model cannot represent."
       ],
       [
-        "La resolución de fijaciones puede incluir cupones cuyo pago ya pasó.",
-        "La falta de un histórico puede impedir valorar el resto del contrato. Revisar la serie completa antes del cálculo."
+        "Fixing requests may include coupons that have already settled.",
+        "A missing past fixing can prevent valuation of the remaining flows. Check the full history before pricing."
       ],
       [
-        "Varias curvas de la misma moneda pueden volver ambiguo el descuento.",
-        "Una selección sin política puede fallar. Asignar explícitamente la política conforme al acuerdo de garantías."
+        "Several curves in one currency can make discounting ambiguous.",
+        "Curve selection may fail. Assign an explicit discount policy consistent with the collateral agreement."
       ]
     ],
     "checks": [
       [
         "src/pricers/cashflows/discountedcashflowpricer.rs",
         "swap_price_equals_the_discounted_signed_cashflow_report",
-        "Concilia el valor con el informe de flujos con signo tras aplicar el descuento, incluidos dos cupones fijos y cuatro variables."
+        "Reconciles present value with the discounted signed cash flow report, including two fixed and four floating coupons."
       ],
       [
         "src/pricers/cashflows/discountedcashflowpricer.rs",
         "sofr_swap_reprices_at_par_with_the_solved_fixed_coupon",
-        "Reconstruye un swap SOFR con la tasa fija calculada y exige un valor absoluto inferior a 0,000001 USD."
+        "Reprices a SOFR swap at the calculated par rate and requires absolute value below USD 0.000001."
       ]
     ],
-    "monitor": "En cada cierre, conciliar los cupones fijados y proyectados por separado y revalorar una muestra con su tasa de equilibrio. Si hay observaciones ausentes o el valor residual por unidad de nominal supera el umbral aprobado, revisar calendario, capitalización, curva y política de descuento.",
+    "monitor": "At each close, reconcile fixed and projected coupons separately and reprice a sample at par. If observations are missing or residual value per unit of notional exceeds the approved threshold, review schedules, compounding conventions, curves and discount policy.",
     "source": [
       "src/instruments/rates/makeswap.rs",
       "src/instruments/cashflows/floatingratecoupon.rs",
       "src/pricers/cashflows/discountedcashflowpricer.rs"
-    ]
+    ],
+    "running_title": "Interest rate swap"
   },
   {
     "id": "03",
-    "title": "Swap de índice a un día (OIS)",
-    "family": "Tasas de interés",
-    "engine": "Acumulación diaria de observaciones y descuento de cupones",
+    "title": "Overnight Index Swap",
+    "family": "Interest rates",
+    "engine": "Daily rate aggregation and discounting",
     "types": [
       "OvernightIndexSwap"
     ],
-    "purpose": "La mesa de tasas puede valorar la cobertura de una financiación a un día frente a una tasa fija. El cálculo proporciona el valor neto en moneda de reporte, la tasa fija de equilibrio y las sensibilidades de los flujos que aún dependen de la curva.",
-    "contract": "El receptor de fijo cobra intereses a la tasa contractual y paga el rendimiento acumulado de un índice a un día, con el margen pactado cuando corresponda. En la posición opuesta se invierten los signos. El nominal sirve de base para los intereses y no se intercambia. El periodo de devengo termina en la fecha acordada aunque el pago se liquide días después.",
-    "scope": "Se admiten índices diarios observados a periodo vencido, capitalización o promedio aritmético ponderado, desplazamiento de observaciones y repetición de la última tasa utilizable. El modelo no representa opciones de cancelación ni límites al cupón.",
+    "purpose": "The rates desk can assess the cost of hedging overnight funding at a fixed rate. The model calculates net present value in the reporting currency, the par fixed rate and the sensitivities of cash flows that still depend on market curves.",
+    "contract": "The fixed-rate receiver collects interest at the agreed rate and pays the accumulated return on an overnight index plus any contractual spread. The other party takes the opposite side. The notional determines interest amounts and does not change hands. The accrual period ends on the agreed date even if payment occurs several days later.",
+    "scope": "The model supports overnight rates set in arrears, daily compounding or weighted arithmetic averaging, lookbacks, observation shifts and lockouts. It excludes early termination options and coupon caps or floors.",
     "inputs": [
       [
-        "Términos del contrato",
-        "Nominal positivo, sentido de la pata fija, tasa fija y margen anual decimal según confirmación.",
-        "Contrastar nominal y sentido con tesorería y distinguir margen simple de margen compuesto diario."
+        "Trade terms",
+        "Positive notional, fixed-leg direction, annual fixed rate and spread in decimals per confirmation.",
+        "Reconcile size and direction. Distinguish a simple spread from one compounded daily."
       ],
       [
-        "Calendarios y pagos",
-        "Fechas, frecuencias, bases y desfases de inicio y pago en días hábiles según contrato.",
-        "Revisar días festivos, periodos irregulares y pago posterior al fin del devengo."
+        "Schedules and payments",
+        "Contract dates, frequencies, day counts, and start and payment lags in business days.",
+        "Check holidays, stubs and the interval from accrual end to payment."
       ],
       [
-        "Regla de observación",
-        "Días hábiles de anticipación y bloqueo final, desplazamiento de pesos y método de promedio.",
-        "Verificar que el bloqueo deje una tasa utilizable y reproducir los pesos en torno a festivos."
+        "Observation rules",
+        "Lookback and lockout in business days, observation shift and averaging method.",
+        "Check that a fixing precedes the lockout and reconstruct weights around holidays."
       ],
       [
-        "Tasas observadas",
-        "Serie oficial del índice a un día, por fecha y en la convención anual de publicación.",
-        "Verificar fecha de disponibilidad y continuidad en días hábiles antes de usar la serie."
+        "Published rates",
+        "Official overnight fixings by date under the index’s annual rate convention.",
+        "Verify publication dates and coverage of all required business days."
       ],
       [
-        "Curvas",
-        "Factores de proyección del índice y de descuento al pago según la política de garantías.",
-        "Controlar horizonte de la última observación y del pago, además de positividad de factores."
+        "Curves",
+        "Index projection factors and payment discount factors under the collateral policy.",
+        "Check positive factors and coverage through the last observation and payment."
       ]
     ],
-    "conventions": "El calendario del índice determina los intervalos diarios. Una tasa puede cubrir varios días naturales. La anticipación mueve la observación y solo desplaza su ponderación si así se configura. En el bloqueo final se repite la última tasa anterior. Con el histórico activado, se usan las observaciones anteriores al corte y la del día se proyecta.",
-    "assumptions": "Se supone que la curva reproduce el crecimiento del índice a un día y que las fijaciones históricas son definitivas. Sin modificaciones de observación, el producto de factores proyectados de periodos hábiles contiguos se reduce al cociente entre los factores extremos.",
+    "conventions": "The index calendar defines daily intervals. A single fixing may span several calendar days. A lookback moves the observation date. An observation shift also moves its weight. A lockout repeats the last rate before the lockout. With historical fixings enabled, prior observations are used and today’s rate is projected.",
+    "assumptions": "The projection curve represents growth in the overnight index. Historical fixings are final. For consecutive business day intervals with standard observation rules, the product of projected daily factors reduces to the ratio of the two endpoint factors.",
     "math": [
       [
         "r_k=\\frac{P_f(o_k)/P_f(o'_k)-1}{\\delta_k}",
-        "Para una observación proyectada se divide el rendimiento entre sus fechas por la fracción del intervalo observado en la base del cupón. Una tasa publicada se convierte a la misma base simple."
+        "For a projected rate $r_k$, divide the return from $o_k$ to $o'_k$ by the interval year fraction $\\delta_k$ under the coupon day-count convention. Convert published rates to the same simple rate basis."
       ],
       [
         "G=\\prod_k(1+r_kw_k),\\qquad R=\\frac{G-1}{\\tau_R}",
-        "Cada peso cubre los días aplicables. El denominador es la fracción de devengo o la suma de pesos si hay desplazamiento. R es la tasa anual equivalente con capitalización diaria."
+        "Each weight $w_k$ covers the applicable days. The annualized compounded rate $R$ uses the accrual year fraction $\\tau_R$, or the sum of weights if observations shift."
       ],
       [
         "C_v=N\\tau_v(R+b),\\qquad C_f=N\\tau_f K",
-        "El margen simple b se añade a R. Con margen compuesto, se incluye en cada factor diario y se omite la suma exterior. El interés fijo usa su propia fracción de devengo."
+        "Add a simple spread $b$ to $R$. For a daily compounded spread, include $b$ in each daily factor and omit the final addition. The fixed rate $K$ accrues over $\\tau_f$."
       ],
       [
         "V=\\sum_i D(T_i) C_{f,i}-\\sum_j D(U_j) C_{v,j}",
-        "Se descuenta cada cupón pendiente desde su propia fecha de pago. Si se selecciona promedio aritmético, R usa la suma ponderada de tasas dividida por la fracción aplicable."
+        "Discount each outstanding coupon from its payment date. For arithmetic averaging, replace the compounded rate with the weighted sum of daily rates divided by $\\tau_R$."
       ]
     ],
     "steps": [
-      "Generar las dos series de cupones, sin principal. Ajustar los pagos por su calendario y desfase, conservando las fechas de devengo y las reglas de observación.",
-      "Combinar tasas históricas y proyectadas por intervalo. Para un cupón futuro compuesto estándar entre días hábiles, sin bloqueo, anticipación ni margen diario, usar el cociente de factores.",
-      "Calcular la tasa equivalente y el importe de cada cupón. Descontar los pagos desde la fecha de valoración, sumar según el sentido y convertir a la moneda de reporte."
+      "Generate both coupon schedules without principal exchanges. Apply payment calendars and lags while retaining the contractual accrual dates and observation rules.",
+      "Combine published and projected rates by interval. For standard future compounded coupons between business days with no lookback, lockout or daily spread, use the endpoint factor ratio.",
+      "Calculate the equivalent rate and amount of each coupon. Discount payments due on or after valuation, sum by leg direction and convert to the reporting currency."
     ],
-    "risk": "Las derivadas se expresan en moneda de reporte por unidad de cotización. Las tasas históricas no generan riesgo de proyección, aunque su acumulación multiplica el crecimiento aún incierto. Una subida de las tasas futuras reduce el valor del receptor de fijo a descuento constante. El riesgo de descuento subsiste hasta el pago incluso si todas las tasas se conocen.",
+    "risk": "Sensitivities are in reporting currency per unit of each quote. Realized rates carry no projection risk, but their compounded growth scales the remaining uncertain return. Higher projected rates reduce the fixed-rate receiver’s value at unchanged discount factors. Discount rate exposure remains until payment, even after the last fixing.",
     "example": {
-      "setup": "El lunes se valora un OIS de 1 000 000 USD de viernes a miércoles, ACT/360, sin margen. Se recibe 4 % fijo. El 3 % del viernes cubre tres días y el factor de crecimiento proyectado para los dos restantes es 1,0002. El descuento al pago es 0,9995.",
-      "eq": "V=999\\,500\\left(0{,}04\\frac{5}{360}-1{,}00025\\cdot1{,}0002+1\\right)\\approx105{,}45",
-      "reading": "La pata fija devenga 555,56 USD y la variable 450,05 USD. Al descontar la diferencia sin redondear, el receptor de fijo obtiene 105,45 USD."
+      "setup": "On Monday, value a USD 1,000,000 OIS running from Friday to Wednesday, with ACT/360, no spread and a 4% fixed receipt. Friday’s 3% fixing covers three days. Projected growth for the remaining two days is 1.0002. The payment discount factor is 0.9995.",
+      "eq": "V=999\\,500\\left(0.04\\frac{5}{360}-1.00025\\cdot1.0002+1\\right)\\approx105.45",
+      "reading": "The fixed and floating legs accrue USD 555.56 and USD 450.05, respectively. Discounting the unrounded difference gives the fixed-rate receiver USD 105.45."
     },
     "limits": [
       [
-        "El uso de datos históricos exige las tasas anteriores al corte, sin modelar la hora de publicación.",
-        "Puede faltar una tasa todavía no divulgada. Conciliar el calendario de publicación y documentar el tratamiento de cortes anticipados."
+        "The historical fixing rule uses observation dates without publication times.",
+        "An unpublished rate may be required. Check the publication schedule and document how to handle early valuation cutoffs."
       ],
       [
-        "El margen capitalizado diariamente produce una exposición no lineal.",
-        "El cálculo directo del margen de equilibrio rechaza esta modalidad. Usar una búsqueda numérica con revaloración completa."
+        "Compounding the spread daily creates nonlinear exposure.",
+        "The direct par spread calculation rejects this case. Use a numerical root search with full repricing."
       ],
       [
-        "Los calendarios de generación y de observación diaria pueden diferir.",
-        "Un festivo altera el peso de la tasa. Reproducir el producto diario con los calendarios del contrato antes de autorizar su uso."
+        "The schedule and daily observation calendars can differ.",
+        "Holidays change fixing weights. Reconstruct the daily product from the contractual calendars before use."
       ]
     ],
     "checks": [
       [
         "src/pricers/cashflows/discountedcashflowpricer.rs",
         "ois_context_prices_historical_and_future_observations",
-        "Contrasta valor y tasa par de un OIS iniciado, con la fijación del viernes y proyección de lunes a miércoles."
+        "Checks value and par rate for an OIS in progress using Friday’s fixing and projected rates from Monday to Wednesday."
       ],
       [
         "src/instruments/cashflows/floatingratecoupon.rs",
         "overnight_lookback_shift_and_lockout",
-        "Comprueba pesos con y sin desplazamiento de observación y la repetición de la tasa durante el bloqueo final."
+        "Checks weights with and without observation shift and verifies that the preceding fixing repeats over the lockout."
       ]
     ],
-    "monitor": "Antes de cada cierre, conciliar el crecimiento acumulado con una reconstrucción diaria y contar las observaciones exigibles ausentes. Si falta una tasa o el producto difiere más de la tolerancia aprobada, aislar el primer intervalo discrepante y revisar fechas, pesos y fuente de fijaciones.",
+    "monitor": "Before each close, reconcile cumulative growth with a daily reconstruction and count missing fixings. If a required rate is absent or growth differs by more than the approved tolerance, isolate the first discrepancy and review dates, weights and fixing sources.",
     "source": [
       "src/instruments/rates/makeovernightindexswap.rs",
       "src/instruments/cashflows/floatingratecoupon.rs",
       "src/pricers/cashflows/discountedcashflowpricer.rs"
-    ]
+    ],
+    "running_title": "Overnight index swap"
   },
   {
     "id": "04",
-    "title": "Swap de base",
-    "family": "Tasas de interés",
-    "engine": "Proyección de dos índices y descuento de sus flujos netos",
+    "title": "Basis Swap",
+    "family": "Interest rates",
+    "engine": "Dual-index projection and discounting",
     "types": [
       "BasisSwap"
     ],
-    "purpose": "Gestión de balance puede medir el coste de transformar una exposición a un índice variable en otra de la misma moneda. El cálculo entrega el valor neto en moneda de reporte, el margen de equilibrio de la pata seleccionada y el riesgo atribuible a cada curva.",
-    "contract": "Una contraparte paga intereses ligados a un primer índice y recibe intereses ligados a otro. Cada pata puede incorporar un margen, una fracción de devengo y una periodicidad distintas. El sentido queda determinado por los índices que se designan para pagar y recibir. Los intercambios de principal de ambas patas se compensan si coinciden importe, fecha y descuento.",
-    "scope": "El contrato es de una sola moneda y utiliza una única tasa observada o proyectada por cupón. El constructor de esta operación no activa la capitalización diaria de índices a un día. Las permutas entre monedas requieren un tratamiento distinto.",
+    "purpose": "Asset and liability managers can measure the cost of switching between two floating indexes in the same currency. The model calculates net value in the reporting currency, the par spread on the selected leg and the risk attributable to each curve.",
+    "contract": "One party pays interest linked to one index and receives interest linked to another. Each leg can have a different spread, accrual year fraction and payment frequency. The choice of pay and receive indexes determines the direction of the trade. Principal flows on the two legs offset when amounts, dates and discount factors match.",
+    "scope": "The contract covers one currency and uses one observed or projected rate per coupon. Selecting an overnight index in the basis swap builder does not activate daily compounding. Cross-currency swaps require a separate treatment.",
     "inputs": [
       [
-        "Nominal y moneda",
-        "Importe común en la moneda de ambas patas, según confirmación.",
-        "Contrastar la moneda de ambos índices y la igualdad de los nominales y fechas de principal."
+        "Notional and currency",
+        "Common notional in the currency of both legs, as stated in the confirmation.",
+        "Check both index currencies and reconcile principal amounts and dates."
       ],
       [
-        "Índices y márgenes",
-        "Índice pagado y recibido, con su plazo y sus respectivos márgenes anuales en decimales.",
-        "Identificar la pata con margen y convertir el diferencial de puntos básicos a decimal."
+        "Indexes and spreads",
+        "Pay and receive indexes, tenors and annual spreads in decimal units.",
+        "Identify which leg carries the quoted basis and convert basis points to a decimal."
       ],
       [
-        "Calendarios",
-        "Inicio, fin, frecuencias, bases y ajuste de días hábiles de cada pata según contrato.",
-        "Conciliar número de cupones y fracciones de devengo por separado para cada plazo."
+        "Schedules",
+        "Contractual start, maturity, frequencies, day counts and business day rules for each leg.",
+        "Reconcile coupon counts and accrual year fractions separately for each tenor."
       ],
       [
-        "Proyección y fijaciones",
-        "Factores de cada curva del índice y serie de tasas históricas decimales por fecha.",
-        "Verificar correspondencia de índices, series de observaciones y vencimientos cubiertos."
+        "Projection and fixings",
+        "Projection factors for each index and published historical rates by date in decimal units.",
+        "Match indexes to curves and fixing series. Check coverage through maturity."
       ],
       [
-        "Descuento y reporte",
-        "Curva de descuento según garantía y cambio al contado si difiere la moneda de reporte.",
-        "Comprobar que la política resuelva el descuento de ambas patas sin ambigüedad."
+        "Discounting and FX",
+        "Discount curve under the collateral agreement and spot FX if the reporting currency differs.",
+        "Confirm that the policy selects an unambiguous discount curve for each leg."
       ]
     ],
-    "conventions": "La pata cero paga y la uno recibe. El constructor adopta frecuencia trimestral y margen cero en cada pata si no se indican. Al construir desde una cotización de base, el primer índice se paga con el margen cotizado y el segundo se recibe. Las fijaciones anteriores al corte se toman de la serie publicada cuando se activa el uso del histórico.",
-    "assumptions": "La proyección representa la estructura temporal específica de cada índice. El diferencial entre tasas puede variar con el plazo. Los márgenes se suman linealmente a las tasas de referencia y el descuento se aplica con las condiciones del acuerdo de garantías.",
+    "conventions": "The first leg, indexed zero, pays. The second receives. Both default to quarterly payments and zero spreads. For a trade built from a basis quote, the first index carries the quoted spread on the pay leg and the second is received. Historical fixings apply to observations before the valuation date when enabled.",
+    "assumptions": "Each projection curve represents the term structure of its own index. The difference between the two rates may vary by tenor. Spreads enter each coupon linearly and the collateral agreement determines the applicable discounting policy.",
     "math": [
       [
         "F_{\\ell j}=\\frac{P_\\ell(S_j)/P_\\ell(E_j)-1}{\\delta_{\\ell j}}",
-        "Para una cotización simple, la curva de la pata y la base de su índice determinan la tasa anual del periodo. Si procede una fijación histórica, se utiliza la observación publicada."
+        "For simple interest, the projection curve $P_\\ell$ and the index year fraction $\\delta_{\\ell j}$ determine the annual rate for period $j$. A required historical fixing replaces the projected rate."
       ],
       [
         "B_\\ell=\\sum_j N_jD_j\\beta_{\\ell j}(L_{\\ell j}+b_\\ell)",
-        "B es el valor de los cupones pendientes de una pata antes de aplicar su signo. L representa la tasa resuelta, b el margen y la fracción de devengo corresponde al cupón."
+        "$B_\\ell$ is the present value of outstanding coupons before applying the leg direction. $L_{\\ell j}$ is the observed or projected rate, $b_\\ell$ the spread and $\\beta_{\\ell j}$ the coupon year fraction."
       ],
       [
-        "V=B_{\\mathrm{rec}}-B_{\\mathrm{pag}}+V_N",
-        "El valor en moneda contractual suma la pata recibida y resta la pagada. El término final incorpora los desembolsos y devoluciones de principal con sus signos."
+        "V=B_{\\mathrm{rec}}-B_{\\mathrm{pay}}+V_N",
+        "Subtract the pay leg from the receive leg in the contract currency. $V_N$ includes the signed present value of any initial principal flows and repayments."
       ],
       [
-        "b^*_{\\mathrm{pag}}=b_{\\mathrm{pag}}+\\frac{V}{\\sum_j N_jD_j\\beta_{\\mathrm{pag},j}}",
-        "Con margen común en la pata pagada, un valor inicial positivo permite pagar un margen mayor. Dividir por la anualidad de esa pata da el ajuste que anula el valor."
+        "b^*_{\\mathrm{pay}}=b_{\\mathrm{pay}}+\\frac{V}{\\sum_j N_jD_j\\beta_{\\mathrm{pay},j}}",
+        "A positive initial value allows a larger common spread on the pay leg. Dividing $V$ by the pay-leg annuity gives the spread adjustment that sets the swap value to zero."
       ]
     ],
     "steps": [
-      "Construir los dos calendarios y asignar a cada pata su índice, sentido, margen y base de devengo. Verificar los intercambios iniciales y finales de principal.",
-      "Resolver las fijaciones históricas y proyectar el resto con la curva de cada índice. Aplicar su convención de capitalización y usar la base del cupón para el importe.",
-      "Descontar con la política asignada, aplicar los signos y agregar. Para hallar el margen par de una pata, mantener sin cambios los flujos de la otra y los principales."
+      "Build the two schedules and assign each leg its index, direction, spread and day-count convention. Check initial and final principal flows.",
+      "Retrieve required historical fixings and project the remaining rates from each index curve. Apply the index compounding convention and the coupon day count separately.",
+      "Discount under the assigned policy, apply leg signs and sum. To solve for a par spread, leave the other leg and all principal flows unchanged."
     ],
-    "risk": "Las sensibilidades por cotización se agregan en moneda de reporte por unidad. Con descuento fijo, subir la tasa recibida aumenta el valor y subir la pagada lo reduce. Si las curvas se calibran de forma dependiente, una misma cotización puede afectar a ambas. Para medir ese efecto conviene perturbar el dato original y reconstruir conjuntamente las curvas.",
+    "risk": "Quote sensitivities are in reporting currency per unit of each market quote. With discount factors fixed, a higher received rate increases value and a higher paid rate reduces it. One quote may affect both curves through calibration dependencies. To assess the combined effect, perturb the source quote and recalibrate the dependent curves.",
     "example": {
-      "setup": "Un swap de 10 000 000 USD tiene un único pago pendiente a 90 días con base ACT/360 en ambas patas y descuento 0,99. Se recibe el 4,30 % y se paga el 4,00 % más 10 puntos básicos. Los principales se compensan y la moneda de reporte es USD.",
-      "eq": "V=10\\,000\\,000\\frac{90}{360}\\,0{,}99(0{,}043-0{,}041)=4\\,950",
-      "reading": "El diferencial neto de 20 puntos básicos produce 4 950 USD de valor positivo. El margen de equilibrio de la pata pagada es 30 puntos básicos sobre su índice."
+      "setup": "A USD 10,000,000 swap has one 90-day payment remaining. Both legs use ACT/360 and a discount factor of 0.99. The holder receives 4.30% and pays 4.00% plus 10 basis points. Principal flows offset and the reporting currency is USD.",
+      "eq": "V=10\\,000\\,000\\frac{90}{360}\\,0.99(0.043-0.041)=4\\,950",
+      "reading": "A net spread of 20 basis points gives a positive value of USD 4,950. The par spread on the pay leg is 30 basis points over its index."
     },
     "limits": [
       [
-        "El sentido se determina al asignar los índices de pago y cobro.",
-        "Cambiar solo el indicador general de posición no invierte las patas. Conciliar cada flujo con la confirmación."
+        "The pay and receive indexes determine trade direction.",
+        "Changing only the position flag does not reverse the legs. Reconcile each cash flow with the confirmation."
       ],
       [
-        "La frecuencia trimestral predeterminada puede diferir del plazo del índice.",
-        "Se proyectaría sobre periodos incorrectos. Fijar explícitamente las frecuencias y revisar los vencimientos."
+        "The default quarterly frequency may differ from the index tenor.",
+        "The model may project over incorrect periods. Set both frequencies explicitly and check the period end dates."
       ],
       [
-        "Con dos curvas de proyección en la misma moneda el descuento puede ser ambiguo.",
-        "La valoración puede fallar. Configurar la política de garantías y verificar por separado el descuento aplicado a cada pata."
+        "Two projection curves in one currency can make discounting ambiguous.",
+        "Valuation may fail. Assign a collateral policy and verify the discounting applied to each leg."
       ]
     ],
     "checks": [
       [
         "src/instruments/rates/makebasisswap.rs",
         "test_build_basis_swap_success",
-        "Verifica la moneda, la asignación de SOFR al pago y Term SOFR a tres meses al cobro, y que ambas patas contienen flujos."
+        "Checks currency, SOFR on the pay leg, three-month Term SOFR on the receive leg and cash flows on both legs."
       ],
       [
         "src/rates/bootstrapping/multicurvebootstrapper.rs",
         "bootstrap_basis_swap_two_curves",
-        "Construye las dos curvas con una cotización de base y comprueba que un factor de Term SOFR queda entre cero y uno en ese caso."
+        "Builds two curves using a basis quote and checks that a Term SOFR discount factor lies between zero and one in this case."
       ]
     ],
-    "monitor": "Contrastar en cada corte el margen par y el valor de una muestra contra un cálculo independiente por pata. Si el residuo de valor por nominal, la diferencia de margen en puntos básicos o el riesgo de las curvas recalibradas exceden sus tolerancias aprobadas, revisar el orden de índices y las dependencias de calibración.",
+    "monitor": "At each cutoff, compare the par spread and value of a sample with independent calculations by leg. If value per unit of notional, spread differences in basis points or recalibrated sensitivities breach approved tolerances, review index ordering and curve dependencies.",
     "source": [
       "src/instruments/rates/makebasisswap.rs",
       "src/quotes/quote.rs",
       "src/pricers/cashflows/discountedcashflowpricer.rs"
-    ]
+    ],
+    "running_title": "Basis swap"
   },
   {
     "id": "05",
-    "title": "Futuro de tasa de interés",
-    "family": "Tasas de interés",
-    "engine": "Cotización a partir de la tasa implícita del periodo contractual",
+    "title": "Interest Rate Futures",
+    "family": "Interest rates",
+    "engine": "Implied forward rate and futures quotation",
     "types": [
       "RateFutures"
     ],
-    "purpose": "La mesa de tasas puede contrastar la cotización de un futuro con la tasa implícita en la curva o verificar la reproducción de cotizaciones empleadas en su construcción. El resultado se expresa en puntos de precio por contrato. Las sensibilidades miden cambios en esos puntos por unidad de cotización de mercado.",
-    "contract": "El contrato estandarizado referencia una tasa correspondiente a un intervalo futuro. La cotización baja cuando sube la tasa implícita. Para quien compra el futuro, una subida de la cotización origina una ganancia respecto del precio de referencia. El importe monetario de la variación depende del número de contratos y del multiplicador monetario por punto.",
-    "scope": "Se calcula la cotización teórica usando la curva del índice y la convención del contrato. El motor no calcula la cuenta de márgenes, las liquidaciones diarias ni el resultado monetario de la posición. Tampoco incorpora un ajuste explícito de convexidad.",
+    "purpose": "The rates desk can compare a futures quote with the rate implied by the projection curve or check that the curve reproduces its calibration quotes. The result is a price in points per contract. Sensitivities measure the change in price points per unit change in a market quote.",
+    "contract": "The standardized contract references an interest rate over a specified future period. Its quoted price falls when the implied rate rises. A buyer gains when the quote rises above the reference price. The monetary amount of that change depends on the number of contracts and the currency value of one price point per contract.",
+    "scope": "The model derives a theoretical quote from the index curve using the contract’s rate convention. The calculation excludes margin balances, daily settlements and monetary profit or loss on the position. It applies no explicit convexity adjustment.",
     "inputs": [
       [
-        "Índice y periodo",
-        "Índice de referencia y fechas de inicio y fin del periodo, según especificación del contrato.",
-        "Conciliar las fechas con el código de vencimiento y verificar que el periodo sea positivo."
+        "Index and dates",
+        "Index and start and end dates of the reference period from the contract specification.",
+        "Match the expiry code to the dates and verify a positive period length."
       ],
       [
-        "Convención de tasa",
-        "Base de días, capitalización y frecuencia contractual, o definición del índice si se omite.",
-        "Reproducir la fracción de año del contrato y distinguirla de la base temporal de la curva."
+        "Rate convention",
+        "Contractual day count, compounding and frequency, defaulting to the index definition.",
+        "Recalculate the contract year fraction independently of the curve day count."
       ],
       [
-        "Precio registrado",
-        "Cotización de referencia en puntos según el mercado o la operación registrada.",
-        "Distinguir precio de tasa decimal. Contrastar la tasa implícita con el dato de mercado."
+        "Reference price",
+        "Recorded market or trade quote in price points.",
+        "Check units and reconcile the implied decimal rate with the market quote."
       ],
       [
-        "Curva del índice",
-        "Factores de proyección positivos en ambas fechas, obtenidos de la misma curva.",
-        "Controlar vigencia, cobertura temporal y coherencia de las cotizaciones de calibración."
+        "Index curve",
+        "Positive projection factors at both dates from the same curve.",
+        "Check the valuation date, curve horizon and consistency of calibration quotes."
       ],
       [
-        "Tamaño y posición",
-        "Número de contratos, sentido y unidades monetarias por punto de precio según la bolsa.",
-        "Verificar el multiplicador contractual y el valor monetario de un movimiento mínimo de precio."
+        "Size and direction",
+        "Contract count, side and currency value per point from the exchange specification.",
+        "Verify the contract multiplier and the cash value of one tick."
       ]
     ],
-    "conventions": "El periodo determina el rendimiento implícito. La curva proporciona los dos factores y la definición de tasa contractual convierte su cociente en tasa anual decimal. La cotización se expresa en la escala de cien puntos. Un punto básico de tasa equivale a una variación de 0,01 puntos de precio con signo opuesto.",
-    "assumptions": "Se aproxima la tasa del futuro mediante una tasa a plazo de la curva. La equivalencia supone que el efecto de reinvertir liquidaciones diarias a tasas inciertas es despreciable o que se ha tratado al preparar los datos. No se modela la trayectoria realizada del índice.",
+    "conventions": "The curve supplies factors for the start and end of the reference period. The contract rate convention converts their ratio to an annual rate in decimal units. Quotes use a 100-point scale. A one-basis-point change in the implied rate moves the price by 0.01 points in the opposite direction.",
+    "assumptions": "The model approximates the futures rate by the forward rate. This assumes that reinvesting daily settlements at uncertain rates has a negligible effect or that market data preparation has addressed it. The model does not reconstruct realized index observations.",
     "math": [
       [
         "G=\\frac{P_f(S)}{P_f(E)},\\qquad \\delta=\\mathrm{YF}(S,E)",
-        "S y E delimitan el periodo de referencia. El cociente de factores de la curva da el crecimiento bruto. La base contractual determina la fracción de año."
+        "$S$ and $E$ delimit the reference period. The projection factor ratio gives gross growth $G$. The contract day-count convention determines the year fraction $\\delta$."
       ],
       [
         "F=\\frac{G-1}{\\delta},\\qquad Q=100(1-F)",
-        "Para interés simple, F anualiza la rentabilidad implícita. Con otras convenciones se invierte el factor de capitalización correspondiente. Q es la cotización que devuelve el motor."
+        "For simple interest, $F$ annualizes the implied return. Other conventions require inversion of the applicable compound factor. The model returns the quote $Q$."
       ],
       [
         "r_{\\mathrm{ref}}=\\frac{100-Q_{\\mathrm{ref}}}{100}",
-        "La cotización registrada permite recuperar su tasa implícita para contrastarla con F. El modelo devuelve el precio teórico íntegro, sin deducir el precio registrado."
+        "The recorded quote implies a reference rate $r_{\\mathrm{ref}}$ for comparison with $F$. The engine returns the full theoretical quote without subtracting the recorded price."
       ],
       [
         "\\Delta M=s\\,n\\,m\\,\\Delta Q",
-        "Para la conciliación monetaria externa, n es el número de contratos, m el importe por punto y s el signo de la posición. La compra tiene signo positivo."
+        "For external cash reconciliation, $n$ counts contracts, $m$ is the value per price point and $s$ is the position sign. A long position has a positive sign."
       ]
     ],
     "steps": [
-      "Resolver el periodo contractual y obtener la curva específica del índice. Comprobar la convención de la tasa y la cotización que requiere el constructor.",
-      "Calcular el rendimiento entre ambas fechas y convertirlo en tasa anual con la definición del contrato. Aplicar la transformación lineal a puntos de precio.",
-      "Devolver la cotización o sus derivadas respecto de la curva. Para calcular la variación monetaria por separado, usar el precio de comparación y los datos de posición."
+      "Resolve the contractual reference dates and obtain the curve for the specified index. Check the rate convention and the reference quote required by the builder.",
+      "Calculate the return between the two dates and annualize it under the contract convention. Convert the resulting rate to price points.",
+      "Return the quote or its curve sensitivities. To compute the monetary change separately, use the reference price, position direction, contract count and multiplier."
     ],
-    "risk": "La diferenciación automática devuelve puntos de precio por unidad de cotización de curva. Una subida de un punto básico de la tasa a plazo reduce el precio en 0,01 puntos. La sensibilidad a una cotización de futuro usada al calibrar puede tener signo positivo. La posición, el multiplicador y el cambio de moneda deben aplicarse fuera del cálculo del precio.",
+    "risk": "Automatic differentiation returns price points per unit of each curve quote. A one-basis-point rise in the forward rate lowers the price by 0.01 points. Sensitivity to a futures price used in calibration can be positive. Apply position size, direction, the contract multiplier and any currency conversion separately.",
     "example": {
-      "setup": "Para un futuro sobre 90 días con interés simple ACT/360, el cociente entre los factores inicial y final es 1,011875. Se consideran cuatro contratos comprados, un multiplicador de 2 500 USD por punto y un precio anterior de 95,20 puntos.",
-      "eq": "Q=100\\left(1-\\frac{1{,}011875-1}{90/360}\\right)=95{,}25",
-      "reading": "La tasa implícita es 4,75 %. El aumento de 0,05 puntos sobre el precio anterior equivale, fuera del motor, a una ganancia teórica de 500 USD para los cuatro contratos."
+      "setup": "For a 90-day futures contract with simple interest on ACT/360, the ratio of start to end projection factors is 1.011875. The buyer holds four contracts with a multiplier of USD 2,500 per point. The previous quote was 95.20 points.",
+      "eq": "Q=100\\left(1-\\frac{1.011875-1}{90/360}\\right)=95.25",
+      "reading": "The implied rate is 4.75%. Applying the multiplier and position size to the 0.05-point increase gives a theoretical gain of USD 500 outside the pricing calculation."
     },
     "limits": [
       [
-        "La proyección no incorpora convexidad por la liquidación diaria.",
-        "La diferencia frente al futuro puede crecer con plazo y volatilidad. Contrastar con un modelo que incluya el ajuste."
+        "The projection omits convexity from daily settlement.",
+        "The effect can grow with maturity and volatility. Compare with a model that incorporates the adjustment."
       ],
       [
-        "El cálculo no combina fijaciones realizadas con proyecciones en periodos ya iniciados.",
-        "La tasa puede omitir observaciones conocidas. Restringir el uso a periodos futuros o valorar aparte la parte realizada."
+        "The model does not blend realized fixings with projections for periods already in progress.",
+        "Known observations may be omitted. Restrict use to future periods or model the realized portion separately."
       ],
       [
-        "El multiplicador por defecto es de 2 500 unidades monetarias por punto.",
-        "Su uso en otro contrato puede distorsionar el resultado monetario. Verificar la ficha de la bolsa antes de convertir la variación."
+        "The default multiplier is 2,500 currency units per point.",
+        "An incorrect multiplier distorts monetary results. Verify the exchange specification before converting price changes."
       ]
     ],
     "checks": [
       [
         "src/pricers/rates/ratefuturespricer.rs",
         "futures_use_the_contract_day_count_when_the_curve_day_count_varies",
-        "Reproduce 96 puntos con un contrato ACT/360 y dos bases de curva. Contrasta el riesgo con una perturbación de la cotización."
+        "Reproduces a quote of 96 points for an ACT/360 contract under two curve day counts and checks sensitivity by repricing."
       ],
       [
         "src/pricers/rates/ratefuturespricer.rs",
         "rate_sensitivity_ladder_matches_finite_difference",
-        "Compara las derivadas del precio con diferencias centrales en seis niveles de tasa plana, incluido el cero."
+        "Compares price derivatives with central differences at six flat rate levels, including zero."
       ]
     ],
-    "monitor": "Registrar por vencimiento la diferencia entre precio teórico y cotización de mercado en puntos y en múltiplos de la variación mínima. Ante un exceso sobre la tolerancia aprobada, comprobar el contrato y separar el efecto de convexidad de los errores de fechas, base y construcción de curva.",
+    "monitor": "Track the difference between theoretical and market prices by expiry in points and ticks. If the gap exceeds the approved tolerance, verify the contract terms and distinguish any convexity effect from errors in dates, day counts or curve construction.",
     "source": [
       "src/instruments/rates/makeratefutures.rs",
       "src/instruments/rates/ratefutures.rs",
       "src/pricers/rates/ratefuturespricer.rs"
-    ]
+    ],
+    "running_title": "Interest rate futures"
   },
   {
     "id": "06",
-    "title": "Caplet y floorlet",
-    "family": "Tasas de interés",
-    "engine": "Black de 1976 y opciones sobre bonos en el modelo de Hull y White",
+    "title": "Caplets and Floorlets",
+    "family": "Interest rates",
+    "engine": "Black–76 model",
     "types": [
       "CapletFloorlet"
     ],
-    "purpose": "La mesa de derivados puede estimar el valor de proteger un único periodo de intereses frente a subidas o bajadas de la tasa de referencia. El modelo obtiene el valor actual en moneda de reporte, el riesgo de curva y, con el método de Black, la exposición a las cotizaciones de volatilidad.",
-    "contract": "El comprador de un caplet cobra la diferencia positiva entre la tasa fijada y la tasa de ejercicio. El comprador de un floorlet cobra la diferencia positiva en sentido inverso. En ambos casos se multiplica por el nominal y la fracción de devengo contractual. La fijación determina la tasa aplicable y el pago tiene lugar en la fecha pactada. El vendedor asume el importe opuesto.",
-    "scope": "Se cubre una opción europea sobre una tasa de periodo. Black exige volatilidad lognormal para fijaciones futuras. Hull y White utiliza parámetros constantes suministrados por el usuario. El valor corresponde al derecho u obligación pendiente, sin compensar una prima inicial.",
+    "purpose": "The derivatives desk can estimate the cost of protecting a single accrual period against an increase or decrease in a reference rate. The model calculates present value in the reporting currency and exposure to the projection curve, discount curve and volatility surface.",
+    "contract": "A caplet pays the buyer the excess of the fixing over the strike, if positive. A floorlet pays the excess of the strike over the fixing, if positive. Both payoffs scale with the notional and the contractual accrual year fraction. The rate is set on the fixing date and the amount is due on the payment date. The seller takes the opposite position.",
+    "scope": "The model covers a European option on a single-period rate. A future fixing requires a lognormal volatility surface. Valuation covers the outstanding right or obligation and excludes any initial premium paid or received.",
     "inputs": [
       [
-        "Condiciones económicas",
-        "Nominal en moneda contractual, compra o venta, modalidad y tasa de ejercicio decimal.",
-        "Conciliar la posición y confirmar si el ejercicio es absoluto o depende de la tasa resuelta."
+        "Trade terms",
+        "Notional in the contract currency, position direction, option type and decimal strike.",
+        "Reconcile the position and determine whether the strike is fixed or linked to the rate."
       ],
       [
-        "Fechas y bases",
-        "Fijación, inicio y fin de devengo, pago y bases de cómputo de días del índice y del cupón.",
-        "Revisar el orden de las fechas, los desfases y la fracción contractual que multiplica el pago."
+        "Dates and day counts",
+        "Fixing, accrual start, accrual end, payment and day-count conventions for the index and coupon.",
+        "Check date ordering, contractual lags and the year fraction that scales the payoff."
       ],
       [
-        "Mercado de tasas",
-        "Fijación publicada o curva de proyección, descuento al pago y cambio de moneda si procede.",
-        "Verificar los históricos exigibles y la coherencia de los factores con la fecha de valoración."
+        "Index rate",
+        "Published fixing or index projection factors at the accrual start and end dates.",
+        "Verify required fixings and the index rate convention used to annualize the return."
       ],
       [
-        "Volatilidad Black",
-        "Superficie lognormal del índice por fecha de fijación y tasa de ejercicio, en decimal anualizado.",
-        "Confirmar tipo de volatilidad, cobertura y positividad de las tasas para el logaritmo."
+        "Discounting and FX",
+        "Discount factor at payment and spot conversion into the reporting currency, if applicable.",
+        "Check the collateral policy, payment currency and exchange rate direction."
       ],
       [
-        "Parámetros Hull y White",
-        "Reversión anual positiva y volatilidad absoluta de tasa por raíz de año, según parametrización.",
-        "Comprobar finitud, volatilidad no negativa y coherencia de la convención temporal."
+        "Black volatility",
+        "Annualized lognormal volatility in decimal units by fixing date and strike on the index surface.",
+        "Check quote type, surface coverage and the positivity of the forward and strike."
       ]
     ],
-    "conventions": "Con el histórico activado se exige la tasa de una fijación pasada. La fijación del día se proyecta. En ambos casos el pago se valora por su importe intrínseco descontado. Los pagos anteriores se excluyen y los del día se incluyen. El índice determina la anualización y el plazo hasta la fijación. La base del cupón determina la escala del pago.",
-    "assumptions": "Black supone una tasa a plazo lognormal bajo la medida de pago. Hull y White supone una tasa corta gaussiana con reversión a la media. La equivalencia con una opción sobre bono es exacta para interés simple con una curva, fijación al inicio del devengo y pago al final.",
+    "conventions": "With historical fixings enabled, a past fixing requires a published rate. The engine projects today’s fixing. In either case it discounts intrinsic value. Payments due today are included and earlier payments are excluded. The index day count determines time to fixing and the coupon day count scales the payoff.",
+    "assumptions": "Under the payment date forward measure, Black–76 assumes a lognormal distribution for the rate at fixing. The projected forward is its mean. A positive forward and strike are required for the logarithmic formula.",
     "math": [
       [
+        "F=\\frac{P_f(A)/P_f(B)-1}{\\tau_i},\\qquad \\tau_c=\\mathrm{YF}_c(A,B)",
+        "For simple interest, annualize the projected return from $A$ to $B$ using the index year fraction $\\tau_i$. The coupon year fraction $\\tau_c$ can differ without changing $F$."
+      ],
+      [
         "d_1=\\frac{\\ln(F/K)}{\\sigma\\sqrt{T_f}}+\\frac{\\sigma\\sqrt{T_f}}{2},\\qquad d_2=d_1-\\sigma\\sqrt{T_f}",
-        "Para Black, F es la tasa a plazo y K la de ejercicio. La volatilidad lognormal procede de la superficie. El tiempo hasta la fijación se mide en años según la base del índice."
+        "Use the annualized lognormal volatility $\\sigma$ at fixing date and strike $K$. $T_f$ measures the time to fixing in years under the index day-count convention."
       ],
       [
         "V_B=N\\tau_c D\\,\\eta\\left[F\\Phi(\\eta d_1)-K\\Phi(\\eta d_2)\\right]",
-        "La distribución normal estándar pondera ambas tasas. Se aplica el nominal N, el devengo del cupón y el descuento D al pago. El signo de modalidad vale uno para caplet y menos uno para floorlet."
+        "$\\Phi$ is the standard normal cumulative distribution. $N$ is notional and $D$ discounts to the valuation date. Set $\\eta=1$ for a long caplet and $\\eta=-1$ for a long floorlet."
       ],
       [
-        "v_H=\\frac{\\sigma_r}{a}\\left(1-e^{-a(S-T)}\\right)\\sqrt{\\frac{1-e^{-2aT}}{2a}}",
-        "Hull y White calcula la desviación del logaritmo del precio a plazo del bono. T y S son los tiempos hasta inicio del devengo y pago, a es la reversión y la volatilidad corresponde a la tasa corta."
-      ],
-      [
-        "V_H=N\\frac{\\tau_c}{\\tau_i}(1+\\tau_iK)\\,\\mathcal{O}\\left(\\frac{1}{1+\\tau_iK}\\right)",
-        "Con una curva, la opción sobre bono usa esa desviación. Es de venta para caplet y de compra para floorlet. La fracción del índice determina el ejercicio del bono y la del cupón ajusta el importe."
+        "V_{\\mathrm{fixed}}=N\\tau_cD\\max\\{\\eta(L-K),0\\}",
+        "For a fixing on or before valuation, $L$ is the rate used for settlement. The same intrinsic value formula applies with $L=F$ when volatility is zero."
       ]
     ],
     "steps": [
-      "Obtener la tasa observada o proyectada en la convención del índice. Resolver el ejercicio absoluto, igual a la tasa o proporcional a ella. Para fijaciones hasta hoy descontar el pago intrínseco.",
-      "Para una fijación futura usar Black o valorar con Hull y White un bono que vence al pago y cuya opción expira al inicio del devengo. Con volatilidad nula usar el valor intrínseco.",
-      "Si Hull y White utiliza descuento separado, ajustar por el cociente de factores de descuento y proyección al pago. Aplicar una sola vez el nominal, el sentido y la conversión monetaria."
+      "Obtain the observed or projected rate under the index convention. Resolve an absolute strike, an at-the-money strike equal to the rate or a proportional offset from it.",
+      "For a future fixing, query the lognormal surface at the fixing date and resolved strike. Evaluate the option or use intrinsic value when volatility is zero.",
+      "Apply the coupon year fraction and the payment discount factor. Scale by notional and trade direction once, then convert the result to the reporting currency."
     ],
-    "risk": "La diferenciación automática obtiene riesgo de curva y de cambio en moneda de reporte por unidad cotizada. Black aporta además vega por nodo de superficie. Un punto porcentual de volatilidad decimal equivale a 0,01 unidades. El ejercicio resuelto queda fijo al derivar. En Hull y White los parámetros se mantienen constantes. La venta invierte el signo de valor y riesgo.",
+    "risk": "Automatic differentiation measures curve, FX and volatility risk in reporting currency per unit of each quote. The resolved strike stays fixed during differentiation. Multiply vega per unit of decimal volatility by 0.01 for a one-percentage-point change. Selling the option reverses the signs of value and risk.",
     "example": {
-      "setup": "Se compra un caplet de 1 000 000 USD. La fijación es dentro de un año, el devengo es 0,25 años y el descuento al pago es 0,95. La tasa a plazo y el ejercicio son 4 %. La volatilidad lognormal anualizada es 20 % y se aplica Black.",
-      "eq": "V_B=9\\,500\\left[2\\Phi(0{,}1)-1\\right]\\approx756{,}73",
-      "reading": "El comprador tiene un derecho valorado en 756,73 USD. Aunque la tasa a plazo coincide con el ejercicio, la incertidumbre hasta la fijación da valor a la opción."
+      "setup": "A long USD 1,000,000 caplet fixes in one year. Its accrual year fraction is 0.25 and the payment discount factor is 0.95. The forward rate and the strike are both 4%. Annualized lognormal volatility is 20%.",
+      "eq": "V_B=9\\,500\\left[2\\Phi(0.1)-1\\right]\\approx756.73",
+      "reading": "The caplet is worth USD 756.73. Although the forward equals the strike, uncertainty about the rate at fixing gives the buyer a positive option value."
     },
     "limits": [
       [
-        "Black sin desplazamiento requiere una tasa a plazo y un ejercicio positivos en la fórmula lognormal.",
-        "Con tasas no positivas, excluir esta parametrización y evaluar un modelo alternativo adecuado y validado."
+        "The unshifted lognormal formula requires a positive forward and strike.",
+        "Exclude nonpositive inputs from this specification and assess an appropriate validated alternative."
       ],
       [
-        "Hull y White no corrige explícitamente los desfases de fijación o pago.",
-        "La réplica con bonos puede no coincidir con el contrato. Comparar con una valoración que reproduzca las cuatro fechas."
+        "A normal volatility quote is incompatible with the required surface.",
+        "The engine rejects a normal surface. Confirm the convention at source and verify the corresponding option premiums."
       ],
       [
-        "El ejercicio relativo se resuelve de nuevo en cada valoración y se congela al derivar.",
-        "Una perturbación con ejercicio móvil mide otro riesgo. Para replicar el contrato, guardar el ejercicio absoluto pactado."
+        "Relative strikes reset on repricing but remain fixed during differentiation.",
+        "A moving strike changes the sensitivity being measured. Preserve the agreed absolute strike for risk reconciliation."
       ]
     ],
     "checks": [
       [
         "src/pricers/rates/closedformblackcapletpricer.rs",
         "caplet_floorlet_parity_matches_fra_value",
-        "Compara caplet menos floorlet con el valor descontado del diferencial de tasas en tres ejercicios y tres volatilidades."
+        "Compares caplet minus floorlet with the discounted rate difference at three strikes and three volatilities."
       ],
       [
-        "src/pricers/rates/closedformhullwhitecapletpricer.rs",
-        "caplet_and_floorlet_match_scalar_hull_white_bond_options",
-        "Contrasta las dos modalidades con la valoración escalar de opciones sobre bonos del modelo de Hull y White."
+        "src/pricers/rates/closedformblackcapletpricer.rs",
+        "black_caplet_vega_matches_parallel_surface_shift",
+        "Checks aggregate caplet vega against the analytic response to a parallel shift in the Black volatility surface."
       ]
     ],
-    "monitor": "Por fecha de fijación, evaluar la paridad entre caplet y floorlet y contrastar el riesgo con perturbaciones manteniendo el ejercicio fijo. Si la paridad falla fuera de tolerancia en contratos estándar, revisar la tasa proyectada, las bases de días y el descuento antes de utilizar el precio.",
+    "monitor": "Check caplet–floorlet parity by fixing date and compare sensitivities with fixed-strike repricing. If the parity residual for standard contracts exceeds the approved tolerance, review the forward, day-count conventions and discount factors before using the price.",
     "source": [
       "src/pricers/rates/optionlet.rs",
       "src/pricers/rates/closedformblackcapletpricer.rs",
-      "src/pricers/rates/closedformhullwhitecapletpricer.rs"
-    ]
+      "src/models/utils.rs"
+    ],
+    "running_title": "Black–76 optionlets"
   },
   {
     "id": "07",
-    "title": "Cap y floor",
-    "family": "Tasas de interés",
-    "engine": "Suma de opciones de periodo valoradas con Black o Hull y White",
+    "title": "Interest Rate Caps and Floors",
+    "family": "Interest rates",
+    "engine": "Black–76 model",
     "types": [
       "CapFloor"
     ],
-    "purpose": "Tesorería puede estimar el coste de limitar los intereses de una deuda variable con un cap o de proteger el rendimiento mínimo de un activo con un floor. El valor actual en moneda de reporte y el riesgo agregado por cotización permiten comparar importes cubiertos y fechas de renovación.",
-    "contract": "Un cap otorga al comprador una serie de derechos de cobro cuando el índice supera la tasa de ejercicio. Un floor genera cobros cuando el índice queda por debajo de esa tasa. Cada observación produce un pago independiente, proporcional al nominal y al devengo del periodo. El vendedor asume las obligaciones opuestas. El contrato no intercambia principal.",
-    "scope": "El constructor estándar utiliza una tasa de ejercicio absoluta común y un nominal de operación constante. Las opciones individuales también admiten ejercicios iguales o proporcionales a la tasa resuelta. No modela barreras, cancelación anticipada ni límites acumulativos.",
+    "purpose": "Treasury can estimate the cost of capping interest expense on floating-rate debt or setting a minimum yield on a floating-rate asset. Present value in the reporting currency and aggregate risk by quote help assess hedge size and exposure across reset dates.",
+    "contract": "A cap pays the buyer when the reference rate exceeds the strike. A floor pays when it falls below the strike. Each fixing determines a separate amount proportional to the notional and the accrual year fraction for that period. The seller owes the corresponding payments. The contract does not exchange principal.",
+    "scope": "The standard builder uses one absolute strike and a constant trade notional. Individually specified options may instead use strikes equal or proportional to the applicable rate. The model excludes barriers, early cancellation and aggregate payout limits.",
     "inputs": [
       [
-        "Posición y ejercicio",
-        "Nominal en moneda contractual, sentido de la operación, cap o floor y tasa de ejercicio decimal.",
-        "Conciliar el nominal de la operación y la tasa fija de ejercicio con la confirmación."
+        "Position and strike",
+        "Notional in the contract currency, position direction, cap or floor and strike as a decimal.",
+        "Reconcile notional and the contractual strike with the trade confirmation."
       ],
       [
-        "Calendario contractual",
-        "Fechas inicial y final, frecuencia de renovación, calendario y base de devengo del cupón.",
-        "Comparar cada intervalo y verificar si el contrato excluye el primero o tiene desfases."
+        "Contract schedule",
+        "Start, maturity, reset frequency, calendar and coupon day-count convention.",
+        "Check each period, including any first-period exclusion, fixing lag or payment delay."
       ],
       [
-        "Índice y curvas",
-        "Fijaciones anuales decimales, factores de proyección y descuento, y cambio al contado si aplica.",
-        "Conciliar fijaciones de pagos pendientes y comprobar cobertura hasta el último pago."
+        "Fixings, curves and FX",
+        "Published annual rates, projection and discount factors, and spot FX if required.",
+        "Reconcile fixings for unpaid coupons and check coverage through the last payment."
       ],
       [
-        "Superficie Black",
-        "Volatilidad lognormal anualizada de cada opción de periodo por ejercicio y fecha de fijación.",
-        "Distinguir volatilidad de opciones individuales de la cotización agregada de un cap."
-      ],
-      [
-        "Parámetros Hull y White",
-        "Reversión positiva por año y volatilidad absoluta de tasa por raíz de año comunes a la serie.",
-        "Comprobar finitud, volatilidad no negativa y ajuste a los plazos relevantes para la posición."
+        "Black surface",
+        "Annualized lognormal volatility for each caplet or floorlet by strike and fixing date.",
+        "Distinguish individual option volatilities from flat volatility quotes for entire caps."
       ]
     ],
-    "conventions": "Por defecto se generan periodos trimestrales desde el vencimiento hacia atrás, sin ajustes por festivos. Cada fijación coincide con el inicio de su intervalo y el pago con el fin. La base del índice determina la proyección y el plazo hasta fijación en Black. La base del cupón fija la fracción de devengo. Se incluyen pagos del día.",
-    "assumptions": "La linealidad de la esperanza permite sumar precios sin suponer independencia entre los periodos. Cada derecho depende solo de su fijación. Black usa una distribución lognormal por periodo. Hull y White emplea un único factor de tasa corta con reversión a la media.",
+    "conventions": "By default, the builder generates quarterly periods backward from maturity without holiday adjustments. Each fixing falls at accrual start and payment at accrual end. The index day count governs rate projection and time to fixing. The coupon day count sets the accrual year fraction. Payments due today are included.",
+    "assumptions": "Linearity of expectation allows the model to add option values regardless of dependence across periods. Each payoff depends only on its own fixing. Black–76 models the rate for each future accrual period as lognormal under its payment date forward measure.",
     "math": [
       [
         "C_i=N\\tau_i\\max\\{\\eta(L_i-K_i),0\\}",
-        "El signo de modalidad vale uno para cap y menos uno para floor. L es la fijación del periodo, K el ejercicio y la fracción de devengo escala el pago sobre el nominal N."
+        "The buyer’s receipt depends on fixing $L_i$, strike $K_i$, notional $N$ and coupon year fraction $\\tau_i$. Set $\\eta=1$ for a cap and $\\eta=-1$ for a floor."
       ],
       [
         "d_{1i}=\\frac{\\ln(F_i/K_i)}{v_i}+\\frac{v_i}{2},\\qquad d_{2i}=d_{1i}-v_i",
-        "En Black, la desviación acumulada se obtiene multiplicando la volatilidad lognormal anualizada por la raíz del plazo hasta fijación. F es la tasa proyectada del periodo."
+        "$F_i$ is the projected rate. Multiply the annualized lognormal volatility by the square root of time to fixing to obtain the total standard deviation $v_i$ of the log rate."
       ],
       [
         "B_i=D_i\\tau_i\\eta\\left[F_i\\Phi(\\eta d_{1i})-K_i\\Phi(\\eta d_{2i})\\right]",
-        "Para una fijación futura, B es el valor de Black por unidad de nominal y D descuenta al pago. Para una fijación hasta hoy se usa el pago intrínseco descontado por unidad."
+        "$B_i$ is the option value per unit of notional, using the payment discount factor $D_i$ and standard normal distribution $\\Phi$. At or after fixing, use discounted intrinsic value."
       ],
       [
         "V=sXN\\sum_{i:T_i\\geq t} B_i",
-        "Se suman las opciones con pago pendiente. El signo s distingue compra y venta y X convierte a la moneda de reporte. En Hull y White se sustituyen los valores unitarios por los del modelo de bonos."
+        "Sum the options with payment dates $T_i$ on or after valuation date $t$. The sign $s$ distinguishes buyer from seller and $X$ converts the value to the reporting currency."
       ]
     ],
     "steps": [
-      "Generar una opción por cada par de fechas consecutivas y comprobar el primer periodo cubierto. Excluir pagos anteriores al corte y reunir los históricos necesarios de los restantes.",
-      "Resolver tasas y ejercicios por periodo. Para Black consultar la superficie en cada fijación futura. Para Hull y White valorar una opción de venta sobre bono por caplet y una de compra por floorlet.",
-      "Aplicar a cada valor unitario el nominal con signo de la operación. Sumar, convertir a la moneda de reporte y agregar las derivadas por cotización sin duplicar la exposición común."
+      "Create one option for each pair of consecutive dates and check the first covered period. Exclude earlier payments and collect required fixings for the outstanding options.",
+      "Resolve each rate and strike. For each future fixing, query the index surface at that date and strike. Calculate the discounted option value using the coupon year fraction.",
+      "Multiply each unit value by the signed trade notional, sum the results and convert to the reporting currency. Aggregate derivatives by market quote."
     ],
-    "risk": "El riesgo se obtiene diferenciando el valor agregado en moneda de reporte por unidad cotizada. La vega de Black suma las contribuciones de cada periodo a cada nodo de volatilidad. Los ejercicios resueltos se mantienen fijos al derivar. Hull y White mantiene constantes sus parámetros. Un pago ya fijado conserva riesgo de descuento y, cuando corresponda, de cambio.",
+    "risk": "The model differentiates total value in reporting currency per unit of each quote. Surface vega sums the contributions of all periods exposed to each volatility node. Resolved strikes stay fixed during differentiation. An observed fixing removes volatility risk for that coupon, while discount and any FX exposure can remain.",
     "example": {
-      "setup": "Cap comprado de 1 000 000 USD, ejercicio 4 % y dos devengos de 0,25 años. La primera tasa se fija hoy y se proyecta al 5 %. La segunda se fija en 0,25 años, con tasa a plazo del 4 % y volatilidad Black del 20 %. Los factores de descuento son 0,99 y 0,975.",
-      "eq": "V=2\\,475+9\\,750\\left[2\\Phi(0{,}05)-1\\right]\\approx2\\,863{,}81",
-      "reading": "El primer cobro vale hoy 2 475 USD. La segunda opción aporta 388,81 USD y concentra la exposición a volatilidad. El cap completo vale 2 863,81 USD."
+      "setup": "A long USD 1,000,000 cap has a 4% strike and two accrual year fractions of 0.25. Today’s fixing is projected at 5%. The second rate fixes in 0.25 years with a 4% forward and 20% Black volatility. Payment discount factors are 0.99 and 0.975.",
+      "eq": "V=2\\,475+9\\,750\\left[2\\Phi(0.05)-1\\right]\\approx2\\,863.81",
+      "reading": "The first receipt is worth USD 2,475. The second option contributes USD 388.81 and accounts for all volatility exposure. The cap is worth USD 2,863.81."
     },
     "limits": [
       [
-        "El calendario estándar iguala fijación e inicio, y pago y fin del periodo.",
-        "Un desfase contractual puede alterar precio y exposición. Revisar las fechas de cada opción y la idoneidad del modelo."
+        "The standard schedule fixes at accrual start and pays at accrual end.",
+        "Contractual lags can change value and risk. Verify each fixing and payment date before selecting this schedule."
       ],
       [
-        "La superficie de Black debe representar opciones individuales.",
-        "Una volatilidad agregada de cap puede sesgar la prima por periodo. Extraer las volatilidades individuales y reproducir los caps de mercado."
+        "The surface must describe individual caplets or floorlets.",
+        "Using whole-cap volatility can bias period premiums. Strip individual volatilities and reprice the quoted caps."
       ],
       [
-        "Hull y White utiliza los mismos parámetros para todos los periodos.",
-        "El modelo puede no reproducir la estructura temporal observada. Comparar residuos por vencimiento y limitar los plazos de uso."
+        "The lognormal formula requires positive forwards and strikes for each future period.",
+        "A single invalid period can compromise the strip. Check every period for domain and volatility coverage before pricing."
       ]
     ],
     "checks": [
       [
         "src/pricers/rates/closedformblackcappricer.rs",
         "quarterly_cap_and_floor_match_discounted_black_payoffs",
-        "Contrasta la prima y la vega agregada de un cap y un floor trimestrales con las sumas calculadas periodo a periodo."
+        "Compares total premium and vega for a quarterly cap and floor with the sums of individual Black option results."
       ],
       [
-        "src/pricers/rates/closedformhullwhitecappricer.rs",
-        "quarterly_cap_and_floor_match_sums_of_hull_white_bond_options",
-        "Compara el precio de ambas series trimestrales con la suma de las opciones individuales sobre bonos en Hull y White."
+        "src/pricers/rates/closedformblackcappricer.rs",
+        "quarterly_cap_curve_risk_matches_central_difference",
+        "Compares quarterly cap sensitivity to a flat curve rate with a central difference from full repricing."
       ]
     ],
-    "monitor": "En cada corte, conciliar el valor de la serie con el de sus opciones individuales y verificar la paridad entre cap y floor para términos idénticos. Si el residuo supera la tolerancia aprobada, localizar el periodo afectado, revisar fijaciones, ejercicio y superficie, y repetir el cálculo antes de publicar.",
+    "monitor": "At each cutoff, reconcile the strip with its individual options and check cap–floor parity for identical terms. If a residual exceeds the approved tolerance, identify the affected period and verify its fixing, strike and volatility inputs before releasing the value.",
     "source": [
       "src/instruments/rates/makecapfloor.rs",
       "src/pricers/rates/optionlet.rs",
       "src/pricers/rates/closedformblackcappricer.rs"
-    ]
+    ],
+    "running_title": "Black–76 caps and floors"
   },
   {
     "id": "08",
-    "title": "Swaption europea",
-    "family": "Tasas de interés",
-    "engine": "Hull y White de un factor con descomposición de Jamshidian",
+    "title": "European Swaption",
+    "family": "Interest rates",
+    "engine": "One-factor Hull–White model with Jamshidian decomposition",
     "types": [
       "EuropeanSwaption"
     ],
-    "purpose": "La mesa de derivados puede estimar el coste de reservar una tasa para una financiación o inversión futura. La valoración entrega el precio de la opción en moneda de reporte, el riesgo por curva y, cuando hay calibración, la exposición a las cotizaciones de volatilidad utilizadas.",
-    "contract": "El comprador decide en una sola fecha si entra en un swap a la tasa fija de ejercicio. La modalidad pagadora da derecho a pagar fijo y recibir variable. La receptora da derecho a recibir fijo y pagar variable. El vendedor queda obligado si hay ejercicio. El vencimiento de la opción se distingue de la última fecha de pago del swap subyacente.",
-    "scope": "Se cubre el ejercicio europeo sobre un swap ordinario de una moneda con inicio en la fecha de ejercicio y nominal constante. La réplica utiliza la pata fija y un principal unitario al final. No se cubren múltiples fechas de ejercicio ni una liquidación en efectivo basada en una anualidad de mercado.",
+    "purpose": "The derivatives desk can estimate the cost of securing the right to a fixed rate for future borrowing or investment. The model calculates the premium in the reporting currency, risk by curve and, with calibrated parameters, sensitivity to the volatility quotes used in calibration.",
+    "contract": "The holder decides on one exercise date whether to enter a swap at the strike rate. A payer swaption gives the right to pay fixed and receive floating. A receiver swaption gives the opposite right. Upon exercise, the seller must take the other side. The option expiry precedes the final payment of the underlying swap.",
+    "scope": "The model covers a European option on a standard single-currency, constant-notional swap starting at exercise. Replication uses the fixed coupons and a final unit of principal. Multiple exercise dates and cash settlement based on a market annuity are outside scope.",
     "inputs": [
       [
-        "Condiciones económicas",
-        "Modalidad pagadora o receptora, compra o venta, nominal en moneda contractual y ejercicio decimal.",
-        "Distinguir el sentido de la opción del sentido de la pata fija del swap subyacente."
+        "Trade terms",
+        "Payer or receiver, long or short position, contract currency notional and decimal strike.",
+        "Distinguish option ownership from the direction of the underlying fixed leg."
       ],
       [
-        "Fechas del subyacente",
-        "Fecha de ejercicio, inicio, vencimiento, pagos y base de devengo fija según confirmación.",
-        "Verificar inicio al ejercicio, pagos posteriores y nominal constante para la réplica."
+        "Underlying schedule",
+        "Expiry, swap start, maturity, payment dates and fixed-leg day count from the confirmation.",
+        "Verify start at exercise, subsequent payment dates and constant notional."
       ],
       [
-        "Curvas y conversión",
-        "Factores de proyección y descuento hasta el último pago y cambio al contado a moneda de reporte.",
-        "Conciliar referencia, horizontes y bases temporales de las curvas y del modelo."
+        "Curves and FX",
+        "Projection and discount factors through the final payment and spot FX for reporting.",
+        "Reconcile reference dates, horizons and the day-count conventions of curves and model."
       ],
       [
-        "Parámetros",
-        "Reversión positiva por año y volatilidad absoluta de tasa por raíz de año, fija o por tramos.",
-        "Revisar parámetros finitos, tramos ordenados y sensibilidad ante cambios de reversión."
+        "Model parameters",
+        "Positive annual mean reversion and constant or piecewise short-rate volatility per square root year.",
+        "Check finite values, ordered intervals and sensitivity to mean reversion."
       ],
       [
-        "Datos de calibración",
-        "Volatilidades normales o lognormales de una superficie de caplets o un cubo de swaptions.",
-        "Verificar escala, plazo elegido y conversión a precios con Bachelier o Black, según la cotización."
+        "Calibration data",
+        "Normal or lognormal volatility quotes from a caplet surface or swaption cube.",
+        "Check scale, selected tenor and conversion to prices under Bachelier or Black as applicable."
       ]
     ],
-    "conventions": "El tiempo de modelo parte de la fecha de referencia de la curva de proyección. Se prioriza la base de días de los parámetros calibrados, luego la de la curva y por último la del índice. Cada cupón fijo conserva su base de devengo. Se rechazan opciones ya vencidas respecto de esa referencia. En el día de ejercicio se usa el valor intrínseco.",
-    "assumptions": "El modelo supone una tasa corta gaussiana con reversión constante y volatilidad determinista. Con coeficientes de pago positivos, el bono con cupones decrece con la tasa corta y existe un único umbral de ejercicio. La equivalencia de Jamshidian se sustenta en esa monotonía.",
+    "conventions": "Model time starts on the projection curve reference date. The calibration day count takes precedence, followed by the projection curve and index conventions. Fixed coupons retain their own accrual day counts. The engine rejects expiry before the reference date and uses intrinsic value on the exercise date.",
+    "assumptions": "The short rate follows a Gaussian process with constant mean reversion and deterministic volatility. Positive payment weights make the coupon bond price decrease with the short rate. This monotonicity yields the unique exercise threshold required by Jamshidian decomposition.",
     "math": [
       [
         "u_T=\\int_0^T \\sigma^2(t)e^{-2a(T-t)}\\,dt,\\qquad B_i=\\frac{1-e^{-a(T_i-T)}}{a}",
-        "La varianza de la tasa corta al ejercicio T integra cada tramo de volatilidad con reversión a. B por la raíz de la varianza mide la desviación típica del logaritmo del precio a plazo del bono i."
+        "Short-rate variance $u_T$ at expiry $T$ integrates all volatility intervals with mean reversion $a$. The standard deviation of the log forward price of bond $i$ is $B_i\\sqrt{u_T}$."
       ],
       [
         "P_i(r)=A_i e^{-B_i r},\\qquad c_i=K\\tau_i+\\mathbf{1}_{i=n}",
-        "El bono depende de la tasa corta r al ejercicio. A incorpora la curva inicial y la varianza. Los pesos son los intereses a tasa fija simple K sobre una unidad. El último incluye también el principal."
+        "The bond price at exercise depends on short rate $r$. The coefficient $A_i$ reflects the initial curve and variance. Each weight includes simple interest $K\\tau_i$. The last also includes principal."
       ],
       [
         "\\sum_i c_iP_i(r^*)=1,\\qquad X_i=P_i(r^*)",
-        "La tasa crítica iguala el valor del bono con cupones a la unidad en la fecha de ejercicio. Cada precio de bono en ese umbral se convierte en el ejercicio de una opción individual."
+        "At the critical rate $r^*$, the coupon bond is worth one unit at exercise. Each zero-coupon bond price at that threshold becomes the strike $X_i$ of a separate bond option."
       ],
       [
         "V=sN\\sum_i c_i\\,\\mathcal{O}_i(X_i)",
-        "En una curva, la modalidad pagadora suma opciones de venta sobre bonos y la receptora opciones de compra. El nominal N y el signo de compra o venta s determinan el valor contractual."
+        "Under a single curve, a payer swaption is a weighted sum of bond puts and a receiver swaption a sum of calls. Notional $N$ and the long or short sign $s$ scale the value."
       ]
     ],
     "steps": [
-      "Usar parámetros fijos o ajustar una volatilidad constante por instrumento de calibración y formar el perfil por tramos. Integrar su varianza hasta el ejercicio y comprobar los residuos del perfil final.",
-      "Construir los coeficientes de los bonos y acotar la tasa crítica. Resolver por bisección y aplicar diferenciación implícita de la ecuación para incorporar el riesgo de la raíz.",
-      "Valorar cada opción sobre bono. Con descuento separado, multiplicarla por el cociente de factores de descuento y proyección al pago. Sumar con los pesos y aplicar nominal, signo y conversión."
+      "Use fixed parameters or fit a constant volatility to each calibration instrument and build a piecewise schedule. Integrate variance to expiry and check pricing residuals under the final schedule.",
+      "Construct the bond coefficients, bracket the critical rate and solve by bisection. Differentiate the exercise equation implicitly to capture the sensitivity of the root.",
+      "Price each bond option. For separate discounting, apply the payment-date ratio of discount to projection factors. Sum with weights, then apply notional, position sign and currency conversion."
     ],
-    "risk": "Las derivadas expresan riesgo de curva, cambio y volatilidad en moneda de reporte por unidad cotizada. La venta invierte el signo. La calibración incorpora la respuesta de las volatilidades por tramo a las cotizaciones de opciones. Omite la variación de esos parámetros por cambios de curva o de ejercicios derivados de la curva. El riesgo de recalibración es parcial.",
+    "risk": "Derivatives measure curve, FX and volatility exposure in reporting currency per unit of each quote. Selling reverses the sign. Calibration risk includes the response of interval volatilities to option quotes. It excludes changes in those parameters due to curve moves or changes in strikes derived from the curve.",
     "example": {
-      "setup": "Swaption pagadora comprada de 1 000 000 EUR sobre un swap de un año con un pago, devengo uno y ejercicio 4 %. En una sola curva, los factores al ejercicio y al pago son 0,9672 y 0,93. La desviación típica acumulada del logaritmo del precio a plazo del bono es 0,01.",
-      "eq": "V=967\\,200\\left[2\\Phi(0{,}005)-1\\right]\\approx3\\,858{,}55",
-      "reading": "El valor actual de 1,04 EUR al pago coincide con el de 1 EUR al ejercicio. La opción de venta sobre ese bono da a la swaption pagadora una prima de 3 858,55 EUR."
+      "setup": "A long EUR 1,000,000 payer swaption covers a one-year swap with one payment, a year fraction of one and a 4% strike. The single curve gives discount factors of 0.9672 at expiry and 0.93 at payment. The standard deviation of the log forward bond price is 0.01.",
+      "eq": "V=967\\,200\\left[2\\Phi(0.005)-1\\right]\\approx3\\,858.55",
+      "reading": "EUR 1.04 at payment and EUR 1 at exercise have equal present values. The corresponding bond put gives the payer swaption a premium of EUR 3,858.55."
     },
     "limits": [
       [
-        "Los ajustes independientes por vencimiento pueden dejar residuos en el perfil combinado.",
-        "Evaluar de nuevo los instrumentos con la varianza final y revisar el conjunto de calibración si los errores son materiales."
+        "Independent fits by expiry can leave residuals under the combined schedule.",
+        "Reprice the instruments using the final variance and review the calibration basket if errors are material."
       ],
       [
-        "La corrección por dos curvas es determinista y no modela la evolución de la base.",
-        "Puede distorsionar el precio cuando la base es volátil. Comparar con una valoración multicurva independiente."
+        "The two-curve adjustment is deterministic and does not model changes in the basis.",
+        "Volatile basis spreads can distort the price. Compare with an independent multicurve valuation."
       ],
       [
-        "Cupones negativos o inicio diferido pueden invalidar la réplica con un umbral único y principal unitario.",
-        "Acotar el uso al subyacente estándar. Verificar monotonía y remitir los demás casos a un método adecuado."
+        "Negative coupons or a deferred swap start can invalidate the single-threshold replication.",
+        "Restrict use to standard swaps. Check monotonicity and refer exceptions to a suitable alternative method."
       ]
     ],
     "checks": [
       [
         "src/pricers/rates/closedformhullwhiteswaptionpricer.rs",
         "receiver_payer_parity_holds",
-        "Contrasta la diferencia entre receptora y pagadora con el bono de cupones menos el valor de una unidad al ejercicio."
+        "Checks receiver minus payer value against the coupon bond less the present value of one unit at exercise."
       ],
       [
         "src/pricers/rates/closedformhullwhiteswaptionpricer.rs",
         "calibration_quote_sensitivities_match_bump_and_recalibrate",
-        "Contrasta el riesgo de cotizaciones de superficie y cubo con diferencias centrales tras recalibrar el modelo."
+        "Checks surface and cube quote sensitivities against central differences after recalibration."
       ]
     ],
-    "monitor": "Registrar por vencimiento los errores de precio del perfil final y la diferencia entre sensibilidades informadas y una revaloración con recalibración completa. Si se excede la tolerancia aprobada o no se acota la raíz, suspender el uso del resultado y revisar cesta, curva y términos del subyacente.",
+    "monitor": "By expiry, track final schedule pricing errors and differences between reported sensitivities and full recalibration. If an approved tolerance is breached or the solver cannot bracket the root, withhold the result and review the calibration basket, curve and underlying terms.",
     "source": [
       "src/instruments/rates/makeeuropeanswaption.rs",
       "src/pricers/rates/closedformhullwhiteswaptionpricer.rs",
       "src/models/hullwhite/hullwhitecalibration.rs"
-    ]
+    ],
+    "running_title": "Hull–White swaption"
+  },
+  {
+    "id": "32",
+    "title": "Caplets and Floorlets",
+    "family": "Interest rates",
+    "engine": "One-factor Hull–White model",
+    "types": [
+      "CapletFloorlet"
+    ],
+    "purpose": "The rates desk can value a single-period interest rate hedge under a specified short-rate model. The output is the present value of the caplet or floorlet in the reporting currency and its exposure to curves and spot exchange rates at fixed model parameters.",
+    "contract": "The caplet buyer receives the positive excess of the fixing over the strike. The floorlet buyer receives the positive excess of the strike over the fixing. Both amounts scale with notional and the coupon accrual year fraction. The buyer receives any amount due on the contractual payment date. The seller owes the same amount.",
+    "scope": "The model covers a European option on a simple period rate with constant mean reversion and volatility. It represents a caplet as a put and a floorlet as a call on a zero-coupon bond. The pricing routine takes both parameters as inputs and does not calibrate them.",
+    "inputs": [
+      [
+        "Contract terms",
+        "Notional in contract currency, position direction, caplet or floorlet and decimal strike.",
+        "Check the option type separately from the holder’s long or short position."
+      ],
+      [
+        "Dates and day counts",
+        "Fixing, accrual start and end, payment and the index and coupon day-count conventions.",
+        "Check the accrual fractions and any differences between fixing, accrual and payment dates."
+      ],
+      [
+        "Rates and fixings",
+        "Published historical rates and projection factors at accrual start, accrual end and payment.",
+        "Check fixing availability, positive factors and coverage through payment."
+      ],
+      [
+        "Short-rate parameters",
+        "Annual mean reversion and absolute short-rate volatility per square root of a year.",
+        "Require finite parameters, positive mean reversion and nonnegative volatility."
+      ],
+      [
+        "Discounting and FX",
+        "Discount factor at payment and any spot exchange rate required for reporting.",
+        "Verify the collateral policy and the direction of any currency conversion."
+      ]
+    ],
+    "conventions": "A fixing on or before valuation triggers discounted intrinsic value. With historical fixings enabled the engine uses past observations and projects today’s rate. For future fixings, bond option expiry is the accrual start and bond maturity is the payment date. The index day count measures both times from valuation.",
+    "assumptions": "The short rate follows a mean-reverting Gaussian process. The bond option identity assumes a single curve, simple interest, fixing at accrual start and payment at accrual end. A separate payment curve introduces a deterministic adjustment to the single-curve value.",
+    "math": [
+      [
+        "g=1+\\tau_iK,\\qquad K_P=\\frac{1}{g}",
+        "The index year fraction $\\tau_i$ and strike rate $K$ define the repayment factor $g$. Its reciprocal $K_P$ is the strike per unit of bond principal. Both factors must be positive."
+      ],
+      [
+        "v_H=\\frac{\\sigma_r}{a}\\left(1-e^{-a(S-T)}\\right)\\sqrt{\\frac{1-e^{-2aT}}{2a}}",
+        "$T$ is time to accrual start and $S$ time to payment. With mean reversion $a$ and short-rate volatility $\\sigma_r$, $v_H$ is the standard deviation of the log forward bond price."
+      ],
+      [
+        "d_1=\\frac{\\ln[gP(S)/P(T)]}{v_H}+\\frac{v_H}{2},\\qquad d_2=d_1-v_H",
+        "$P(T)$ and $P(S)$ are projection curve factors. The log ratio compares the forward bond price with $K_P$. The formula applies for positive $v_H$."
+      ],
+      [
+        "V=N\\frac{\\tau_c}{\\tau_i}\\eta\\left[P(T)\\Phi(-\\eta d_2)-gP(S)\\Phi(-\\eta d_1)\\right]",
+        "For a long caplet set $\\eta=1$ and for a long floorlet $\\eta=-1$. The ratio of coupon to index year fractions scales the bond option value. $\\Phi$ is the standard normal cumulative distribution."
+      ]
+    ],
+    "steps": [
+      "Discard payments before valuation. Resolve the rate and strike using the index convention. For a known fixing, a fixing due today or zero volatility, discount the intrinsic payoff.",
+      "For a future fixing, compute the bond strike and total volatility. Value the put or call with the projection curve and adjust for the contractual coupon year fraction.",
+      "If discounting differs, multiply by the payment discount factor divided by the projection factor at payment. Apply the trade direction, notional and any spot FX conversion once."
+    ],
+    "risk": "Automatic differentiation reports the change in reporting currency per unit of each curve and FX quote. The strike, mean reversion and volatility remain fixed. Selling reverses all signs. The reported risk excludes model parameter sensitivities and any effect of recalibration. Assess those exposures by repricing with revised parameters.",
+    "example": {
+      "setup": "A long USD 1,000,000 caplet fixes in one year and pays at 1.5 years. Both year fractions are 0.5. The strike is 5%. A single curve gives factors of 0.975 and 0.95 at fixing and payment. Annual mean reversion is 0.10 and short-rate volatility is 0.01 per square root of a year.",
+      "eq": "V=10^6[0.975\\,\\Phi(-d_2)-1.025\\cdot0.95\\,\\Phi(-d_1)]\\approx2\\,498.31",
+      "reading": "The bond put has $d_1\\approx-0.27398$ and $d_2\\approx-0.27862$. After scaling by the repayment factor and notional, the caplet is worth USD 2,498.31."
+    },
+    "limits": [
+      [
+        "The bond option expires at accrual start even if the contractual fixing occurs earlier.",
+        "A fixing lag can overstate time to exercise. Quantify the effect with a model that observes the contractual fixing date."
+      ],
+      [
+        "Bond maturity follows payment even when payment lags accrual end.",
+        "A payment delay can change the implied underlying return. Check the effect against a model that discounts the delayed payoff separately."
+      ],
+      [
+        "The adjustment for a second curve holds the discount-to-projection ratio deterministic.",
+        "Stochastic basis risk is omitted. Compare with an independent multicurve price when basis volatility is material."
+      ]
+    ],
+    "checks": [
+      [
+        "src/pricers/rates/closedformhullwhitecapletpricer.rs",
+        "caplet_and_floorlet_match_scalar_hull_white_bond_options",
+        "Compares caplet and floorlet prices with scalar Hull–White zero-coupon bond option values."
+      ],
+      [
+        "src/pricers/rates/closedformhullwhitecapletpricer.rs",
+        "hw_caplet_sensitivities_bump_and_reprice",
+        "Compares a caplet’s curve sensitivity with a central difference from repricing under a flat rate perturbation."
+      ]
+    ],
+    "monitor": "At each parameter update, check caplet–floorlet parity for standard contracts and compare curve sensitivities with central differences. If a residual breaches the approved tolerance, review the payment convention, day counts, model parameters and discount adjustment before release.",
+    "source": [
+      "src/instruments/rates/capletfloorlet.rs",
+      "src/pricers/rates/optionlet.rs",
+      "src/pricers/rates/closedformhullwhitecapletpricer.rs"
+    ],
+    "running_title": "Hull–White optionlets"
+  },
+  {
+    "id": "33",
+    "title": "Interest Rate Caps and Floors",
+    "family": "Interest rates",
+    "engine": "One-factor Hull–White model",
+    "types": [
+      "CapFloor"
+    ],
+    "purpose": "Treasury can price a cap on floating borrowing costs or a floor on floating income under a common short-rate model. The calculation measures the total position value in the reporting currency and the combined curve and FX exposures of all outstanding periods.",
+    "contract": "A cap or floor consists of a series of single-period options. A cap pays when a fixing exceeds its strike and a floor pays when it falls below the strike. Each payment equals the positive rate difference times the notional and the coupon year fraction. The option writer pays the amounts owed. No principal changes hands.",
+    "scope": "The model sums caplet or floorlet values over the outstanding schedule. One pair of constant short-rate parameters applies to the whole strip. The standard builder uses one absolute strike and a common trade notional. Aggregate payoff limits and early termination are outside scope.",
+    "inputs": [
+      [
+        "Position",
+        "Cap or floor, long or short side, notional in contract currency and strike rate in decimals.",
+        "Check trade size, strike and whether the first accrual period is covered."
+      ],
+      [
+        "Coupon schedule",
+        "Accrual intervals, fixing and payment dates, calendar and coupon day-count convention.",
+        "Compare each period with the confirmation and identify any stubs or settlement lags."
+      ],
+      [
+        "Index and fixings",
+        "Index rate convention, historical observations and projection factors for all periods.",
+        "Reconcile earlier fixings for unpaid coupons and check the last projection date."
+      ],
+      [
+        "Short-rate parameters",
+        "Common annual mean reversion and absolute short-rate volatility per square root of a year.",
+        "Verify finite values, positive mean reversion and nonnegative volatility across maturities."
+      ],
+      [
+        "Payment curves and FX",
+        "Payment discount factors under the collateral policy and spot FX for reporting.",
+        "Check factor positivity, date coverage and currency pair direction."
+      ]
+    ],
+    "conventions": "By default, the builder generates quarterly periods backward from maturity. Fixing occurs at accrual start and payment at accrual end. Payments due today remain in value. For each future period, the index day count determines model times and the index year fraction. A coupon day-count override changes the payoff scale.",
+    "assumptions": "Each future rate option replicates a bond option under a one-factor Gaussian short-rate model with simple rates, one curve and no lags. The expectation of the sum equals the sum of expectations. The method therefore requires no independence assumption across fixing dates.",
+    "math": [
+      [
+        "g_i=1+K_i\\tau_i,\\qquad B_i=\\frac{1-e^{-a(S_i-T_i)}}{a}",
+        "For period $i$, $T_i$ and $S_i$ are times to accrual start and payment. The index year fraction $\\tau_i$ sets the repayment factor $g_i$. Mean reversion $a$ determines the bond loading $B_i$."
+      ],
+      [
+        "v_i=\\sigma_r B_i\\sqrt{\\frac{1-e^{-2aT_i}}{2a}},\\quad d_{1i,2i}=\\frac{\\ln[g_iP(S_i)/P(T_i)]}{v_i}\\pm\\frac{v_i}{2}",
+        "The common short-rate volatility $\\sigma_r$ gives a different total bond volatility $v_i$ at each expiry. Use the plus sign for $d_{1i}$ and the minus sign for $d_{2i}$. $P$ denotes projection factors."
+      ],
+      [
+        "U_i=\\eta\\frac{\\beta_i}{\\tau_i}\\left[P(T_i)\\Phi(-\\eta d_{2i})-g_iP(S_i)\\Phi(-\\eta d_{1i})\\right]",
+        "For each future option, use $\\eta=1$ for a cap and $\\eta=-1$ for a floor. The coupon year fraction $\\beta_i$ scales the unit value $U_i$. $\\Phi$ denotes the standard normal cumulative distribution."
+      ],
+      [
+        "V=sXN\\sum_{i\\ \\mathrm{unpaid}} U_i\\frac{D(S_i)}{P(S_i)}",
+        "Sum unpaid unit values after applying the payment curve ratio $D/P$. For a fixed coupon, $U_i$ is intrinsic value discounted on $P$. Apply sign $s$, FX rate $X$ and notional $N$."
+      ]
+    ],
+    "steps": [
+      "Generate one rate option per covered period. Exclude earlier payments. Use published rates for past fixings when enabled and project today’s fixing under the index convention.",
+      "Discount intrinsic value for fixings through today or zero volatility. For later fixings, price bond puts for a cap or bond calls for a floor, using each period’s dates and strike.",
+      "Adjust for the payment curve where applicable. Sum signed values across all periods, convert to the reporting currency and aggregate sensitivities by market quote."
+    ],
+    "risk": "The model differentiates the aggregate value in reporting currency per unit of each curve or FX quote. It holds resolved strikes and both model parameters fixed. Selling reverses the signs of value and risk. The result excludes the effect of refitting the common parameters. Reprice the entire strip under alternative parameters to assess that exposure.",
+    "example": {
+      "setup": "A long USD 1,000,000 floor at 4% has two periods of 0.25 years starting in 1 and 1.25 years. One curve gives a factor of 0.96 at year 1, divided by 1.01 each quarter thereafter. Annual mean reversion is 0.10 and short-rate volatility is 0.01 per square root of a year.",
+      "eq": "V=10^6\\sum_{i=0}^{1}\\frac{0.96}{1.01^i}\\left[2\\Phi(v_i/2)-1\\right]\\approx1\\,884.82",
+      "reading": "Both forwards equal the strike. The floorlets are worth USD 900.22 and USD 984.60. Summing their unrounded premiums gives a floor value of USD 1,884.82."
+    },
+    "limits": [
+      [
+        "A single volatility and mean reversion apply to every expiry.",
+        "The model can miss the observed term structure. Compare model and market premiums by maturity before setting usage limits."
+      ],
+      [
+        "The standard schedule aligns fixing and payment with the accrual boundaries.",
+        "Contractual lags can change the replication. Reconcile all dates and quantify the effect of any mismatch."
+      ],
+      [
+        "Separate discounting uses a deterministic factor ratio for each payment.",
+        "The adjustment omits basis volatility. Compare full strip values with an independent multicurve model under stressed basis scenarios."
+      ]
+    ],
+    "checks": [
+      [
+        "src/pricers/rates/closedformhullwhitecappricer.rs",
+        "quarterly_cap_and_floor_match_sums_of_hull_white_bond_options",
+        "Checks quarterly cap and floor premiums against sums of individual Hull–White bond option values."
+      ],
+      [
+        "src/pricers/rates/closedformhullwhitecappricer.rs",
+        "quarterly_cap_curve_risk_matches_central_difference",
+        "Checks the aggregate sensitivity of a quarterly cap against a central difference from full curve repricing."
+      ]
+    ],
+    "monitor": "At each close, compare the total premium with the sum of independently valued periods and test cap–floor parity under matching terms. If an error exceeds tolerance, identify the affected expiry and review the schedule, curve ratios and common parameter fit.",
+    "source": [
+      "src/pricers/rates/optionlet.rs",
+      "src/pricers/rates/closedformhullwhitecapletpricer.rs",
+      "src/pricers/rates/closedformhullwhitecappricer.rs"
+    ],
+    "running_title": "Hull–White caps and floors"
   }
 ]

@@ -1,0 +1,95 @@
+\documentclass[12pt,a4paper]{article}
+\input{preamble}
+\newcommand{\docnumber}{CS-23}
+\newcommand{\doctype}{Contract specification}
+\newcommand{\shorttitle}{Equity futures}
+\hypersetup{pdftitle={CS-23 | Equity Futures | Contract terms and notional reconciliation}}
+\begin{document}
+\paperheading{Equity Futures}{Contract terms and notional reconciliation}
+\section{Purpose and intended use}
+Operations staff can reconcile futures positions, contract counts and reference notionals with broker records. The component calculates notional from the booked price and contract multiplier. The equity module has no valuation model for this generic futures contract.
+\modelsection{Economic description}
+An exchange-traded future commits both parties to the exchange's delivery or settlement terms. The long benefits from rising prices and the short from falling prices. The clearinghouse settles daily gains and losses. This component records the contract and position side but does not process those settlements.
+\modelsection{Scope of implementation}
+The component builds the instrument, records the position and calculates reference notional. Fair value, margin, daily settlement and market risk sensitivities are outside its scope. Interest rate futures use a separate instrument type.
+\modelsection{Contract assumptions}
+Price and multiplier must use compatible units. For an index future, the multiplier converts index points to currency per contract. The calculation requires no assumptions about future prices, financing costs or dividend yields.
+\division
+\revisionnote{\nolinkurl{Futures}}{32a57a7d1b445c1809a982e68e9ef58b55e3a3fe}
+\nextpage
+\supertitle{Methodology}
+\section{Mathematical specification}
+\begin{equation}
+  U=n\,m
+\end{equation}
+The number of contracts $n$ times the multiplier $m$ gives total units $U$. For an index future, $U$ is the currency amount per index point.
+\division
+\begin{equation}
+  N=U Q_0=n\,m Q_0
+\end{equation}
+The recorded trade price $Q_0$ determines the reference notional $N$. The calculation excludes the position sign and subsequent changes in settlement prices.
+\division
+\begin{equation}
+  N_{\mathrm{signed}}=sN
+\end{equation}
+For external reconciliation, set $s=+1$ for a long position and $s=-1$ for a short position. The notional method does not compute this signed amount.
+\modelsection{Worked example}
+A trader sells four index futures at $5\,200$ points. The exchange specifies a multiplier of USD 50 per point per contract. The calculation uses the agreed trade price.
+\begin{equation*}
+  N=4\cdot50\cdot5\,200=1\,040\,000\ \mathrm{USD}
+\end{equation*}
+The recorded notional is USD $1\,040\,000$. The position is short. This amount represents neither a cash payment nor a trading gain or loss.
+\division
+\par\smallskip\hrule height .35pt\vspace{5pt}
+{\footnotesize\textit{Further reading.} J. C. Hull (2022). \emph{Options, Futures, and Other Derivatives}, 11th ed. Pearson.\par}
+\nextpage
+\supertitle{Implementation}
+\section{Inputs and data quality controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.204\linewidth}YY@{}}
+\toprule
+\textbf{Input} & \textbf{Definition and units} & \textbf{Proposed control} \\
+\midrule
+Contract & Exchange code, underlying and quotation currency. & Match the exchange, series and currency to the broker statement and security master. \\[3pt]
+Expiration & An explicit date or a tenor from the reference date, plus the recorded day-count convention. & Compare the resolved date with the official expiration and last trading day. \\[3pt]
+Trade price & Agreed price in index points or currency units per share. & Verify scale and trade date. Retain the daily settlement price separately. \\[3pt]
+Multiplier & Currency per index point or number of shares per contract. & Check exchange specifications and adjustments for corporate actions. \\[3pt]
+Position & Trade date, number of contracts and long or short designation. & Check for a positive whole number of contracts where required. Reconcile buys and sells. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Conventions}
+The builder accepts an explicit expiration date or adds a tenor without a business-day adjustment. The default multiplier is one, the default currency is USD and the default day-count convention is ACT/360. The trade stores its direction separately. The notional calculation uses the same formula for long and short positions.
+\modelsection{Calculation procedure}
+\begin{enumerate}
+\item Record the contract identifier, underlying, trade price and expiration. Resolve a relative expiration from the reference date before building the instrument.
+\item Check the multiplier, currency and day-count convention against the contract specifications. Record the trade date, contract count and position side.
+\item Calculate notional using the trade price and reconcile it to the broker statement. Obtain valuations and margin balances separately.
+\end{enumerate}
+\modelsection{Sensitivities and interpretation}
+The component provides no sensitivities. Otherwise identical long and short positions have the same reference notional. The multiplier establishes currency units per index point, but it does not establish spot delta $\Delta$. Market risk and margin requirements need an independent source or model.
+\nextpage
+\supertitle{Contract review}
+\section{Limitations and mitigating controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.355\linewidth}Y@{}}
+\toprule
+\textbf{Limitation} & \textbf{Impact and proposed control} \\
+\midrule
+The equity module has no pricer for this generic future. & Keep notional separate from fair value. Reconcile prices and settlements to an independent source. \\[3pt]
+Relative expiration dates omit exchange rules. & Use the exchange's official date and check holiday adjustments to avoid selecting the wrong series. \\[3pt]
+The builder supplies defaults and the trade stores the contract count as a real number. & An incorrect multiplier or quantity can distort notional. Check both against the exchange's trading rules. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Implementation tests}
+The following tests passed on the source revision identified on page~1.
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/instruments/equity/makefutures.rs\#L194}{equity_future_resolves_relative_expiry}{Checks that a one-year tenor resolves from the valuation context's reference date. It does not test the price or notional.}
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/instruments/rates/makeratefutures.rs\#L235}{test_build_rate_futures_success_with_default_contract_size}{This comparison test confirms the default multiplier of $2\,500$ for RateFutures. It provides no direct coverage of the generic future.}
+\modelsection{Ongoing monitoring}
+At trade entry and each close, reconcile the series, quantity, direction, price, multiplier and notional to the broker statement. Hold any unmatched position or position without an independent valuation out of automated valuation and risk reports pending review.
+\modelsection{Implementation references}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/instruments/equity/futures.rs}{src/instruments/equity/futures.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/instruments/equity/makefutures.rs}{src/instruments/equity/makefutures.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/equity/mod.rs}{src/pricers/equity/mod.rs}
+\division
+\reviewnote
+\end{document}

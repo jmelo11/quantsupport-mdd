@@ -1,0 +1,93 @@
+\documentclass[12pt,a4paper]{article}
+\input{preamble}
+\newcommand{\docnumber}{MDD-18}
+\newcommand{\doctype}{Model development document}
+\newcommand{\shorttitle}{Deliverable FX forward}
+\hypersetup{pdftitle={MDD-18 | Deliverable FX Forward | Covered interest parity}}
+\begin{document}
+\paperheading{Deliverable FX Forward}{Covered interest parity}
+\section{Purpose and intended use}
+Estimate the replacement value and the zero-value forward rate of a deliverable currency transaction. Treasury can use the two discounted principal amounts to reconcile settlement instructions and attribute market risk to the exchange rate and the two yield curves.
+\modelsection{Economic description}
+At delivery $T$, the buyer receives $N$ units of base currency $B$ and delivers $NK$ units of quote currency $Q$. The seller has the opposite obligations. The agreed outright rate $K$ determines the amount due. Each party must deliver its contractual principal even when the economic value of the two flows nets to zero.
+\modelsection{Scope of implementation}
+The model covers one delivery with a known date and notional. The discount policy selects one curve for each currency. The initial valuation currency is $Q$. Value is zero after delivery. Settlement costs, default and incremental funding costs are excluded.
+\modelsection{Model assumptions}
+Borrowing and lending in each currency replicate the principal exchanges at maturity. The curves must be consistent with the collateral agreement. An observed cross-currency basis can enter through the discount curves used in the replication.
+\division
+\revisionnote{\nolinkurl{FxForward}, \nolinkurl{FxForwardPricer}}{32a57a7d1b445c1809a982e68e9ef58b55e3a3fe}
+\nextpage
+\supertitle{Methodology}
+\section{Mathematical specification}
+\begin{equation}
+  P_B=N D_B(t,T),\qquad P_Q=NK D_Q(t,T)
+\end{equation}
+$D_B$ and $D_Q$ are discount factors in the respective currencies. $P_B$ and $P_Q$ denote the magnitudes of the two discounted principal amounts in their original currencies.
+\division
+\begin{equation}
+  F(t,T)=S_t\,\frac{D_B(t,T)}{D_Q(t,T)}
+\end{equation}
+Equating the values of the two principal amounts in currency $Q$ gives the par forward $F$. The quote direction requires multiplying the value in $B$ by $S_t$.
+\division
+\begin{equation}
+  V_Q=s(S_t P_B-P_Q)=sN D_Q(t,T)\,[F(t,T)-K]
+\end{equation}
+The position has zero value when $K=F$. For the buyer, a higher market forward increases value and a higher contracted purchase rate reduces it.
+\modelsection{Worked example}
+The buyer receives EUR 1 million against USD at 1.11 USD per EUR. Closing spot is 1.10. The discount factors to delivery are 0.98 for EUR and 0.96 for USD. The buyer reports in USD.
+\begin{equation*}
+  V_{\mathrm{USD}}=10^6(1.10\cdot0.98-1.11\cdot0.96)=12\,400
+\end{equation*}
+The par forward is 1.122917 USD per EUR to six decimal places. The lower contracted rate creates an asset of USD 12,400 for the buyer.
+\division
+\par\smallskip\hrule height .35pt\vspace{5pt}
+{\footnotesize\textit{Further reading.} J. C. Hull (2022). \emph{Options, Futures, and Other Derivatives}, 11th ed. Pearson.\par}
+\nextpage
+\supertitle{Implementation}
+\section{Inputs and data quality controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.204\linewidth}YY@{}}
+\toprule
+\textbf{Input} & \textbf{Definition and units} & \textbf{Proposed control} \\
+\midrule
+Pair and notional & $N$ in currency $B$ and the direction of the base currency trade. & Match both payment instructions to the confirmation. \\[3pt]
+Contract rate & Outright rate $K$ in $Q$ per unit of $B$, including the agreed forward points. & For a points quote, retrieve the original dealing spot and point scale. \\[3pt]
+Spot quote & Closing exchange rate $S_t$ in the same units as $K$. & Check the quotation direction, value date and reciprocal. \\[3pt]
+Currency curves & Discount factors for both currencies at the delivery date. & Check collateral terms, maturity coverage and positivity. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Conventions}
+The position sign is $s=+1$ for the buyer of $B$ and $s=-1$ for the seller. Both discount factors run from valuation date $t$ to the adjusted delivery date $T$. When the reporting currency differs from $Q$, convert the net present value at the valuation spot rate.
+\modelsection{Calculation procedure}
+\begin{enumerate}
+\item Resolve the delivery date and recover the original outright. Forward points alone permit a fair-rate request but cannot determine the value of an existing position.
+\item Obtain both discount factors for delivery. Combine them with the same spot observation to calculate the fair forward rate.
+\item Multiply the discounted difference by notional and direction. Apply any reporting conversion and reconcile against the two separate principal amounts.
+\end{enumerate}
+\modelsection{Sensitivities and interpretation}
+In currency $Q$, holding curves fixed gives a spot derivative of $sND_B(t,T)$. Multiply by the quotation increment to measure the effect of one spot point. Rate sensitivity depends on both discount curves. A change of reporting currency adds the derivative of the conversion factor.
+\nextpage
+\supertitle{Model review}
+\section{Limitations and mitigating controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.355\linewidth}Y@{}}
+\toprule
+\textbf{Limitation} & \textbf{Impact and proposed control} \\
+\midrule
+Missing outright rate & Reconstructing the strike with current spot changes the contract. Retrieve the original dealing rate before valuation. \\[3pt]
+Inconsistent collateral & The implied basis may be incorrect. Compare with forward quotes under matching collateral terms. \\[3pt]
+Principal settlement risk & A small net value can mask large gross obligations. Reconcile both deliveries and the payment-versus-payment arrangement. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Implementation tests}
+The following tests passed on the source revision identified on page~1.
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/fx/fxforwardpricer.rs\#L674}{fair_forward_matches_covered_interest_parity}{Reconciles the fair forward with the spot rate and the ratio of the two discount factors.}
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/fx/fxforwardpricer.rs\#L787}{spot_sensitivity_matches_finite_difference_across_strikes}{Compares spot sensitivity with finite differences across a range of contractual strikes.}
+\modelsection{Ongoing monitoring}
+At each close, compare model forward rates with independent quotes for matching delivery dates. If a difference exceeds the market bid–ask spread, verify the value date, point scale and collateral curves before releasing the valuation.
+\modelsection{Implementation references}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/fx/fxforwardpricer.rs}{src/pricers/fx/fxforwardpricer.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/instruments/fx/fxforward.rs}{src/instruments/fx/fxforward.rs}
+\division
+\reviewnote
+\end{document}

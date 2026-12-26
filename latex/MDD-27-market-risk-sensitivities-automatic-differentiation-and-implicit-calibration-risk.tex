@@ -1,0 +1,99 @@
+\documentclass[12pt,a4paper]{article}
+\input{preamble}
+\newcommand{\docnumber}{MDD-27}
+\newcommand{\doctype}{Model development document}
+\newcommand{\shorttitle}{Market risk sensitivities}
+\hypersetup{pdftitle={MDD-27 | Market Risk Sensitivities | Automatic differentiation and implicit calibration risk}}
+\begin{document}
+\paperheading{Market Risk Sensitivities}{Automatic differentiation and implicit calibration risk}
+\section{Purpose and intended use}
+The method estimates how small market moves affect position value and attributes those effects to the original quotes. Automatic differentiation computes the partial derivatives of the pricing calculation. Implicit differentiation adds the effect of changes in calibrated parameters.
+\modelsection{Economic description}
+Notional, trade direction, payment dates and other contract terms remain fixed. The analyst selects an output, such as present value, and identifies the independent market inputs. For example, a credit default swap spread can change calibrated default intensities and hence survival probabilities at several maturities. The total sensitivity includes each dependency represented in the calculation.
+\modelsection{Scope of implementation}
+A compiled function can return values, first derivatives and, when requested, second derivatives. Implicit differentiation requires a square system of residual equations and a previously computed solution. The availability of second-order risk depends on how each pricer represents calibration.
+\modelsection{Model assumptions}
+The calibrated solution must be locally unique and the residual Jacobian with respect to the states must be invertible. The equations must be differentiable near the solution. Second-order risk requires twice-differentiable equations and a consistent representation of any constraints that remain active.
+\division
+\revisionnote{\nolinkurl{Recorded}, \nolinkurl{CompiledFunction}, \nolinkurl{ImplicitDerivatives}}{32a57a7d1b445c1809a982e68e9ef58b55e3a3fe}
+\nextpage
+\supertitle{Methodology}
+\section{Mathematical specification}
+\begin{equation}
+  F(x(q),q)=0,\qquad F_x J=-F_q,\quad J=\frac{dx}{dq}
+\end{equation}
+The states $x$ solve the calibration equations $F$ for market inputs $q$. Differentiating the equations at the solution gives the response $J$ without differentiating the solver iterations.
+\division
+\begin{equation}
+  \frac{dV}{dq}=V_q+V_x J
+\end{equation}
+The total sensitivity of value $V$ combines the direct effect $V_q$ at fixed states and the indirect effect $V_x J$ transmitted through calibration.
+\division
+\begin{equation}
+  F_x x_{ij}=-u_i^\top H_F u_j,\qquad u_i=(J_{:,i},e_i)
+\end{equation}
+The joint direction $u_i$ combines column $i$ of $J$ with the unit vector $e_i$ for quote $i$. Applying each residual Hessian to $u_i$ and $u_j$ gives the right-hand side for the second state derivatives $x_{ij}$.
+\division
+\begin{equation}
+  \frac{d^2V}{dq_i\,dq_j}=u_i^\top H_V u_j+V_x x_{ij}
+\end{equation}
+The Hessian $H_V$ captures direct and mixed partial derivatives. The term $V_x x_{ij}$ adds calibration curvature, which a linear approximation to the states would omit.
+\modelsection{Worked example}
+A six-month cash inflow of EUR $1\,000\,000$ is discounted using a deposit that starts today. The deposit pays 4\% annual simple interest and has a year fraction of 0.5. Estimate the first-order effect of raising the quoted rate by one basis point.
+\begin{equation*}
+  \Delta V\simeq-\frac{1\,000\,000\cdot0.5}{(1+0.04\cdot0.5)^2}\cdot10^{-4}\simeq-48.0584
+\end{equation*}
+The estimated loss is EUR 48.06. Full revaluation gives a loss of EUR 48.0561. The difference of approximately EUR 0.0024 before rounding reflects the curvature of the discount factor.
+\division
+\par\smallskip\hrule height .35pt\vspace{5pt}
+{\footnotesize\textit{Further reading.} M. Giles and P. Glasserman (2006). Smoking adjoints. \emph{Risk}, 19(1), 88--92.\par}
+\nextpage
+\supertitle{Implementation}
+\section{Inputs and data quality controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.204\linewidth}YY@{}}
+\toprule
+\textbf{Input} & \textbf{Definition and units} & \textbf{Proposed control} \\
+\midrule
+Market inputs & Independent rates, prices, spreads or volatilities in their original quote units. & Check identifiers, units, ordering and the treatment of shared inputs. \\[3pt]
+Calibrated states & Solved parameter values, such as default intensities by interval. & Confirm convergence and check residuals and active constraints before differentiation. \\[3pt]
+Model equations & Calibration residuals and the valuation outputs of interest. & Reconcile the outputs to the original valuation and verify all intended dependencies. \\[3pt]
+Order and scale & Derivative order, reporting currency and shock size for each market input. & Distinguish a full quote unit from a percentage point or a basis point. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Conventions}
+The input vector lists calibrated states before market parameters. The output vector starts with one residual per state, followed by the observations. Jacobian rows represent outputs and columns represent inputs. Each state or observation has a separate Hessian indexed by pairs of market parameters.
+\modelsection{Calculation procedure}
+\begin{enumerate}
+\item Record independent inputs and the operations used to compute each output. For a scalar value, propagate derivatives in reverse. For multiple outputs, compute one Jacobian row per output.
+\item Evaluate partial derivatives at the verified calibration solution. Factor the residual Jacobian with respect to the states and solve for the sensitivity to each market input.
+\item For second-order risk, include mixed terms and solve for the state curvature. Convert the results to the agreed risk units and reconcile each sensitivity label to its source.
+\end{enumerate}
+\modelsection{Sensitivities and interpretation}
+A positive value derivative indicates a local gain when its input rises. For a rate quoted as a decimal, multiply the derivative by 0.0001 for the signed change per basis point. A second-order approximation adds half the quadratic form of the Hessian in the market moves. Large shocks require full revaluation.
+\nextpage
+\supertitle{Model review}
+\section{Limitations and mitigating controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.355\linewidth}Y@{}}
+\toprule
+\textbf{Limitation} & \textbf{Impact and proposed control} \\
+\midrule
+The implicit differentiation routine does not check convergence of the supplied solution. & A poorly calibrated state can produce finite but incorrect derivatives. Check residuals before releasing risk figures. \\[3pt]
+Exercise boundaries and changes in active constraints can cause discontinuous derivatives. & Compare upward and downward shocks separately. Report both effects when the response is asymmetric. \\[3pt]
+Linearized states preserve first-order risk but omit calibration curvature. & Use implicit second derivatives or recalibrate under scenarios before attributing value changes to convexity. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Implementation tests}
+The following tests passed on the source revision identified on page~1.
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/ad/implicitderivatives.rs\#L234}{coupled_states_and_cross_parameter_curvature_match_closed_form}{Checks the Jacobians and Hessians of two coupled states and an observation against analytical derivatives, including cross terms.}
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/rates/bootstrapping/creditcurvebootstrapper.rs\#L999}{ad_credit_hessians_include_implicit_hazard_curvature}{Checks symmetry and second derivatives of survival probabilities against central spread shocks with recalibration.}
+\modelsection{Ongoing monitoring}
+After each model change, compare derivatives with central differences at several shock sizes, recalibrating in both directions. Record errors by risk factor and check Hessian symmetry. Investigate units, conditioning and active constraints before using any disputed hedge ratio.
+\modelsection{Implementation references}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/ad/recorded.rs}{src/ad/recorded.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/ad/compiledfunction.rs}{src/ad/compiledfunction.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/ad/implicitderivatives.rs}{src/ad/implicitderivatives.rs}
+\division
+\reviewnote
+\end{document}

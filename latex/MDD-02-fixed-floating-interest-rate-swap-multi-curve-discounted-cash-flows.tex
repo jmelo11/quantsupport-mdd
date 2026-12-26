@@ -1,0 +1,100 @@
+\documentclass[12pt,a4paper]{article}
+\input{preamble}
+\newcommand{\docnumber}{MDD-02}
+\newcommand{\doctype}{Model development document}
+\newcommand{\shorttitle}{Interest rate swap}
+\hypersetup{pdftitle={MDD-02 | Fixed–Floating Interest Rate Swap | Multi-curve discounted cash flows}}
+\begin{document}
+\paperheading{Fixed–Floating Interest Rate Swap}{Multi-curve discounted cash flows}
+\section{Purpose and intended use}
+Treasury and risk management can estimate the cost of switching between fixed and floating interest payments. The model calculates net present value in the reporting currency, the par fixed rate or floating spread, and sensitivities to market quotes.
+\modelsection{Economic description}
+The counterparties exchange interest payments in one currency. One pays a fixed rate and receives a floating index plus a spread. The other takes the opposite side. Both legs use the agreed notional and may pay at different frequencies. The builder includes initial and final principal flows on both legs. These offset when amounts, dates and discount factors match.
+\modelsection{Scope of implementation}
+The model covers fixed coupons and floating coupons with one fixing per accrual period. Selecting an overnight index does not trigger daily compounding. The model excludes embedded options and explicit counterparty credit adjustments.
+\modelsection{Model assumptions}
+The model takes projection and discount curves as given. A single observed or implied rate determines each floating coupon. Discounting reflects the collateral terms. The annuity method for a par rate or spread requires linear exposure to the selected quote.
+\division
+\revisionnote{\nolinkurl{Swap}}{32a57a7d1b445c1809a982e68e9ef58b55e3a3fe}
+\nextpage
+\supertitle{Methodology}
+\section{Mathematical specification}
+\begin{equation}
+  F_j=\frac{P_f(S_j)/P_f(E_j)-1}{\delta_j}
+\end{equation}
+For simple interest, the ratio of projection factors at accrual start $S_j$ and end $E_j$ implies a period return. The index year fraction $\delta_j$ annualizes that return.
+\division
+\begin{equation}
+  C_i^f=N_iK\tau_i,\qquad C_j^v=N_j(L_j+b)\beta_j
+\end{equation}
+The fixed rate $K$ accrues as simple interest. The floating coupon adds the spread $b$ to the observed or projected rate $L_j$. Each leg uses its own notional and coupon year fraction, $\tau_i$ or $\beta_j$.
+\division
+\begin{equation}
+  V=\sum_i D_i C_i^f-\sum_j D_j C_j^v+V_N
+\end{equation}
+For the fixed-rate receiver, $D$ discounts each outstanding payment. $V_N$ is the net present value of the principal flows. The result is in the contract currency.
+\division
+\begin{equation}
+  A=\sum_i N_i\tau_iD_i,\qquad K^*=K-\frac{V}{A}
+\end{equation}
+The annuity $A$ measures the change in value per unit of fixed rate. Replacing the common fixed rate $K$ with the par rate $K^*$ sets the swap value to zero.
+\modelsection{Worked example}
+One annual payment remains on EUR 1,000,000. The holder receives 4.5\% simple interest and pays a projected rate of 4\% with no spread. Both year fractions are one and the discount factor is 0.96. Principal flows offset. Results are in EUR.
+\begin{equation*}
+  V=1\,000\,000(0.045-0.04)\,0.96=4\,800
+\end{equation*}
+The fixed and floating coupons are worth EUR 43,200 and EUR 38,400, respectively. The fixed-rate receiver’s net value is EUR 4,800. The par fixed rate is 4\%.
+\division
+\par\smallskip\hrule height .35pt\vspace{5pt}
+{\footnotesize\textit{Further reading.} D. Brigo and F. Mercurio (2006). \emph{Interest Rate Models---Theory and Practice}, 2nd ed. Springer.\par}
+\nextpage
+\supertitle{Implementation}
+\section{Inputs and data quality controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.204\linewidth}YY@{}}
+\toprule
+\textbf{Input} & \textbf{Definition and units} & \textbf{Proposed control} \\
+\midrule
+Trade terms & Notional in the contract currency, fixed-leg direction, fixed rate and spread in decimal units. & Reconcile both legs to the confirmation and convert basis points to decimal rates. \\[3pt]
+Schedules & Effective date, maturity, frequencies, business day rules and day-count conventions for each leg. & Check adjusted dates, stub periods and accrual days against the contractual schedules. \\[3pt]
+Index and fixings & Floating index and published annual rates by fixing date, expressed as decimals. & Confirm index, tenor, observation dates and completeness of required fixings. \\[3pt]
+Projection and discounting & Index curve and discount factors under the collateral agreement and assigned policy. & Check date coverage and resolve any ambiguity among curves in the same currency. \\[3pt]
+Reporting currency & Spot exchange rate at the valuation cutoff for converting cash flows to the reporting currency. & Check currency pair direction and align the FX observation with the market data cutoff. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Conventions}
+The fixed leg has index zero and the floating leg index one. Receiving fixed gives the fixed leg a positive sign. Missing conventions default to those of the index for the swap tenor. With historical fixings enabled, earlier fixings are observed and today’s fixing is projected. Payments due today are included.
+\modelsection{Calculation procedure}
+\begin{enumerate}
+\item Build separate schedules for the two opposing legs. Calculate each fixed coupon as notional times the annual rate times the contractual accrual year fraction.
+\item Load required historical fixings. For other periods, convert the ratio of projection factors using the index rate convention and add the contractual spread.
+\item Discount and convert outstanding cash flows. To solve for the par quote, hold the other flows fixed and divide the required value adjustment by the signed annuity of the selected leg.
+\end{enumerate}
+\modelsection{Sensitivities and interpretation}
+Sensitivities measure the change in reporting currency per unit of each projection, discount or FX quote. Historical fixings remain fixed. Higher projected rates reduce the fixed-rate receiver’s value at unchanged discount factors. For a decimal rate, multiply the derivative by 0.0001 to estimate the effect of a one-basis-point increase.
+\nextpage
+\supertitle{Model review}
+\section{Limitations and mitigating controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.355\linewidth}Y@{}}
+\toprule
+\textbf{Limitation} & \textbf{Impact and proposed control} \\
+\midrule
+Fixed coupons accrue simple interest. & For other conventions, verify the equivalent simple rate for each period. Exclude trades the model cannot represent. \\[3pt]
+Fixing requests may include coupons that have already settled. & A missing past fixing can prevent valuation of the remaining flows. Check the full history before pricing. \\[3pt]
+Several curves in one currency can make discounting ambiguous. & Curve selection may fail. Assign an explicit discount policy consistent with the collateral agreement. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Implementation tests}
+The following tests passed on the source revision identified on page~1.
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/cashflows/discountedcashflowpricer.rs\#L995}{swap_price_equals_the_discounted_signed_cashflow_report}{Reconciles present value with the discounted signed cash flow report, including two fixed and four floating coupons.}
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/cashflows/discountedcashflowpricer.rs\#L1027}{sofr_swap_reprices_at_par_with_the_solved_fixed_coupon}{Reprices a SOFR swap at the calculated par rate and requires absolute value below USD 0.000001.}
+\modelsection{Ongoing monitoring}
+At each close, reconcile fixed and projected coupons separately and reprice a sample at par. If observations are missing or residual value per unit of notional exceeds the approved threshold, review schedules, compounding conventions, curves and discount policy.
+\modelsection{Implementation references}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/instruments/rates/makeswap.rs}{src/instruments/rates/makeswap.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/instruments/cashflows/floatingratecoupon.rs}{src/instruments/cashflows/floatingratecoupon.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/cashflows/discountedcashflowpricer.rs}{src/pricers/cashflows/discountedcashflowpricer.rs}
+\division
+\reviewnote
+\end{document}

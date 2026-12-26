@@ -1,0 +1,94 @@
+\documentclass[12pt,a4paper]{article}
+\input{preamble}
+\newcommand{\docnumber}{MDD-19}
+\newcommand{\doctype}{Model development document}
+\newcommand{\shorttitle}{Non-deliverable FX forward}
+\hypersetup{pdftitle={MDD-19 | Non-Deliverable FX Forward | Net cash settlement at the reference fixing}}
+\begin{document}
+\paperheading{Non-Deliverable FX Forward}{Net cash settlement at the reference fixing}
+\section{Purpose and intended use}
+Value the net payment of a non-deliverable forward (NDF) before and after the fixing. The model separates the market risk of the fixing from the cost of discounting an amount that has been determined but remains unpaid.
+\modelsection{Economic description}
+The contract compares an agreed outright rate $K$ with an exchange rate fixed on date $f$. A buyer of $N$ units of base currency $B$ receives a signed difference on date $T$. The parties settle a single cash amount in $B$ or in quote currency $Q$. No principal changes hands.
+\modelsection{Scope of implementation}
+The implementation supports one fixing on or before the payment date. The settlement currency must belong to the pair. Any reporting conversion occurs after settlement valuation. The exposure engine rejects the conversion of an NDF into two physical principal exchanges.
+\modelsection{Model assumptions}
+Before fixing, the model substitutes the forward exchange rate to $f$ for the unknown observation. Settlement in $B$ uses the reciprocal of that same rate. The approximation warrants separate assessment if fixing and payment are far apart or exchange rate volatility is high.
+\division
+\revisionnote{\nolinkurl{FxForward}, \nolinkurl{MakeFxForward}, \nolinkurl{FxForwardPricer}}{32a57a7d1b445c1809a982e68e9ef58b55e3a3fe}
+\nextpage
+\supertitle{Methodology}
+\section{Mathematical specification}
+\begin{equation}
+  R_f=\begin{cases}S_f^{\mathrm{obs}},& f<t\ \text{and historical fixings enabled},\\[2pt] S_t\,D_B(t,f)/D_Q(t,f),&\text{otherwise}.\end{cases}
+\end{equation}
+The reference $R_f$ is in $Q$ per unit of $B$. The projected rate uses spot $S_t$ and discount factors running to the fixing date, which can precede payment.
+\division
+\begin{equation}
+  V_Q=sN(R_f-K)\,D_Q(t,T)
+\end{equation}
+For settlement in $Q$, apply the rate difference to the base notional. The position sign is $s=+1$ for a purchase of $B$ and $s=-1$ for a sale.
+\division
+\begin{equation}
+  V_B=sN\frac{R_f-K}{R_f}\,D_B(t,T)
+\end{equation}
+For settlement in $B$, divide the difference by the fixing and discount the result in $B$. Equations (2) and (3) represent alternative contractual settlement terms.
+\modelsection{Worked example}
+The buyer of EUR 1 million contracted at 1.10 USD per EUR. The published fixing of 1.125 USD per EUR predates valuation. Settlement is in USD and is still outstanding. The USD discount factor to payment is 0.998.
+\begin{equation*}
+  V_{\mathrm{USD}}=10^6(1.125-1.10)\,0.998=24\,950
+\end{equation*}
+The buyer is entitled to USD 25,000. Discounting reduces the present value by USD 50. Current spot has no effect on the fixed USD amount.
+\division
+\par\smallskip\hrule height .35pt\vspace{5pt}
+{\footnotesize\textit{Further reading.} J. C. Hull (2022). \emph{Options, Futures, and Other Derivatives}, 11th ed. Pearson.\par}
+\nextpage
+\supertitle{Implementation}
+\section{Inputs and data quality controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.204\linewidth}YY@{}}
+\toprule
+\textbf{Input} & \textbf{Definition and units} & \textbf{Proposed control} \\
+\midrule
+Contract dates & Fixing date $f$ and cash payment date $T$ from the confirmation. & Require $f\leq T$. Check the publication time and applicable calendar. \\[3pt]
+Contract terms & Base amount $N$, position direction and outright $K$ in $Q$ per unit of $B$. & Reconcile direction and original outright to the dealing record. \\[3pt]
+Published fixing & Observed reference exchange rate for the agreed pair on $f$. & Check administrator, quotation direction, date and strict positivity. \\[3pt]
+Market inputs & Spot, curves for $B$ and $Q$, and contractual settlement currency. & Verify curve coverage through fixing and payment. Confirm settlement currency. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Conventions}
+When historical fixings are enabled, only a fixing strictly before valuation date $t$ is treated as observed. The model projects the fixing on the fixing date itself. It discounts the payment to its contractual settlement date even after the rate is known. Value is zero after $T$.
+\modelsection{Calculation procedure}
+\begin{enumerate}
+\item Validate the fixing date and settlement currency together. Recover the currency pair, outright, base notional and discount policy.
+\item Determine whether a historical observation is required. Stop if that fixing is missing. Otherwise, when the rate is still unknown, compute the forward to the fixing date.
+\item Calculate one payment in the contractual currency. Discount it to present value and apply a separate spot conversion if the reporting currency differs.
+\end{enumerate}
+\modelsection{Sensitivities and interpretation}
+After fixing, the cash amount in settlement currency is known. Discount risk remains, as does any reporting conversion risk. Before fixing, the derivative of the payment in $B$ with respect to the reference rate is $sNK/R_f^2$. A small reference rate can amplify that sensitivity.
+\nextpage
+\supertitle{Model review}
+\section{Limitations and mitigating controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.355\linewidth}Y@{}}
+\toprule
+\textbf{Limitation} & \textbf{Impact and proposed control} \\
+\midrule
+No intraday publication cutoff & The trade may still use a projection after publication on the fixing date. Check the observed fixing status. \\[3pt]
+Third-currency settlement & A different reference may apply. Exclude such trades and obtain a separate payoff specification. \\[3pt]
+Reciprocal exchange rate in the payoff & Where volatility or the payment lag is material, compare the approximation with a joint simulation. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Implementation tests}
+The following tests passed on the source revision identified on page~1.
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/core/forwardmarket/context.rs\#L705}{supplied_financing_dividends_and_fx_export_as_rebuildable_inputs}{Checks a fixed but unpaid NDF for settlement in either USD or EUR.}
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/instruments/fx/makefxforward.rs\#L342}{rejects_ndf_fixing_after_delivery}{Rejects an NDF whose fixing date falls after the payment date.}
+\modelsection{Ongoing monitoring}
+Reconcile each published fixing and the resulting net amount in settlement currency. Once the fixing has been incorporated, investigate any residual sensitivity to spot in that currency. Isolate reporting conversion effects before raising an exception.
+\modelsection{Implementation references}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/fx/fxforwardpricer.rs}{src/pricers/fx/fxforwardpricer.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/instruments/fx/makefxforward.rs}{src/instruments/fx/makefxforward.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/core/forwardmarket/context.rs}{src/core/forwardmarket/context.rs}
+\division
+\reviewnote
+\end{document}

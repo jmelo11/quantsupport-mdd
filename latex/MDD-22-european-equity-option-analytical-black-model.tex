@@ -1,0 +1,94 @@
+\documentclass[12pt,a4paper]{article}
+\input{preamble}
+\newcommand{\docnumber}{MDD-22}
+\newcommand{\doctype}{Model development document}
+\newcommand{\shorttitle}{Equity option \textperiodcentered{} Black}
+\hypersetup{pdftitle={MDD-22 | European Equity Option | Analytical Black model}}
+\begin{document}
+\paperheading{European Equity Option}{Analytical Black model}
+\section{Purpose and intended use}
+The model values a European equity option in the reporting currency and estimates the exposures needed to hedge spot, volatility, rates and currency risk. The price also provides an analytical benchmark for a simulation with the same forward, strike, variance and discount factor.
+\modelsection{Economic description}
+A call gives the holder the right to buy the underlying at the strike on the expiration date. A put gives the right to sell. The holder receives the positive part of the exercise gain. The writer owes the same amount. The position size determines the number of underlying units.
+\modelsection{Scope of implementation}
+The model covers European calls and puts on a share or index with one terminal observation. It excludes early exercise and barriers. A strike-dependent volatility surface supplies a separate Black volatility for each option.
+\modelsection{Model assumptions}
+At the selected strike, the terminal price has a lognormal distribution with mean equal to the equity forward. Financing and proportional dividends determine this forward. The collateral policy can change the discount factor applied to the payoff without changing the forward.
+\division
+\revisionnote{\nolinkurl{EquityEuropeanOption}}{32a57a7d1b445c1809a982e68e9ef58b55e3a3fe}
+\nextpage
+\supertitle{Methodology}
+\section{Mathematical specification}
+\begin{equation}
+  F=S\frac{P_q}{P_r},\qquad v=\sigma\sqrt{T}
+\end{equation}
+Spot $S$, the dividend factor $P_q$ and the financing factor $P_r$ give the forward $F$. A missing dividend curve sets $P_q=1$. The annualized volatility $\sigma$ gives the standard deviation $v$ of the log return.
+\division
+\begin{equation}
+  d_1=\frac{\ln(F/K)}{v}+\frac{v}{2},\qquad d_2=d_1-v
+\end{equation}
+For positive $F$, strike $K$ and $v$, the normalized terms $d_1$ and $d_2$ determine the weights on the forward and strike.
+\division
+\begin{equation}
+  V_B=sXN D\,\eta\left[F\Phi(\eta d_1)-K\Phi(\eta d_2)\right]
+\end{equation}
+Here $\Phi$ is the standard normal cumulative distribution function. Set $\eta=+1$ for calls and $-1$ for puts. Position sign $s$ is $+1$ for the holder and $-1$ for the writer. Apply quantity $N$, payment discount factor $D$ and FX conversion $X$.
+\modelsection{Worked example}
+A one-year call gives the holder the right to buy 10 shares at USD 50 each. The forward price is USD 50, annualized Black volatility is 30\% and the payment discount factor is 0.96.
+\begin{equation*}
+  V_B=480[2\Phi(0.15)-1]\approx57.23
+\end{equation*}
+The forward equals the strike, so $d_1=0.15$ and $d_2=-0.15$. The discounted value of the 10-share position is USD 57.23 to the holder.
+\division
+\par\smallskip\hrule height .35pt\vspace{5pt}
+{\footnotesize\textit{Further reading.} F. Black (1976). The pricing of commodity contracts. \emph{Journal of Financial Economics}, 3, 167--179.\par}
+\nextpage
+\supertitle{Implementation}
+\section{Inputs and data quality controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.204\linewidth}YY@{}}
+\toprule
+\textbf{Input} & \textbf{Definition and units} & \textbf{Proposed control} \\
+\midrule
+Option terms & Call or put, expiration date, strike, currency, units and position side. & Distinguish the holder from the writer and verify strike units and the contract multiplier. \\[3pt]
+Spot and carry & Spot price and the financing and dividend factors at expiration. & Align spot and curve dates. Document any assumption of zero dividend yield. \\[3pt]
+Black volatility & Annualized decimal lognormal volatility by expiration and strike. & Require a Black surface indexed by strike. Check coverage and input units. \\[3pt]
+Discounting and FX & Payment discount factor and spot exchange rate to the reporting currency. & Confirm the collateral terms and direction of the FX conversion. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Conventions}
+The option's day-count convention, ACT/360 by default, gives the year fraction $T$ from the financing curve's reference date to expiration. An at-the-money strike equals the forward. A relative strike adds a price offset to the forward. After expiration the pricer returns zero value and no exposures.
+\modelsection{Calculation procedure}
+\begin{enumerate}
+\item Retrieve spot at the financing curve's reference date and compute the forward. Resolve the strike once for both the volatility lookup and the payoff.
+\item For positive time to expiration, obtain Black volatility at the strike and expiration date. Use intrinsic value on the forward when time or volatility is zero.
+\item Discount the expected payoff on the collateral curve or, absent a discount policy, on the financing curve. Apply position size, direction and any currency conversion.
+\end{enumerate}
+\modelsection{Sensitivities and interpretation}
+Automatic differentiation holds the resolved strike fixed. Spot delta $\Delta$ measures the value change per unit of spot. Volatility sensitivities are per unit of decimal volatility, so a one-point move is 0.01. The calculation also captures financing, dividend, discount and FX exposures. Writing the option reverses their signs.
+\nextpage
+\supertitle{Model review}
+\section{Limitations and mitigating controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.355\linewidth}Y@{}}
+\toprule
+\textbf{Limitation} & \textbf{Impact and proposed control} \\
+\midrule
+The requested spot date can differ from the financing curve's reference date. & A valid spot may then be unavailable. Align the valuation and curve dates before pricing. \\[3pt]
+The logarithm requires positive forward and strike values. & Check finiteness and positivity independently. Review any extrapolation beyond quoted strikes and expirations. \\[3pt]
+A relative strike can change when spot moves between valuations. & Use the booked absolute strike when comparing sensitivities with a full revaluation. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Implementation tests}
+The following tests passed on the source revision identified on page~1.
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/equity/blackeuropeanoptionpricer.rs\#L681}{equity_option_sensitivities_match_closed_form_delta_and_vega}{Compares the call's spot delta and vega from automatic differentiation with closed-form derivatives.}
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/equity/blackeuropeanoptionpricer.rs\#L534}{put_call_parity_includes_financing_and_distinct_collateral_risk}{Checks put–call parity against an equity forward for both value and sensitivities to financing, dividends and separate collateral discounting.}
+\modelsection{Ongoing monitoring}
+At each close, check put–call parity at matched strikes and expirations using the same payment curve. Compare spot and volatility sensitivities with independent price changes at fixed strike. Investigate breaches of approved tolerances before using the hedge ratios.
+\modelsection{Implementation references}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/instruments/equity/equityeuropeanoption.rs}{src/instruments/equity/equityeuropeanoption.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/equity/blackeuropeanoptionpricer.rs}{src/pricers/equity/blackeuropeanoptionpricer.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/models/brownianmotion/brownianmotionmodel.rs}{src/models/brownianmotion/brownianmotionmodel.rs}
+\division
+\reviewnote
+\end{document}

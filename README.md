@@ -1,57 +1,147 @@
-# QuantSupport · Documentos de desarrollo de modelos
+# QuantSupport · Model development documents
 
-**[Leer la edición consolidada en PDF](docs/QuantSupport-MDD.pdf)** · [Guía de lectura y validación](docs/MDD-00-guia.pdf) · [Resultados numéricos](evidence/examples.txt)
+Version 0.2 · 26 December 2026 · Draft for independent validation
 
-La edición 0.1 reúne 30 documentos técnicos en español y una guía de ocho páginas. En el PDF consolidado se puede acceder a cada documento desde el índice y volver al índice pulsando la cabecera de QuantSupport. Cada ficha también se distribuye por separado.
+This repository contains 37 model development documents and one contract specification in English. Each PDF stands on its own. For products with alternative valuation methods, the product and the method together identify the document. The code links refer to [QuantSupport revision 32a57a7d](https://github.com/jmelo11/quantsupport/tree/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe).
 
-La fuente de referencia es [QuantSupport en la revisión 32a57a7d](https://github.com/jmelo11/quantsupport/tree/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe). El inventario comprende los 20 tipos de operación de la biblioteca de Rust, la distinción entre forward con entrega y NDF, los pagos programables y los métodos comunes de mercado, valoración y riesgo. La disponibilidad de cada producto en una interfaz concreta debe comprobarse contra la versión de esa interfaz. El MDD 23 describe el registro contractual del futuro genérico y su importe nominal. El motor revisado carece de un valorador para ese producto.
+The inventory covers the 20 trade types in the reference implementation, scripted payments and shared methods for calibration, simulation and risk. The equity futures component records contract terms and computes the notional. CS-23 documents that limited functionality. An institution must obtain a separate pricing and margin methodology before using this product for valuation.
 
-## Estado y uso
+## Document index
 
-Borrador para validación independiente. Los datos de los ejemplos son hipotéticos. Los controles y las actuaciones de seguimiento son propuestas. Quedan pendientes la identificación de la entidad y la jurisdicción, la asignación de responsables, la validación con datos representativos, el contraste de precios y la aprobación del uso y sus límites.
+The list groups alternatives by product. The document identifiers remain stable across revisions. Identifiers 31–38 separate methods previously covered together. The former guide is incorporated below.
 
-Cada documento tiene cuatro páginas y catorce secciones. El orden permite revisar la finalidad, la descripción económica, el alcance y las hipótesis antes de estudiar la formulación, el ejemplo cuantitativo, los datos de entrada, las convenciones, el cálculo y las sensibilidades. La última página recoge limitaciones, pruebas ejecutadas, seguimiento y código de referencia.
+### Rates
 
-## Inventario
-
-| MDD | Documento individual | Método o alcance |
+| ID | Product or application | Method |
 |---|---|---|
-| 01 | [Depósito a tasa fija](docs/MDD-01-deposito-a-tasa-fija.pdf) | Descuento del desembolso, los intereses y la devolución del capital |
-| 02 | [Swap fijo-variable](docs/MDD-02-swap-fijo-variable.pdf) | Proyección de tasas y descuento de los flujos de ambas patas |
-| 03 | [Swap de índice a un día (OIS)](docs/MDD-03-swap-de-indice-a-un-dia-ois.pdf) | Acumulación diaria de observaciones y descuento de cupones |
-| 04 | [Swap de base](docs/MDD-04-swap-de-base.pdf) | Proyección de dos índices y descuento de sus flujos netos |
-| 05 | [Futuro de tasa de interés](docs/MDD-05-futuro-de-tasa-de-interes.pdf) | Cotización a partir de la tasa implícita del periodo contractual |
-| 06 | [Caplet y floorlet](docs/MDD-06-caplet-y-floorlet.pdf) | Black de 1976 y opciones sobre bonos en el modelo de Hull y White |
-| 07 | [Cap y floor](docs/MDD-07-cap-y-floor.pdf) | Suma de opciones de periodo valoradas con Black o Hull y White |
-| 08 | [Swaption europea](docs/MDD-08-swaption-europea.pdf) | Hull y White de un factor con descomposición de Jamshidian |
-| 09 | [Bono a tasa fija](docs/MDD-09-bono-a-tasa-fija.pdf) | Descuento con diferencial Z y cálculo de rendimiento |
-| 10 | [Bono escalonado con rescate anticipado](docs/MDD-10-bono-escalonado-con-rescate-anticipado.pdf) | Hull-White de un factor con ejercicio óptimo del emisor |
-| 11 | [Nota a tasa flotante (FRN)](docs/MDD-11-nota-a-tasa-flotante-frn.pdf) | Proyección del índice y descuento de flujos de la nota |
-| 12 | [Préstamo con prepago](docs/MDD-12-prestamo-con-prepago.pdf) | Proyección de cobros con amortización, prepago y recuperación |
-| 13 | [Swap de incumplimiento crediticio (CDS)](docs/MDD-13-swap-de-incumplimiento-crediticio-cds.pdf) | Primas y protección con probabilidades de supervivencia |
-| 14 | [Simulación conjunta con el modelo LGM](docs/MDD-14-simulacion-conjunta-con-el-modelo-lgm.pdf) | Factores gaussianos de tasas y evolución lognormal de precios |
-| 15 | [Exposición, CVA, DVA, FVA y CS01](docs/MDD-15-exposicion-cva-dva-fva-y-cs01.pdf) | Revaloración por escenario y agregación de exposición neta |
-| 16 | [Swap de divisas fijo contra variable](docs/MDD-16-swap-de-divisas-fijo-contra-variable.pdf) | Descuento de flujos en dos monedas con garantía común |
-| 17 | [Swap de base entre divisas](docs/MDD-17-swap-de-base-entre-divisas.pdf) | Proyección de dos índices y descuento por moneda |
-| 18 | [Forward de divisas con entrega](docs/MDD-18-forward-de-divisas-con-entrega.pdf) | Paridad cubierta de tasas de interés y descuento por moneda |
-| 19 | [Forward sin entrega de divisas (NDF)](docs/MDD-19-forward-sin-entrega-de-divisas-ndf.pdf) | Liquidación por diferencias con fijación observada o proyectada |
-| 20 | [Opción europea de divisas](docs/MDD-20-opcion-europea-de-divisas.pdf) | Garman–Kohlhagen con descuento en las dos monedas |
-| 21 | [Forward de renta variable](docs/MDD-21-forward-de-renta-variable.pdf) | Precio a plazo por financiación y dividendos, con descuento al pago |
-| 22 | [Opción europea de renta variable](docs/MDD-22-opcion-europea-de-renta-variable.pdf) | Fórmula de Black y Monte Carlo con trayectorias almacenadas |
-| 23 | [Futuro genérico de renta variable](docs/MDD-23-futuro-generico-de-renta-variable.pdf) | Registro contractual y cálculo del nominal sin modelo de valoración |
-| 24 | [Pagos contingentes programables](docs/MDD-24-pagos-contingentes-programables.pdf) | Evaluación por escenario y suavizado de pagos discontinuos |
-| 25 | [Calibración de curvas de tasas](docs/MDD-25-calibracion-de-curvas-de-tasas.pdf) | Construcción multicurva por dependencias y método de Newton |
-| 26 | [Calibración de Hull-White](docs/MDD-26-calibracion-de-hull-white.pdf) | Ajuste por instrumento y revaloración con volatilidad por tramos |
-| 27 | [Diferenciación automática y riesgo](docs/MDD-27-diferenciacion-automatica-y-riesgo.pdf) | Derivadas directas y propagación por función implícita |
-| 28 | [Curvas de supervivencia](docs/MDD-28-curvas-de-supervivencia.pdf) | Calibración secuencial de intensidades de incumplimiento a CDS |
-| 29 | [Superficies y cubos de volatilidad](docs/MDD-29-superficies-y-cubos-de-volatilidad.pdf) | Interpolación lineal por coordenadas de la volatilidad cotizada |
-| 30 | [Mercado proyectado a una fecha futura](docs/MDD-30-mercado-proyectado-a-una-fecha-futura.pdf) | Evolución determinista de curvas, observaciones y volatilidades |
+| MDD-01 | [Fixed-Rate Deposit](docs/MDD-01-fixed-rate-deposit-discounted-cash-flows.pdf) | Discounted cash flows |
+| MDD-02 | [Fixed–Floating Interest Rate Swap](docs/MDD-02-fixed-floating-interest-rate-swap-multi-curve-discounted-cash-flows.pdf) | Multi-curve discounted cash flows |
+| MDD-03 | [Overnight Index Swap](docs/MDD-03-overnight-index-swap-daily-rate-aggregation-and-discounting.pdf) | Daily rate aggregation and discounting |
+| MDD-04 | [Basis Swap](docs/MDD-04-basis-swap-dual-index-projection-and-discounting.pdf) | Dual-index projection and discounting |
+| MDD-05 | [Interest Rate Futures](docs/MDD-05-interest-rate-futures-implied-forward-rate-and-futures-quotation.pdf) | Implied forward rate and futures quotation |
+| MDD-06 | [Caplets and Floorlets](docs/MDD-06-caplets-and-floorlets-black-76-model.pdf) | Black–76 model |
+| MDD-32 | [Caplets and Floorlets](docs/MDD-32-caplets-and-floorlets-one-factor-hull-white-model.pdf) | One-factor Hull–White model |
+| MDD-07 | [Interest Rate Caps and Floors](docs/MDD-07-interest-rate-caps-and-floors-black-76-model.pdf) | Black–76 model |
+| MDD-33 | [Interest Rate Caps and Floors](docs/MDD-33-interest-rate-caps-and-floors-one-factor-hull-white-model.pdf) | One-factor Hull–White model |
+| MDD-08 | [European Swaption](docs/MDD-08-european-swaption-one-factor-hull-white-model-with-jamshidian-decomposition.pdf) | One-factor Hull–White model with Jamshidian decomposition |
 
-## Reproducción de los PDF
+### Fixed income and credit
 
-El conjunto se construyó con Python 3.12 en Linux, XeLaTeX, Fontconfig, Open Sans, Noto Serif, DejaVu Sans Mono y Latin Modern Math. En Debian o Ubuntu se necesitan los paquetes de TeX Live para XeTeX, las fuentes recomendadas y los paquetes de fuentes correspondientes. Las fórmulas se componen con XeLaTeX y se incorporan al PDF en formato vectorial. Los ficheros JSON y la plantilla TeX son entradas de confianza del proceso de compilación.
+| ID | Product or application | Method |
+|---|---|---|
+| MDD-09 | [Fixed-Rate Bond](docs/MDD-09-fixed-rate-bond-discounted-cash-flows-with-a-constant-z-spread.pdf) | Discounted cash flows with a constant Z-spread |
+| MDD-10 | [Callable Stepped-Coupon Bond](docs/MDD-10-callable-stepped-coupon-bond-one-factor-hull-white-model-on-a-trinomial-tree.pdf) | One-factor Hull–White model on a trinomial tree |
+| MDD-34 | [Callable Stepped-Coupon Bond](docs/MDD-34-callable-stepped-coupon-bond-one-factor-hull-white-model-with-backward-fourier-evolution.pdf) | One-factor Hull–White model with backward Fourier evolution |
+| MDD-11 | [Floating-Rate Note](docs/MDD-11-floating-rate-note-index-projection-and-discounted-cash-flows.pdf) | Index projection and discounted cash flows |
+| MDD-12 | [Amortizing Loan](docs/MDD-12-amortizing-loan-exogenous-conditional-prepayment-rates.pdf) | Exogenous conditional prepayment rates |
+| MDD-38 | [Amortizing Loan](docs/MDD-38-amortizing-loan-refinancing-sensitive-conditional-prepayment-rates.pdf) | Refinancing-sensitive conditional prepayment rates |
+| MDD-13 | [Credit Default Swap](docs/MDD-13-credit-default-swap-reduced-form-valuation-with-a-survival-curve.pdf) | Reduced-form valuation with a survival curve |
 
-Desde la raíz del repositorio se ejecutan estos comandos.
+### Foreign exchange and cross-currency rates
+
+| ID | Product or application | Method |
+|---|---|---|
+| MDD-16 | [Fixed–Floating Cross-Currency Swap](docs/MDD-16-fixed-floating-cross-currency-swap-collateralized-discounted-cash-flows.pdf) | Collateralized discounted cash flows |
+| MDD-17 | [Cross-Currency Basis Swap](docs/MDD-17-cross-currency-basis-swap-dual-index-projection-and-collateralized-discounting.pdf) | Dual-index projection and collateralized discounting |
+| MDD-18 | [Deliverable FX Forward](docs/MDD-18-deliverable-fx-forward-covered-interest-parity.pdf) | Covered interest parity |
+| MDD-19 | [Non-Deliverable FX Forward](docs/MDD-19-non-deliverable-fx-forward-net-cash-settlement-at-the-reference-fixing.pdf) | Net cash settlement at the reference fixing |
+| MDD-20 | [European FX Option](docs/MDD-20-european-fx-option-garman-kohlhagen-model.pdf) | Garman–Kohlhagen model |
+
+### Equity and structured products
+
+| ID | Product or application | Method |
+|---|---|---|
+| MDD-21 | [Equity Forward](docs/MDD-21-equity-forward-cost-of-carry-with-separate-collateral-discounting.pdf) | Cost of carry with separate collateral discounting |
+| MDD-22 | [European Equity Option](docs/MDD-22-european-equity-option-analytical-black-model.pdf) | Analytical Black model |
+| MDD-31 | [European Equity Option](docs/MDD-31-european-equity-option-monte-carlo-valuation-with-simulated-equity-prices.pdf) | Monte Carlo valuation with simulated equity prices |
+| MDD-24 | [Scripted Contingent Payments](docs/MDD-24-scripted-contingent-payments-pathwise-valuation-with-smoothed-digital-payoffs.pdf) | Pathwise valuation with smoothed digital payoffs |
+
+### Market simulation and valuation adjustments
+
+| ID | Product or application | Method |
+|---|---|---|
+| MDD-14 | [Joint Market Simulation](docs/MDD-14-joint-market-simulation-linear-gaussian-markov-rates-with-lognormal-asset-prices.pdf) | Linear Gaussian Markov rates with lognormal asset prices |
+| MDD-15 | [Credit Valuation Adjustment](docs/MDD-15-credit-valuation-adjustment-counterparty-exposure-and-default-probabilities.pdf) | Counterparty exposure and default probabilities |
+| MDD-35 | [Debit Valuation Adjustment](docs/MDD-35-debit-valuation-adjustment-negative-exposure-and-own-default-probabilities.pdf) | Negative exposure and own default probabilities |
+| MDD-36 | [Funding Valuation Adjustment](docs/MDD-36-funding-valuation-adjustment-signed-net-exposure-and-funding-spreads.pdf) | Signed net exposure and funding spreads |
+
+### Calibration, market data and risk
+
+| ID | Product or application | Method |
+|---|---|---|
+| MDD-25 | [Yield Curve Calibration](docs/MDD-25-yield-curve-calibration-multi-curve-bootstrapping-with-newtons-method.pdf) | Multi-curve bootstrapping with Newton’s method |
+| MDD-26 | [Hull–White Calibration](docs/MDD-26-hull-white-calibration-instrument-fits-and-piecewise-volatility-reconstruction.pdf) | Instrument fits and piecewise volatility reconstruction |
+| MDD-27 | [Market Risk Sensitivities](docs/MDD-27-market-risk-sensitivities-automatic-differentiation-and-implicit-calibration-risk.pdf) | Automatic differentiation and implicit calibration risk |
+| MDD-28 | [Survival Curve Calibration](docs/MDD-28-survival-curve-calibration-piecewise-constant-hazard-rates-from-cds-par-spreads.pdf) | Piecewise constant hazard rates from CDS par spreads |
+| MDD-29 | [Implied Volatility Surface](docs/MDD-29-implied-volatility-surface-bilinear-interpolation-in-quoted-volatility.pdf) | Bilinear interpolation in quoted volatility |
+| MDD-37 | [Swaption Volatility Cube](docs/MDD-37-swaption-volatility-cube-trilinear-interpolation-in-quoted-volatility.pdf) | Trilinear interpolation in quoted volatility |
+| MDD-30 | [Forward Market Scenarios](docs/MDD-30-forward-market-scenarios-deterministic-evolution-of-market-inputs.pdf) | Deterministic evolution of market inputs |
+
+### Contract specification
+
+| ID | Product or application | Method |
+|---|---|---|
+| CS-23 | [Equity Futures](docs/CS-23-equity-futures-contract-terms-and-notional-reconciliation.pdf) | Contract terms and notional reconciliation |
+
+## Reading a model document
+
+Each paper uses the same numbered outline. The PDF bookmarks navigate to individual sections.
+
+| Page | Sections |
+|---|---|
+| 1 | 1. Purpose and intended use · 2. Economic description · 3. Scope of implementation · 4. Model assumptions |
+| 2 | 5. Mathematical specification · 6. Worked example |
+| 3 | 7. Inputs and data quality controls · 8. Conventions · 9. Calculation procedure · 10. Sensitivities and interpretation |
+| 4 | 11. Limitations and mitigating controls · 12. Implementation tests · 13. Ongoing monitoring · 14. Implementation references |
+
+The source revision on page 1 identifies the engine reviewed. Each paper defines the symbols and financial conventions it uses. Page 2 includes further reading for theoretical context. The tests and source paths on page 4 link to the specific version of the implementation. GitHub access to the underlying code may be required.
+
+### Common methods and dependencies
+
+| Application | Relevant papers | Key control |
+|---|---|---|
+| Deposits, swaps and rate futures | 25, 27, 30 | Separate coupon accrual, index annualization and curve time. |
+| Rate options | 25–27, 29, 37 | Check the model, strike convention, quote units and whether calibration is available for that product. |
+| Fixed income and credit | 25–28 | Distinguish the settlement amount, price per 100, accrued interest and the monetary position value. |
+| Multi-currency trades | 18–20, 25, 27, 29 | Check FX direction, collateral, fixing date and settlement currency. |
+| Equity options | 21, 22, 29, 31 | Reconcile financing, dividends and payment discounting. For Monte Carlo, verify exact expiry coverage. |
+| Loans | 12, 25, 28, 38 | Reconcile scheduled principal, voluntary prepayment and credit loss separately. |
+| Exposure and valuation adjustments | 14, 15, 24, 28, 35, 36 | Identify the netting set, collateral, positive exposure, negative exposure and signed funding requirement. |
+
+### Units and terminology
+
+A day-count convention determines the year fraction between two dates. A coupon accrual period, a rate observation period and the interval used to discount a payment can differ. The fixing date determines which rate is used. The payment date determines when the obligation settles.
+
+An annual rate of 4% is 0.04 in decimal units. A one-basis-point change to a decimal interest rate or CDS spread is 0.0001. A volatility percentage point is 0.01 in relative decimal volatility. Record the shock size, quote units, pricing currency and recalibration policy when comparing risks. Report separately the CVA, DVA and FVA sign conventions before aggregating adjustments.
+
+## Validation and governance
+
+The quantitative illustrations use hypothetical data. They support implementation review. Product approval, jurisdiction-specific compliance, market representativeness and performance on a live portfolio require evidence from the adopting institution. The proposed controls and monitoring procedures have not been independently approved.
+
+| Review | Proposed responsible function | Required evidence before use |
+|---|---|---|
+| Product and use | Model owner | Record the legal entity, jurisdiction, permitted portfolios, materiality, excluded trades and model version. |
+| Conceptual soundness | Independent model validation | Reconstruct payoffs from confirmations and review the valuation measure, assumptions and limitations. |
+| Price verification | Valuation control | Compare with independent quotes or a second implementation. Report bias and absolute errors by liquidity and maturity. |
+| Market sensitivities | Market risk | Reprice with several positive and negative shock sizes. Freeze contractual terms and rebuild the specified market dependencies. |
+| Numerical stability | Development and validation | Vary the discretization, path count and calibration tolerances. Distinguish sampling uncertainty from numerical error. |
+| Stress tests | Model risk | Assess missing observations, adverse rates, volatility jumps and loss of market liquidity where applicable. |
+| Decision and monitoring | Approval authority | Set acceptance thresholds before testing. Record the decision, approved restrictions, escalation route and next review date. |
+
+Preserve the market snapshot and isolate affected trades when an approved tolerance is breached. Review inputs and conventions before modifying a model. Quantify portfolio effects, escalate unresolved exceptions and restrict use until issues are resolved. Material changes to inputs, conventions or algorithms require a comparison on identical data and a new assessment of use.
+
+## Source and build
+
+The directory src/ contains the financial specification and examples in JSON. The shared LaTeX preamble and individual article sources are in latex/. The Python builder writes the individual article sources from the records. Make persistent content changes in the JSON before regenerating. Each PDF is typeset entirely by pdfLaTeX with Latin Modern text and mathematics. There is no combined PDF.
+
+A single paper can be built directly with a TeX Live installation that includes the recommended LaTeX packages, latex-extra, Latin Modern and latexmk. For example, from the repository root run
+
+~~~bash
+cd latex
+latexmk -pdf -interaction=nonstopmode -halt-on-error MDD-06-caplets-and-floorlets-black-76-model.tex
+~~~
+
+For the complete set use Python 3.12 and pdfLaTeX. The Python dependency is used to inspect and verify the resulting documents.
 
 ~~~bash
 python3 -m venv .venv
@@ -62,13 +152,21 @@ python3 tools/build.py
 python3 tools/verify.py
 ~~~
 
-El directorio src/ contiene el contenido técnico, las expresiones LaTeX y las referencias por documento. La plantilla tex/equations.tex define la composición matemática. El programa tools/build.py mantiene la guía y la maquetación. Los PDF se escriben en docs/. La comprobación compara cada página de las fichas con la del volumen, revisa enlaces internos y referencias al código y verifica la presencia de las fórmulas vectoriales.
+To regenerate only the Black and Hull–White optionlet papers, run
 
-## Evidencia del motor
+~~~bash
+python3 tools/build.py 06 32
+~~~
 
-El registro [passed.txt](evidence/passed.txt) enumera las 930 pruebas de biblioteca superadas en la revisión indicada. [references.json](evidence/references.json) relaciona cada una de las 60 pruebas citadas con su nombre completo y su línea de código. Dos pruebas por documento ilustran aspectos específicos del comportamiento. Su alcance es el descrito en cada ficha. La comprobación aritmética compara 32 resultados de los ejemplos con cálculos en Python y admite el redondeo indicado. Ambas comprobaciones son distintas de una validación independiente sobre una cartera.
+## Evidence and reproduction
 
-Para actualizar la evidencia se necesita el repositorio de Rust en la revisión indicada, limpio y ubicado en ../quantsupport o en la ruta suministrada a la opción --engine. El directorio build/ se reserva para resultados intermedios.
+The sorted test manifest contains 930 passing Rust library tests. The papers cite 75 distinct tests. One joint exposure test is relevant to both CVA and DVA. The example checker independently recalculates 39 results in 38 examples. The digital payoff example contains two results. Rounded approximations allow half a unit of the last displayed decimal plus a floating-point tolerance of 0.000000001.
+
+- [Rust test manifest](evidence/passed.txt)
+- [Pinned source files and test locations](evidence/references.json)
+- [Numerical comparison report](evidence/examples.txt)
+
+To regenerate the reference map, use a clean checkout of the exact Rust revision specified above. The example below assumes that the checkout is in the adjoining quantsupport directory.
 
 ~~~bash
 mkdir -p build
@@ -79,4 +177,4 @@ python3 tools/build.py
 python3 tools/verify.py
 ~~~
 
-Los enlaces externos remiten a archivos y líneas en la revisión exacta de GitHub. Su consulta requiere acceso al código fuente. Para documentar otra versión se deben revisar los supuestos, los ejemplos, los productos cubiertos y las referencias antes de cambiar la revisión en el generador y renovar la evidencia.
+The verification script checks the inventory and the fourteen PDF bookmarks, matches the LaTeX sources to the financial specifications, renders all pages in color to confirm that the output is monochrome, and checks each source and test hyperlink against its expected target. Before updating the pinned revision, review the inventory, conventions, assumptions, worked examples and test coverage against the new implementation.

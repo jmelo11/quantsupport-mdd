@@ -1,0 +1,93 @@
+\documentclass[12pt,a4paper]{article}
+\input{preamble}
+\newcommand{\docnumber}{MDD-37}
+\newcommand{\doctype}{Model development document}
+\newcommand{\shorttitle}{Volatility cube}
+\hypersetup{pdftitle={MDD-37 | Swaption Volatility Cube | Trilinear interpolation in quoted volatility}}
+\begin{document}
+\paperheading{Swaption Volatility Cube}{Trilinear interpolation in quoted volatility}
+\section{Purpose and intended use}
+Obtain the volatility used to price or calibrate a swaption at an expiry, underlying swap tenor and smile coordinate between quoted nodes. Identify which market quotes determine the interpolated value and how shocks propagate to that value.
+\modelsection{Economic description}
+A swaption specifies both the time until exercise and the tenor of the swap entered on exercise. At each quoted expiry and tenor, market participants quote a smile over strikes or equivalent coordinates. The cube retains the distinction between option expiry and underlying tenor.
+\modelsection{Scope of implementation}
+The implementation interpolates in three dimensions. It permits a different smile grid for each combination of expiry and tenor. It neither fits a parametric smile nor determines a price from a volatility. The receiving pricing or calibration model performs that conversion.
+\modelsection{Model assumptions}
+Quoted volatility varies linearly between adjacent points in each dimension. For a rectangular grid, up to eight nodes contribute. With irregular slices the bracketing tenors and strikes may differ, so the interpolation order is part of the specification.
+\division
+\revisionnote{\nolinkurl{InterpolatedVolatilityCube}}{32a57a7d1b445c1809a982e68e9ef58b55e3a3fe}
+\nextpage
+\supertitle{Methodology}
+\section{Mathematical specification}
+\begin{equation}
+  I_x(a,b)=\frac{x_1-x}{x_1-x_0}a+\frac{x-x_0}{x_1-x_0}b
+\end{equation}
+For distinct bracketing coordinates $x_0$ and $x_1$, interpolate the corresponding values $a$ and $b$. A request at a quoted node returns the node directly.
+\division
+\begin{equation}
+  v_{ij}=I_k(\sigma_{ij0},\sigma_{ij1}),\qquad u_i=I_U(v_{i0},v_{i1})
+\end{equation}
+Within each expiry $i$ and tenor $j$, interpolate the smile at $k$. At each expiry, combine the two bracketing tenor values to obtain $u_i$.
+\division
+\begin{equation}
+  \sigma(T,U,k)=I_T(u_0,u_1)
+\end{equation}
+The final interpolation combines the tenor-adjusted values across expiries. It acts on quoted volatility itself, without transforming it to total variance.
+\modelsection{Worked example}
+Consider a test grid with annual Black volatilities given by $\sigma=0.20+0.02T+0.01U+0.001k$. For an option expiring in nine months on a three-year swap, the strike is 3.5\%. The grid brackets all three coordinates.
+\begin{equation*}
+  \sigma=0.20+0.02(0.75)+0.01(3)+0.001(0.035)=0.245035
+\end{equation*}
+Linear interpolation reproduces the affine function exactly. The quoted volatility at the requested swaption is 24.5035\% per year.
+\division
+\par\smallskip\hrule height .35pt\vspace{5pt}
+{\footnotesize\textit{Further reading.} J. Gatheral (2006). \emph{The Volatility Surface}. Wiley.\par}
+\nextpage
+\supertitle{Implementation}
+\section{Inputs and data quality controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.204\linewidth}YY@{}}
+\toprule
+\textbf{Input} & \textbf{Definition and units} & \textbf{Proposed control} \\
+\midrule
+Option expiry & Time $T$ to the right to enter the swap, measured in years. & Confirm the reference date and distinguish expiry from the end date of the swap. \\[3pt]
+Underlying tenor & Length $U$ of the underlying swap, in years. & Verify the effective date and the contractual end date against the term sheet. \\[3pt]
+Smile coordinate & Coordinate $k$ in the convention of the cube, such as an absolute rate strike. & Check units and quotation direction. The grid does not transform strike or delta. \\[3pt]
+Volatility & Market volatility by expiry, tenor and smile coordinate. & Confirm the normal or lognormal convention and validate the quote labels. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Conventions}
+The cube uses calendar days divided by 365 for date queries. Tenor and expiry periods are converted to years. A rate strike of 3.5\% is supplied as 0.035. Outside the grid the default policy rejects the query. A flat extension must be enabled explicitly.
+\modelsection{Calculation procedure}
+\begin{enumerate}
+\item Group the quotes by expiry and underlying tenor. Validate the reference date, units and quote convention for every slice.
+\item Locate the bracketing smile coordinates independently for each relevant slice. Apply the configured policy when an axis is outside the quoted range.
+\item Interpolate in smile, tenor and expiry order. Retain the source quote labels and compare the result with a direct calculation using the selected weights.
+\end{enumerate}
+\modelsection{Sensitivities and interpretation}
+The local sensitivity to one cube quote equals its combined interpolation weight at fixed coordinates. A calibrated model can transmit this exposure through several parameters. Compare a node shock and full recalibration with the reported sensitivity, keeping the swap tenor and strike definition unchanged.
+\nextpage
+\supertitle{Model review}
+\section{Limitations and mitigating controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.355\linewidth}Y@{}}
+\toprule
+\textbf{Limitation} & \textbf{Impact and proposed control} \\
+\midrule
+Sparse slices have different boundaries & Inspect all active slices. A coordinate inside the global range can still lie outside an individual smile. \\[3pt]
+Interpolated premiums may violate static bounds & Test option value monotonicity and convexity on strike slices with consistent underlying terms. \\[3pt]
+Flat extension can mask missing quotes & Report extrapolated exposures by expiry and tenor. Obtain an independent quote before accepting a material position. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Implementation tests}
+The following tests passed on the source revision identified on page~1.
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/volatility/interpolatedvolatilitycube.rs\#L271}{cube_interpolates_interior_f64}{Reproduces an interior point of an affine volatility cube at nine months, three years and a strike of 3.5\%.}
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/volatility/interpolatedvolatilitycube.rs\#L332}{cube_reproduces_quoted_nodes_including_upper_boundaries}{Checks quoted nodes on the entire grid, including the upper boundaries.}
+\modelsection{Ongoing monitoring}
+Reproduce all input quotes after each market refresh and compare selected interior values against independently calculated weights. Flag disappearing tenor slices and review changes in extrapolated vega before using the cube for calibration.
+\modelsection{Implementation references}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/volatility/interpolatedvolatilitycube.rs}{src/volatility/interpolatedvolatilitycube.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/volatility/volatilitycube.rs}{src/volatility/volatilitycube.rs}
+\division
+\reviewnote
+\end{document}

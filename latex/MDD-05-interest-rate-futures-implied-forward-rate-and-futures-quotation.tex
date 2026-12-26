@@ -1,0 +1,100 @@
+\documentclass[12pt,a4paper]{article}
+\input{preamble}
+\newcommand{\docnumber}{MDD-05}
+\newcommand{\doctype}{Model development document}
+\newcommand{\shorttitle}{Interest rate futures}
+\hypersetup{pdftitle={MDD-05 | Interest Rate Futures | Implied forward rate and futures quotation}}
+\begin{document}
+\paperheading{Interest Rate Futures}{Implied forward rate and futures quotation}
+\section{Purpose and intended use}
+The rates desk can compare a futures quote with the rate implied by the projection curve or check that the curve reproduces its calibration quotes. The result is a price in points per contract. Sensitivities measure the change in price points per unit change in a market quote.
+\modelsection{Economic description}
+The standardized contract references an interest rate over a specified future period. Its quoted price falls when the implied rate rises. A buyer gains when the quote rises above the reference price. The monetary amount of that change depends on the number of contracts and the currency value of one price point per contract.
+\modelsection{Scope of implementation}
+The model derives a theoretical quote from the index curve using the contract’s rate convention. The calculation excludes margin balances, daily settlements and monetary profit or loss on the position. It applies no explicit convexity adjustment.
+\modelsection{Model assumptions}
+The model approximates the futures rate by the forward rate. This assumes that reinvesting daily settlements at uncertain rates has a negligible effect or that market data preparation has addressed it. The model does not reconstruct realized index observations.
+\division
+\revisionnote{\nolinkurl{RateFutures}}{32a57a7d1b445c1809a982e68e9ef58b55e3a3fe}
+\nextpage
+\supertitle{Methodology}
+\section{Mathematical specification}
+\begin{equation}
+  G=\frac{P_f(S)}{P_f(E)},\qquad \delta=\mathrm{YF}(S,E)
+\end{equation}
+$S$ and $E$ delimit the reference period. The projection factor ratio gives gross growth $G$. The contract day-count convention determines the year fraction $\delta$.
+\division
+\begin{equation}
+  F=\frac{G-1}{\delta},\qquad Q=100(1-F)
+\end{equation}
+For simple interest, $F$ annualizes the implied return. Other conventions require inversion of the applicable compound factor. The model returns the quote $Q$.
+\division
+\begin{equation}
+  r_{\mathrm{ref}}=\frac{100-Q_{\mathrm{ref}}}{100}
+\end{equation}
+The recorded quote implies a reference rate $r_{\mathrm{ref}}$ for comparison with $F$. The engine returns the full theoretical quote without subtracting the recorded price.
+\division
+\begin{equation}
+  \Delta M=s\,n\,m\,\Delta Q
+\end{equation}
+For external cash reconciliation, $n$ counts contracts, $m$ is the value per price point and $s$ is the position sign. A long position has a positive sign.
+\modelsection{Worked example}
+For a 90-day futures contract with simple interest on ACT/360, the ratio of start to end projection factors is 1.011875. The buyer holds four contracts with a multiplier of USD 2,500 per point. The previous quote was 95.20 points.
+\begin{equation*}
+  Q=100\left(1-\frac{1.011875-1}{90/360}\right)=95.25
+\end{equation*}
+The implied rate is 4.75\%. Applying the multiplier and position size to the 0.05-point increase gives a theoretical gain of USD 500 outside the pricing calculation.
+\division
+\par\smallskip\hrule height .35pt\vspace{5pt}
+{\footnotesize\textit{Further reading.} J. C. Hull (2022). \emph{Options, Futures, and Other Derivatives}, 11th ed. Pearson.\par}
+\nextpage
+\supertitle{Implementation}
+\section{Inputs and data quality controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.204\linewidth}YY@{}}
+\toprule
+\textbf{Input} & \textbf{Definition and units} & \textbf{Proposed control} \\
+\midrule
+Index and dates & Index and start and end dates of the reference period from the contract specification. & Match the expiry code to the dates and verify a positive period length. \\[3pt]
+Rate convention & Contractual day count, compounding and frequency, defaulting to the index definition. & Recalculate the contract year fraction independently of the curve day count. \\[3pt]
+Reference price & Recorded market or trade quote in price points. & Check units and reconcile the implied decimal rate with the market quote. \\[3pt]
+Index curve & Positive projection factors at both dates from the same curve. & Check the valuation date, curve horizon and consistency of calibration quotes. \\[3pt]
+Size and direction & Contract count, side and currency value per point from the exchange specification. & Verify the contract multiplier and the cash value of one tick. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Conventions}
+The curve supplies factors for the start and end of the reference period. The contract rate convention converts their ratio to an annual rate in decimal units. Quotes use a 100-point scale. A one-basis-point change in the implied rate moves the price by 0.01 points in the opposite direction.
+\modelsection{Calculation procedure}
+\begin{enumerate}
+\item Resolve the contractual reference dates and obtain the curve for the specified index. Check the rate convention and the reference quote required by the builder.
+\item Calculate the return between the two dates and annualize it under the contract convention. Convert the resulting rate to price points.
+\item Return the quote or its curve sensitivities. To compute the monetary change separately, use the reference price, position direction, contract count and multiplier.
+\end{enumerate}
+\modelsection{Sensitivities and interpretation}
+Automatic differentiation returns price points per unit of each curve quote. A one-basis-point rise in the forward rate lowers the price by 0.01 points. Sensitivity to a futures price used in calibration can be positive. Apply position size, direction, the contract multiplier and any currency conversion separately.
+\nextpage
+\supertitle{Model review}
+\section{Limitations and mitigating controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.355\linewidth}Y@{}}
+\toprule
+\textbf{Limitation} & \textbf{Impact and proposed control} \\
+\midrule
+The projection omits convexity from daily settlement. & The effect can grow with maturity and volatility. Compare with a model that incorporates the adjustment. \\[3pt]
+The model does not blend realized fixings with projections for periods already in progress. & Known observations may be omitted. Restrict use to future periods or model the realized portion separately. \\[3pt]
+The default multiplier is 2,500 currency units per point. & An incorrect multiplier distorts monetary results. Verify the exchange specification before converting price changes. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Implementation tests}
+The following tests passed on the source revision identified on page~1.
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/rates/ratefuturespricer.rs\#L288}{futures_use_the_contract_day_count_when_the_curve_day_count_varies}{Reproduces a quote of 96 points for an ACT/360 contract under two curve day counts and checks sensitivity by repricing.}
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/rates/ratefuturespricer.rs\#L393}{rate_sensitivity_ladder_matches_finite_difference}{Compares price derivatives with central differences at six flat rate levels, including zero.}
+\modelsection{Ongoing monitoring}
+Track the difference between theoretical and market prices by expiry in points and ticks. If the gap exceeds the approved tolerance, verify the contract terms and distinguish any convexity effect from errors in dates, day counts or curve construction.
+\modelsection{Implementation references}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/instruments/rates/makeratefutures.rs}{src/instruments/rates/makeratefutures.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/instruments/rates/ratefutures.rs}{src/instruments/rates/ratefutures.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/rates/ratefuturespricer.rs}{src/pricers/rates/ratefuturespricer.rs}
+\division
+\reviewnote
+\end{document}

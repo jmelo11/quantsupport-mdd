@@ -1,0 +1,100 @@
+\documentclass[12pt,a4paper]{article}
+\input{preamble}
+\newcommand{\docnumber}{MDD-25}
+\newcommand{\doctype}{Model development document}
+\newcommand{\shorttitle}{Yield curve calibration}
+\hypersetup{pdftitle={MDD-25 | Yield Curve Calibration | Multi-curve bootstrapping with Newton’s method}}
+\begin{document}
+\paperheading{Yield Curve Calibration}{Multi-curve bootstrapping with Newton’s method}
+\section{Purpose and intended use}
+The model builds curves for discounting cash flows and projecting interest rate indices. It estimates the curve factors at each maturity and their sensitivities to observed quotes. These sensitivities identify the market instruments that drive changes in value and inform hedge selection.
+\modelsection{Economic description}
+Each calibration instrument imposes a pricing condition. A deposit fixes the growth factor between two dates. A par swap has equal present values on its two legs. An FX forward links two discount curves through the spot exchange rate. Currency, contractual index and collateral terms determine which curves enter each condition.
+\modelsection{Scope of implementation}
+The model supports deposits, fixed-rate bonds, interest rate and basis swaps, cross-currency trades, interest rate futures and FX forwards. Curves built directly from market data and composite curves use separate procedures. The dependencies must permit construction without cycles.
+\modelsection{Model assumptions}
+The quotes must admit a local solution with positive factors and independent pricing equations. Projection and discount curves may differ. The interpolation method determines values between nodes. A composite curve multiplies the factors of its components.
+\division
+\revisionnote{\nolinkurl{CurveConfiguration}, \nolinkurl{MultiCurveBootstrapper}, \nolinkurl{BootstrappedCurve}}{32a57a7d1b445c1809a982e68e9ef58b55e3a3fe}
+\nextpage
+\supertitle{Methodology}
+\section{Mathematical specification}
+\begin{equation}
+  L_i=\frac{P(T_{i-1})/P(T_i)-1}{\delta_i^{\mathrm{index}}}
+\end{equation}
+With simple interest, the projection curve $P$ determines the forward rate $L_i$. Divide the return over the accrual period by the index year fraction $\delta_i^{\mathrm{index}}$.
+\division
+\begin{equation}
+  K\sum_j \alpha_j D(U_j)-\sum_i \delta_i^{\mathrm{coupon}} L_i D(V_i)=0
+\end{equation}
+For a par swap, $D$ discounts fixed and floating payments at $U_j$ and $V_i$. The fixed rate $K$ accrues over year fractions $\alpha_j$. A floating coupon's year fraction can differ from the index year fraction.
+\division
+\begin{equation}
+  F(x,q,p)=0,\qquad F_x\,\Delta x=-F,\qquad x^{+}=x+\eta\,\Delta x
+\end{equation}
+The solver fits all factors $x$ on one curve to quotes $q$, given earlier curves $p$. The residual Jacobian $F_x$ determines the Newton step $\Delta x$. The damping factor $\eta$ controls its size.
+\division
+\begin{equation}
+  F_x\frac{dx}{dq}=-\left(F_q+F_p\frac{dp}{dq}\right)
+\end{equation}
+Differentiation at the solution gives the response to the original quotes. The term $F_p\,dp/dq$ captures the effect transmitted through earlier curves.
+\modelsection{Worked example}
+A one-year par swap pays twice on each leg. Each accrual period has a year fraction of 0.5. The fixed rate is 2.5\% and the six- and twelve-month discount factors are 0.99 and 0.975. The first floating rate is 2\%. Find the second forward rate that equates the two leg values.
+\begin{equation*}
+  L_2=\frac{0.025(0.99+0.975)-0.02\cdot0.99}{0.975}\simeq0.0300769
+\end{equation*}
+The second annualized forward rate is 3.00769\%. Compounding the two simple returns gives a twelve-month projection factor of 0.975430, distinct from the payment discount factor of 0.975.
+\division
+\par\smallskip\hrule height .35pt\vspace{5pt}
+{\footnotesize\textit{Further reading.} D. Brigo and F. Mercurio (2006). \emph{Interest Rate Models---Theory and Practice}, 2nd ed. Springer.\par}
+\nextpage
+\supertitle{Implementation}
+\section{Inputs and data quality controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.204\linewidth}YY@{}}
+\toprule
+\textbf{Input} & \textbf{Definition and units} & \textbf{Proposed control} \\
+\midrule
+Quotes & Rates, bond and futures prices, yields, spreads and FX forward points. & Check dates, identifiers, units and quote side. Flag missing observations. \\[3pt]
+Instruments & Payment and fixing dates, indices, day-count conventions and maturities. & Compare generated schedules with market conventions and check for duplicate curve nodes. \\[3pt]
+Curve settings & Index, reference date, day-count convention, interpolation and extrapolation policy. & Document the range of quoted maturities and review any required extrapolation. \\[3pt]
+Discount policy & Discount curve for each leg under its currency and collateral terms. & Confirm that all required curves are available and can be built in sequence. \\[3pt]
+FX and fixings & Spot exchange rates and historical overnight fixings where required. & Reconcile currency pair direction, observation dates and holidays. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Conventions}
+The factor at the reference date is one. Interpolation uses the curve's day-count convention. Each coupon uses its contractual accrual convention. Deposits are matched to quoted rates and bonds to quoted prices or prices implied by yield. FX forwards may be quoted outright or in points.
+\modelsection{Calculation procedure}
+\begin{enumerate}
+\item Identify the quotes and order the curves by dependency. For each curve requiring calibration, assign one node per instrument and initialize each unknown factor at 0.99.
+\item Estimate the Jacobian by finite differences and solve the linear system by LU factorization. Try up to 12 step sizes. Require finite positive factors and no increase in the largest absolute residual.
+\item Require convergence within 200 iterations and a maximum absolute residual below $10^{-12}$. Retain the factors, quote identifiers and sensitivities to direct and indirect quotes.
+\end{enumerate}
+\modelsection{Sensitivities and interpretation}
+Each instrument determines the direct response of its residual to a quote. Perturbing factors or direct inputs on earlier curves estimates the indirect response. The chain rule maps both effects to the original quotes. Sign and scale depend on the quotation convention. A one-basis-point rate increase is 0.0001 in decimal units.
+\nextpage
+\supertitle{Model review}
+\section{Limitations and mitigating controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.355\linewidth}Y@{}}
+\toprule
+\textbf{Limitation} & \textbf{Impact and proposed control} \\
+\midrule
+Circular dependencies prevent sequential calibration. & Review index and collateral assignments. If the cycle reflects the economics, use a joint calibration across curves. \\[3pt]
+One absolute tolerance applies to residuals in different units. & Express each error in the original quote units and compare it with the bid–ask spread before accepting the curve. \\[3pt]
+Convergence alone cannot establish a stable Jacobian or plausible forwards. & Perturb quotes by maturity, inspect changes in slope and compare local risk with a full recalibration. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Implementation tests}
+The following tests passed on the source revision identified on page~1.
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/rates/bootstrapping/multicurvebootstrapper.rs\#L1005}{euribor_fixed_day_counts_match_independent_multicurve_cashflows}{Compares three-month EURIBOR projections with independent cash flows discounted at \texteuro{}STR under several fixed-leg day-count conventions.}
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/rates/bootstrapping/multicurvebootstrapper.rs\#L837}{exhausted_newton_rejects_curve_even_with_a_jacobian}{Confirms rejection when the Newton solver exhausts its iteration limit, even if it returns a Jacobian.}
+\modelsection{Ongoing monitoring}
+At each build, reprice the calibration instruments, record residuals in market units and examine daily changes in forward rates. Withhold the curve and dependent valuations if calibration fails or an instrument breaches its approved limit.
+\modelsection{Implementation references}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/rates/bootstrapping/multicurvebootstrapper.rs}{src/rates/bootstrapping/multicurvebootstrapper.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/rates/bootstrapping/bootstrapcalibrationinstrument.rs}{src/rates/bootstrapping/bootstrapcalibrationinstrument.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/math/solvers/vectornewton.rs}{src/math/solvers/vectornewton.rs}
+\division
+\reviewnote
+\end{document}

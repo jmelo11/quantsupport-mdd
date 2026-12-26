@@ -1,0 +1,100 @@
+\documentclass[12pt,a4paper]{article}
+\input{preamble}
+\newcommand{\docnumber}{MDD-32}
+\newcommand{\doctype}{Model development document}
+\newcommand{\shorttitle}{Hull–White optionlets}
+\hypersetup{pdftitle={MDD-32 | Caplets and Floorlets | One-factor Hull–White model}}
+\begin{document}
+\paperheading{Caplets and Floorlets}{One-factor Hull–White model}
+\section{Purpose and intended use}
+The rates desk can value a single-period interest rate hedge under a specified short-rate model. The output is the present value of the caplet or floorlet in the reporting currency and its exposure to curves and spot exchange rates at fixed model parameters.
+\modelsection{Economic description}
+The caplet buyer receives the positive excess of the fixing over the strike. The floorlet buyer receives the positive excess of the strike over the fixing. Both amounts scale with notional and the coupon accrual year fraction. The buyer receives any amount due on the contractual payment date. The seller owes the same amount.
+\modelsection{Scope of implementation}
+The model covers a European option on a simple period rate with constant mean reversion and volatility. It represents a caplet as a put and a floorlet as a call on a zero-coupon bond. The pricing routine takes both parameters as inputs and does not calibrate them.
+\modelsection{Model assumptions}
+The short rate follows a mean-reverting Gaussian process. The bond option identity assumes a single curve, simple interest, fixing at accrual start and payment at accrual end. A separate payment curve introduces a deterministic adjustment to the single-curve value.
+\division
+\revisionnote{\nolinkurl{CapletFloorlet}}{32a57a7d1b445c1809a982e68e9ef58b55e3a3fe}
+\nextpage
+\supertitle{Methodology}
+\section{Mathematical specification}
+\begin{equation}
+  g=1+\tau_iK,\qquad K_P=\frac{1}{g}
+\end{equation}
+The index year fraction $\tau_i$ and strike rate $K$ define the repayment factor $g$. Its reciprocal $K_P$ is the strike per unit of bond principal. Both factors must be positive.
+\division
+\begin{equation}
+  v_H=\frac{\sigma_r}{a}\left(1-e^{-a(S-T)}\right)\sqrt{\frac{1-e^{-2aT}}{2a}}
+\end{equation}
+$T$ is time to accrual start and $S$ time to payment. With mean reversion $a$ and short-rate volatility $\sigma_r$, $v_H$ is the standard deviation of the log forward bond price.
+\division
+\begin{equation}
+  d_1=\frac{\ln[gP(S)/P(T)]}{v_H}+\frac{v_H}{2},\qquad d_2=d_1-v_H
+\end{equation}
+$P(T)$ and $P(S)$ are projection curve factors. The log ratio compares the forward bond price with $K_P$. The formula applies for positive $v_H$.
+\division
+\begin{equation}
+  V=N\frac{\tau_c}{\tau_i}\eta\left[P(T)\Phi(-\eta d_2)-gP(S)\Phi(-\eta d_1)\right]
+\end{equation}
+For a long caplet set $\eta=1$ and for a long floorlet $\eta=-1$. The ratio of coupon to index year fractions scales the bond option value. $\Phi$ is the standard normal cumulative distribution.
+\modelsection{Worked example}
+A long USD 1,000,000 caplet fixes in one year and pays at 1.5 years. Both year fractions are 0.5. The strike is 5\%. A single curve gives factors of 0.975 and 0.95 at fixing and payment. Annual mean reversion is 0.10 and short-rate volatility is 0.01 per square root of a year.
+\begin{equation*}
+  V=10^6[0.975\,\Phi(-d_2)-1.025\cdot0.95\,\Phi(-d_1)]\approx2\,498.31
+\end{equation*}
+The bond put has $d_1\approx-0.27398$ and $d_2\approx-0.27862$. After scaling by the repayment factor and notional, the caplet is worth USD 2,498.31.
+\division
+\par\smallskip\hrule height .35pt\vspace{5pt}
+{\footnotesize\textit{Further reading.} J. Hull and A. White (1990). Pricing interest-rate-derivative securities. \emph{The Review of Financial Studies}, 3(4), 573--592.\par}
+\nextpage
+\supertitle{Implementation}
+\section{Inputs and data quality controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.204\linewidth}YY@{}}
+\toprule
+\textbf{Input} & \textbf{Definition and units} & \textbf{Proposed control} \\
+\midrule
+Contract terms & Notional in contract currency, position direction, caplet or floorlet and decimal strike. & Check the option type separately from the holder’s long or short position. \\[3pt]
+Dates and day counts & Fixing, accrual start and end, payment and the index and coupon day-count conventions. & Check the accrual fractions and any differences between fixing, accrual and payment dates. \\[3pt]
+Rates and fixings & Published historical rates and projection factors at accrual start, accrual end and payment. & Check fixing availability, positive factors and coverage through payment. \\[3pt]
+Short-rate parameters & Annual mean reversion and absolute short-rate volatility per square root of a year. & Require finite parameters, positive mean reversion and nonnegative volatility. \\[3pt]
+Discounting and FX & Discount factor at payment and any spot exchange rate required for reporting. & Verify the collateral policy and the direction of any currency conversion. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Conventions}
+A fixing on or before valuation triggers discounted intrinsic value. With historical fixings enabled the engine uses past observations and projects today’s rate. For future fixings, bond option expiry is the accrual start and bond maturity is the payment date. The index day count measures both times from valuation.
+\modelsection{Calculation procedure}
+\begin{enumerate}
+\item Discard payments before valuation. Resolve the rate and strike using the index convention. For a known fixing, a fixing due today or zero volatility, discount the intrinsic payoff.
+\item For a future fixing, compute the bond strike and total volatility. Value the put or call with the projection curve and adjust for the contractual coupon year fraction.
+\item If discounting differs, multiply by the payment discount factor divided by the projection factor at payment. Apply the trade direction, notional and any spot FX conversion once.
+\end{enumerate}
+\modelsection{Sensitivities and interpretation}
+Automatic differentiation reports the change in reporting currency per unit of each curve and FX quote. The strike, mean reversion and volatility remain fixed. Selling reverses all signs. The reported risk excludes model parameter sensitivities and any effect of recalibration. Assess those exposures by repricing with revised parameters.
+\nextpage
+\supertitle{Model review}
+\section{Limitations and mitigating controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.355\linewidth}Y@{}}
+\toprule
+\textbf{Limitation} & \textbf{Impact and proposed control} \\
+\midrule
+The bond option expires at accrual start even if the contractual fixing occurs earlier. & A fixing lag can overstate time to exercise. Quantify the effect with a model that observes the contractual fixing date. \\[3pt]
+Bond maturity follows payment even when payment lags accrual end. & A payment delay can change the implied underlying return. Check the effect against a model that discounts the delayed payoff separately. \\[3pt]
+The adjustment for a second curve holds the discount-to-projection ratio deterministic. & Stochastic basis risk is omitted. Compare with an independent multicurve price when basis volatility is material. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Implementation tests}
+The following tests passed on the source revision identified on page~1.
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/rates/closedformhullwhitecapletpricer.rs\#L212}{caplet_and_floorlet_match_scalar_hull_white_bond_options}{Compares caplet and floorlet prices with scalar Hull–White zero-coupon bond option values.}
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/rates/closedformhullwhitecapletpricer.rs\#L240}{hw_caplet_sensitivities_bump_and_reprice}{Compares a caplet’s curve sensitivity with a central difference from repricing under a flat rate perturbation.}
+\modelsection{Ongoing monitoring}
+At each parameter update, check caplet–floorlet parity for standard contracts and compare curve sensitivities with central differences. If a residual breaches the approved tolerance, review the payment convention, day counts, model parameters and discount adjustment before release.
+\modelsection{Implementation references}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/instruments/rates/capletfloorlet.rs}{src/instruments/rates/capletfloorlet.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/rates/optionlet.rs}{src/pricers/rates/optionlet.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/rates/closedformhullwhitecapletpricer.rs}{src/pricers/rates/closedformhullwhitecapletpricer.rs}
+\division
+\reviewnote
+\end{document}

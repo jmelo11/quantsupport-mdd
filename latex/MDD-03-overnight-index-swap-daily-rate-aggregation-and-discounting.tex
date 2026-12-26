@@ -1,0 +1,100 @@
+\documentclass[12pt,a4paper]{article}
+\input{preamble}
+\newcommand{\docnumber}{MDD-03}
+\newcommand{\doctype}{Model development document}
+\newcommand{\shorttitle}{Overnight index swap}
+\hypersetup{pdftitle={MDD-03 | Overnight Index Swap | Daily rate aggregation and discounting}}
+\begin{document}
+\paperheading{Overnight Index Swap}{Daily rate aggregation and discounting}
+\section{Purpose and intended use}
+The rates desk can assess the cost of hedging overnight funding at a fixed rate. The model calculates net present value in the reporting currency, the par fixed rate and the sensitivities of cash flows that still depend on market curves.
+\modelsection{Economic description}
+The fixed-rate receiver collects interest at the agreed rate and pays the accumulated return on an overnight index plus any contractual spread. The other party takes the opposite side. The notional determines interest amounts and does not change hands. The accrual period ends on the agreed date even if payment occurs several days later.
+\modelsection{Scope of implementation}
+The model supports overnight rates set in arrears, daily compounding or weighted arithmetic averaging, lookbacks, observation shifts and lockouts. It excludes early termination options and coupon caps or floors.
+\modelsection{Model assumptions}
+The projection curve represents growth in the overnight index. Historical fixings are final. For consecutive business day intervals with standard observation rules, the product of projected daily factors reduces to the ratio of the two endpoint factors.
+\division
+\revisionnote{\nolinkurl{OvernightIndexSwap}}{32a57a7d1b445c1809a982e68e9ef58b55e3a3fe}
+\nextpage
+\supertitle{Methodology}
+\section{Mathematical specification}
+\begin{equation}
+  r_k=\frac{P_f(o_k)/P_f(o'_k)-1}{\delta_k}
+\end{equation}
+For a projected rate $r_k$, divide the return from $o_k$ to $o'_k$ by the interval year fraction $\delta_k$ under the coupon day-count convention. Convert published rates to the same simple rate basis.
+\division
+\begin{equation}
+  G=\prod_k(1+r_kw_k),\qquad R=\frac{G-1}{\tau_R}
+\end{equation}
+Each weight $w_k$ covers the applicable days. The annualized compounded rate $R$ uses the accrual year fraction $\tau_R$, or the sum of weights if observations shift.
+\division
+\begin{equation}
+  C_v=N\tau_v(R+b),\qquad C_f=N\tau_f K
+\end{equation}
+Add a simple spread $b$ to $R$. For a daily compounded spread, include $b$ in each daily factor and omit the final addition. The fixed rate $K$ accrues over $\tau_f$.
+\division
+\begin{equation}
+  V=\sum_i D(T_i) C_{f,i}-\sum_j D(U_j) C_{v,j}
+\end{equation}
+Discount each outstanding coupon from its payment date. For arithmetic averaging, replace the compounded rate with the weighted sum of daily rates divided by $\tau_R$.
+\modelsection{Worked example}
+On Monday, value a USD 1,000,000 OIS running from Friday to Wednesday, with ACT/360, no spread and a 4\% fixed receipt. Friday’s 3\% fixing covers three days. Projected growth for the remaining two days is 1.0002. The payment discount factor is 0.9995.
+\begin{equation*}
+  V=999\,500\left(0.04\frac{5}{360}-1.00025\cdot1.0002+1\right)\approx105.45
+\end{equation*}
+The fixed and floating legs accrue USD 555.56 and USD 450.05, respectively. Discounting the unrounded difference gives the fixed-rate receiver USD 105.45.
+\division
+\par\smallskip\hrule height .35pt\vspace{5pt}
+{\footnotesize\textit{Further reading.} D. Brigo and F. Mercurio (2006). \emph{Interest Rate Models---Theory and Practice}, 2nd ed. Springer.\par}
+\nextpage
+\supertitle{Implementation}
+\section{Inputs and data quality controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.204\linewidth}YY@{}}
+\toprule
+\textbf{Input} & \textbf{Definition and units} & \textbf{Proposed control} \\
+\midrule
+Trade terms & Positive notional, fixed-leg direction, annual fixed rate and spread in decimals per confirmation. & Reconcile size and direction. Distinguish a simple spread from one compounded daily. \\[3pt]
+Schedules and payments & Contract dates, frequencies, day counts, and start and payment lags in business days. & Check holidays, stubs and the interval from accrual end to payment. \\[3pt]
+Observation rules & Lookback and lockout in business days, observation shift and averaging method. & Check that a fixing precedes the lockout and reconstruct weights around holidays. \\[3pt]
+Published rates & Official overnight fixings by date under the index’s annual rate convention. & Verify publication dates and coverage of all required business days. \\[3pt]
+Curves & Index projection factors and payment discount factors under the collateral policy. & Check positive factors and coverage through the last observation and payment. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Conventions}
+The index calendar defines daily intervals. A single fixing may span several calendar days. A lookback moves the observation date. An observation shift also moves its weight. A lockout repeats the last rate before the lockout. With historical fixings enabled, prior observations are used and today’s rate is projected.
+\modelsection{Calculation procedure}
+\begin{enumerate}
+\item Generate both coupon schedules without principal exchanges. Apply payment calendars and lags while retaining the contractual accrual dates and observation rules.
+\item Combine published and projected rates by interval. For standard future compounded coupons between business days with no lookback, lockout or daily spread, use the endpoint factor ratio.
+\item Calculate the equivalent rate and amount of each coupon. Discount payments due on or after valuation, sum by leg direction and convert to the reporting currency.
+\end{enumerate}
+\modelsection{Sensitivities and interpretation}
+Sensitivities are in reporting currency per unit of each quote. Realized rates carry no projection risk, but their compounded growth scales the remaining uncertain return. Higher projected rates reduce the fixed-rate receiver’s value at unchanged discount factors. Discount rate exposure remains until payment, even after the last fixing.
+\nextpage
+\supertitle{Model review}
+\section{Limitations and mitigating controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.355\linewidth}Y@{}}
+\toprule
+\textbf{Limitation} & \textbf{Impact and proposed control} \\
+\midrule
+The historical fixing rule uses observation dates without publication times. & An unpublished rate may be required. Check the publication schedule and document how to handle early valuation cutoffs. \\[3pt]
+Compounding the spread daily creates nonlinear exposure. & The direct par spread calculation rejects this case. Use a numerical root search with full repricing. \\[3pt]
+The schedule and daily observation calendars can differ. & Holidays change fixing weights. Reconstruct the daily product from the contractual calendars before use. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Implementation tests}
+The following tests passed on the source revision identified on page~1.
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/cashflows/discountedcashflowpricer.rs\#L910}{ois_context_prices_historical_and_future_observations}{Checks value and par rate for an OIS in progress using Friday’s fixing and projected rates from Monday to Wednesday.}
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/instruments/cashflows/floatingratecoupon.rs\#L196}{overnight_lookback_shift_and_lockout}{Checks weights with and without observation shift and verifies that the preceding fixing repeats over the lockout.}
+\modelsection{Ongoing monitoring}
+Before each close, reconcile cumulative growth with a daily reconstruction and count missing fixings. If a required rate is absent or growth differs by more than the approved tolerance, isolate the first discrepancy and review dates, weights and fixing sources.
+\modelsection{Implementation references}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/instruments/rates/makeovernightindexswap.rs}{src/instruments/rates/makeovernightindexswap.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/instruments/cashflows/floatingratecoupon.rs}{src/instruments/cashflows/floatingratecoupon.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/cashflows/discountedcashflowpricer.rs}{src/pricers/cashflows/discountedcashflowpricer.rs}
+\division
+\reviewnote
+\end{document}

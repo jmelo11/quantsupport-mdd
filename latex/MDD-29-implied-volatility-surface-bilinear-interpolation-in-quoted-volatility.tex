@@ -1,0 +1,93 @@
+\documentclass[12pt,a4paper]{article}
+\input{preamble}
+\newcommand{\docnumber}{MDD-29}
+\newcommand{\doctype}{Model development document}
+\newcommand{\shorttitle}{Volatility surface}
+\hypersetup{pdftitle={MDD-29 | Implied Volatility Surface | Bilinear interpolation in quoted volatility}}
+\begin{document}
+\paperheading{Implied Volatility Surface}{Bilinear interpolation in quoted volatility}
+\section{Purpose and intended use}
+Estimate implied volatility between observed expiries and smile coordinates. The result supplies an input to an option model. Interpolation weights connect a change in the interpolated volatility to the individual quotes used in valuation.
+\modelsection{Economic description}
+A surface records the quoted volatility of options on one market index across expiry dates and strikes or other smile coordinates. Each expiry can have a different set of strikes. At a requested coordinate, interpolation first forms a volatility for each adjacent expiry and then blends those results.
+\modelsection{Scope of implementation}
+The implementation interpolates the quoted volatility itself. The caller must supply a coordinate in the units of the stored grid. Any conversion from strike to delta, or from one volatility convention to another, belongs to the market data preparation process.
+\modelsection{Model assumptions}
+Between adjacent observations, quoted volatility varies linearly in the chosen coordinate. The sequence of interpolations matters for an irregular grid. Reproduction of the original quotes does not establish price convexity or monotonicity of total variance.
+\division
+\revisionnote{\nolinkurl{InterpolatedVolatilitySurface}}{32a57a7d1b445c1809a982e68e9ef58b55e3a3fe}
+\nextpage
+\supertitle{Methodology}
+\section{Mathematical specification}
+\begin{equation}
+  w(x)=\frac{x-x_0}{x_1-x_0},\qquad I_x(a,b)=(1-w)a+wb
+\end{equation}
+For adjacent coordinates $x_0<x_1$ bracketing the query, $I_x$ combines the corresponding quotes $a$ and $b$. An exact node returns its own quote.
+\division
+\begin{equation}
+  v_i(k)=I_k(\sigma_{i,0},\sigma_{i,1})
+\end{equation}
+At expiry $i$, use the adjacent smile coordinates bracketing $k$. The two strikes and resulting weights can differ across expiries.
+\division
+\begin{equation}
+  \sigma(T,k)=I_T\!\left(v_0(k),v_1(k)\right)
+\end{equation}
+Across two expiries bracketing $T$, interpolate the values already evaluated at $k$. A rectangular grid gives the usual four bilinear weights.
+\modelsection{Worked example}
+An option lies halfway between two expiries and halfway between two strikes that occur at both expiries. Annualized lognormal volatilities are 18\% and 20\% at the first expiry and 22\% and 24\% at the second.
+\begin{equation*}
+  \sigma=\tfrac14(0.18+0.20+0.22+0.24)=0.21
+\end{equation*}
+The interpolated volatility is 21\%. A one-percentage-point increase at just one of the four nodes raises this volatility by 0.25 percentage points.
+\division
+\par\smallskip\hrule height .35pt\vspace{5pt}
+{\footnotesize\textit{Further reading.} J. Gatheral (2006). \emph{The Volatility Surface}. Wiley.\par}
+\nextpage
+\supertitle{Implementation}
+\section{Inputs and data quality controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.204\linewidth}YY@{}}
+\toprule
+\textbf{Input} & \textbf{Definition and units} & \textbf{Proposed control} \\
+\midrule
+Market index & Underlying index and valuation reference date for the surface. & Match the option to its underlying reference and market cut. \\[3pt]
+Expiry & Time from the surface reference date to option expiry. & Check date coverage and the ordering of maturity coordinates. \\[3pt]
+Smile coordinate & Strike, delta or log-moneyness in the units of the quoted surface. & Check the sign, scale and definition of the coordinate before lookup. \\[3pt]
+Volatility & Normal or lognormal quote at each node, in the declared market units. & Exclude nonfinite observations. Check compatibility with the pricing model. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Conventions}
+Date-based queries use actual calendar days divided by 365. Period inputs use the period conversion to years. An absolute interest rate strike of 4\% is entered as 0.04. By default, queries outside the available grid fail. Flat extrapolation requires explicit selection.
+\modelsection{Calculation procedure}
+\begin{enumerate}
+\item Construct the grid for each index and quotation convention. Retain the identifiers of the original quotes for risk attribution.
+\item For each adjacent expiry, locate the observations around the requested coordinate. If flat extrapolation is enabled, use the appropriate endpoint outside the grid.
+\item Combine the quotes along the smile and then across expiries. Pass the resulting volatility and its quote dependencies to the option model.
+\end{enumerate}
+\modelsection{Sensitivities and interpretation}
+With fixed coordinates, the quote derivative equals the product of the interpolation weights along the path to the node. The weights sum to one. Multiply them by the option vega for quote-level exposure. A change to the query coordinate also requires assessment of how far the option moves along the smile.
+\nextpage
+\supertitle{Model review}
+\section{Limitations and mitigating controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.355\linewidth}Y@{}}
+\toprule
+\textbf{Limitation} & \textbf{Impact and proposed control} \\
+\midrule
+Static arbitrage may arise between nodes & Check convexity of call prices in strike and the term structure of total variance at comparable coordinates. \\[3pt]
+Flat extrapolation concentrates risk & Identify positions outside the liquid range and compare with an alternative extrapolation rule. \\[3pt]
+Different strikes across expiries & Review the neighboring points used at each expiry and record rejected or extrapolated queries. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Implementation tests}
+The following tests passed on the source revision identified on page~1.
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/volatility/interpolatedvolatilitysurface.rs\#L253}{recorded_midpoint_assigns_equal_risk_to_all_four_quotes}{Checks that each of the four surrounding quotes receives one quarter of the sensitivity at the midpoint.}
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/volatility/interpolatedvolatilitysurface.rs\#L336}{prepared_surface_rejects_sparse_gaps_and_applies_flat_policy_per_smile}{Checks the rejection of gaps and the application of flat extrapolation to each smile individually.}
+\modelsection{Ongoing monitoring}
+At each daily build, reproduce the quoted nodes, measure the share of valuations requiring extrapolation and test prices for static arbitrage. If a smile loses representative quotes, withhold the surface and obtain an alternative source.
+\modelsection{Implementation references}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/volatility/interpolatedvolatilitysurface.rs}{src/volatility/interpolatedvolatilitysurface.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/volatility/volatilitysurface.rs}{src/volatility/volatilitysurface.rs}
+\division
+\reviewnote
+\end{document}

@@ -1,0 +1,72 @@
+% QuantSupport | Technical model papers | pdfLaTeX
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[english]{babel}
+\usepackage[protrusion=true,expansion=true]{microtype}
+\usepackage{amsmath,amssymb,mathtools,bm}
+\usepackage[a4paper,top=26mm,bottom=25mm,left=26mm,right=26mm,headheight=15pt,headsep=13pt,footskip=30pt]{geometry}
+\usepackage{array,booktabs,tabularx,ragged2e,enumitem}
+\usepackage{fancyhdr,titlesec}
+\usepackage[unicode,hidelinks,bookmarksnumbered,pdfdisplaydoctitle]{hyperref}
+\usepackage{xurl}
+\urlstyle{tt}
+\hypersetup{pdfauthor={QuantSupport},pdflang={en-US},pdfsubject={Model development and implementation review}}
+\pdfinfoomitdate=1
+\pdftrailerid{}
+\pdfsuppressptexinfo=15
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3.5pt}
+\setlength{\emergencystretch}{1.2em}
+\setlength{\abovedisplayskip}{8pt}
+\setlength{\belowdisplayskip}{8pt}
+\setlength{\abovedisplayshortskip}{6pt}
+\setlength{\belowdisplayshortskip}{6pt}
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection}{.68em}{}
+\titlespacing*{\section}{0pt}{11pt}{4pt}
+\setlist[enumerate]{leftmargin=1.75em,topsep=2pt,itemsep=3pt,parsep=0pt,label=\arabic*.}
+\newcolumntype{Y}{>{\RaggedRight\arraybackslash}X}
+\newcolumntype{P}[1]{>{\RaggedRight\arraybackslash}p{#1}}
+\newcommand{\toplabel}[1]{{\normalfont\small\textls[90]{\textsc{#1}}}}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\toplabel{QuantSupport}}
+\fancyhead[R]{\small\itshape \shorttitle\quad\textnormal{\textbar}\quad\docnumber}
+\fancyfoot[L]{\small\itshape Draft for independent validation}
+\fancyfoot[R]{\small \thepage}
+\renewcommand{\headrulewidth}{.35pt}
+\fancypagestyle{first}{%
+    \fancyhead[R]{\toplabel{\doctype}\quad\small\docnumber}%
+}
+\newcommand{\paperheading}[2]{%
+    \thispagestyle{first}
+    \vspace*{5mm}
+    \begin{center}
+    {\LARGE\bfseries #1\par}
+    \vspace{4pt}
+    {\large\itshape #2\par}
+    \vspace{6pt}
+    {\small\textsc{Version 0.2}\enspace$\cdot$\enspace 26 December 2026\par}
+    \end{center}
+    \vspace{2pt}
+}
+\newcommand{\division}{\par\vspace{4pt plus 1fil}}
+\newcommand{\nextpage}{\par\vspace{1pt plus 0.9fil}\newpage}
+\newcommand{\supertitle}[1]{\toplabel{#1}\par\vspace{1pt}}
+\newcommand{\modelsection}[1]{\division\section{#1}}
+\newcommand{\modeltable}{%
+    \small\setlength{\tabcolsep}{6pt}\renewcommand{\arraystretch}{1.15}%
+    \setlength{\extrarowheight}{1pt}}
+\newcommand{\verifiedcase}[3]{\par\smallskip\noindent\href{#1}{\footnotesize\nolinkurl{#2}}\par
+    \vspace{-2pt}#3\par}
+\newcommand{\codefile}[2]{\noindent\href{#1}{\footnotesize\nolinkurl{#2}}\par}
+\newcommand{\revisionnote}[2]{%
+    \par\smallskip\hrule height .35pt\vspace{5pt}
+    {\small\textit{Implementation.} #1\par}
+    {\small\textit{Source revision.}\enspace\href{https://github.com/jmelo11/quantsupport/tree/#2}{\footnotesize\texttt{#2}}\par}
+}
+\newcommand{\reviewnote}{%
+    \par\smallskip\hrule height .35pt\vspace{5pt}
+    {\footnotesize\textit{Review status.} The cited tests check implementation behavior at the stated revision.
+    The proposed controls, independent validation and approval for use remain the responsibility of the adopting institution.\par}
+}

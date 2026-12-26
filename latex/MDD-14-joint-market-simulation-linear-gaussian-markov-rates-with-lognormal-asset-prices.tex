@@ -1,0 +1,100 @@
+\documentclass[12pt,a4paper]{article}
+\input{preamble}
+\newcommand{\docnumber}{MDD-14}
+\newcommand{\doctype}{Model development document}
+\newcommand{\shorttitle}{LGM market model}
+\hypersetup{pdftitle={MDD-14 | Joint Market Simulation | Linear Gaussian Markov rates with lognormal asset prices}}
+\begin{document}
+\paperheading{Joint Market Simulation}{Linear Gaussian Markov rates with lognormal asset prices}
+\section{Purpose and intended use}
+Risk managers use the linear Gaussian Markov (LGM) model to simulate rates and exchange rates jointly and revalue cash flows at future dates. Each path supplies discount factors, forward rates, spot prices, and numeraires for exposure calculations.
+\modelsection{Economic description}
+All trades share a domestic currency. At each observation date, the model supplies the market data needed to value outstanding payments. The domestic curve defines the numeraire. Foreign rate factors and exchange rates evolve under the same pricing measure so that foreign payments can be converted consistently.
+\modelsection{Scope of implementation}
+The joint model supports rates, currencies, and equities with continuous dividend yields. The high-level XVA configuration includes rates and currencies. Derived curves can share a primary curve’s factor. Paths under the pricing measure do not represent real-world forecasts.
+\modelsection{Model assumptions}
+Each currency has one Gaussian rate factor with constant mean reversion and deterministic volatility. The domestic state has zero drift under the domestic numeraire measure. The change of measure adjusts foreign drift. FX and equity prices follow lognormal dynamics with constant volatility and stochastic rates.
+\division
+\revisionnote{\nolinkurl{LgmMarketModel}, \nolinkurl{LgmRateModel}, \nolinkurl{LgmFxModel}, \nolinkurl{LgmEquityModel}}{32a57a7d1b445c1809a982e68e9ef58b55e3a3fe}
+\nextpage
+\supertitle{Methodology}
+\section{Mathematical specification}
+\begin{equation}
+  H(t)=\frac{1-e^{-\lambda t}}{\lambda},\quad \alpha(t)=\sigma(t)e^{\lambda t},\quad \zeta(t)=\int_0^t\alpha(u)^2\,du
+\end{equation}
+The loading $H(t)$ depends on mean reversion $\lambda$ and tends to $t$ as $\lambda$ tends to zero. The instantaneous factor volatility is $\alpha$. Its cumulative variance $\zeta$ is integrated over volatility intervals.
+\division
+\begin{equation}
+  \Delta z_i=\gamma_i\Delta t+\alpha_i\sqrt{\Delta t}\,(LZ)_i,\qquad LL^\top=\rho
+\end{equation}
+$Z$ contains independent standard normal draws and $L$ is a Cholesky factor of the correlation matrix. Rate states start at zero and evolve by Euler steps. Domestic drift is zero.
+\division
+\begin{equation}
+  \gamma_i=\alpha_i(\rho_{id}\alpha_d H_d-\alpha_i H_i-\rho_{iX}\sigma_X)
+\end{equation}
+Foreign drift for currency $i$ reflects covariation with the domestic factor $d$ and the exchange rate $X$. Log FX increments include the rate differential, a covariance adjustment, and a variance correction.
+\division
+\begin{equation}
+  P(t,T)=\frac{P(0,T)}{P(0,t)}\exp\left[-(H_T-H_t)z_t-\frac{H_T^2-H_t^2}{2}\zeta_t\right]
+\end{equation}
+The conditional discount factor for maturity $T$ depends on the state at $t$ and the currency’s initial curve. At inception it reproduces the initial discount factor. Ratios of factors determine forward rates.
+\modelsection{Worked example}
+Initial domestic discount factors at one and two years are 0.98 and 0.96. Mean reversion is zero and absolute rate volatility is 0.01 per square root of a year. At year one, the state is 0.01 and cumulative variance is 0.0001. Calculate the discount factor to year two.
+\begin{equation*}
+  P(1,2)=\frac{0.96}{0.98}\,e^{-0.01-3\cdot0.0001/2}\simeq0.969699
+\end{equation*}
+At year one, a payment of 100 at the end of year two is worth 96.97. The positive state lowers its value relative to the forward value of 97.96 implied by the initial curve.
+\division
+\par\smallskip\hrule height .35pt\vspace{5pt}
+{\footnotesize\textit{Further reading.} P. Glasserman (2004). \emph{Monte Carlo Methods in Financial Engineering}. Springer.\par}
+\nextpage
+\supertitle{Implementation}
+\section{Inputs and data quality controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.204\linewidth}YY@{}}
+\toprule
+\textbf{Input} & \textbf{Definition and units} & \textbf{Proposed control} \\
+\midrule
+Initial curves & Discount factors by date, currency, and index derived from market data. & Align reference dates and day-count conventions. Confirm which curves share a factor. \\[3pt]
+Rate parameters & Mean reversion per year and absolute rate volatility per square root of a year, supplied or calibrated. & Review the fit to option prices and distinguish normal from lognormal volatility. \\[3pt]
+Prices and volatilities & Spot exchange rates and equity prices, annualized lognormal volatilities, and dividend yields. & Check positive spot prices, currency pair direction, and volatility units. \\[3pt]
+Correlations & Brownian increment correlation matrix or individual domestic rate and FX correlations. & Verify factor order, symmetry, unit diagonal, and positive semidefiniteness. \\[3pt]
+Simulation & Dates, day-count convention, path count, and seed for the scrambled Sobol sequence. & Cover all observation dates and use complete antithetic pairs. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Conventions}
+Time is measured in years from the reference date under the simulation day-count convention. FX quotes give domestic currency units per unit of foreign currency. The matrix lists the domestic rate first, foreign rates by currency code, FX rates in the same order, and equities by name.
+\modelsection{Calculation procedure}
+\begin{enumerate}
+\item Load curves and parameters. For calibration, hold mean reversion fixed, fit a Hull–White volatility to each instrument, and transfer the resulting schedule to the LGM model.
+\item Apply Owen scrambling to the Sobol sequence and generate normal draws with the Box–Muller transform. Use opposite innovations within each antithetic pair and apply correlation loadings.
+\item Advance rate factors by Euler steps and spot prices in logarithms. Reconstruct discount factors and forward rates and perform the requested currency conversions at each date.
+\end{enumerate}
+\modelsection{Sensitivities and interpretation}
+XVA sensitivities measure changes in adjustments with respect to curves, FX spot rates, and FX volatilities at fixed correlations and random draws. A higher Gaussian factor lowers the price of a zero-coupon bond maturing later. Portfolio sensitivity also depends on trade direction, currency, and payment dates.
+\nextpage
+\supertitle{Model review}
+\section{Limitations and mitigating controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.355\linewidth}Y@{}}
+\toprule
+\textbf{Limitation} & \textbf{Impact and proposed control} \\
+\midrule
+One factor per currency restricts independent changes in slope and curvature. & Compare the response to level, slope, and curvature shocks with a multifactor model. \\[3pt]
+Volatilities are fitted separately and combined into a piecewise schedule. & The schedule may miss individual targets. Reprice the options with the final parameters and examine residuals. \\[3pt]
+Without a full matrix, each FX innovation combines the domestic factor with an independent residual. & The implied correlation between FX innovations equals the product of their loadings. Compare simulated and target correlations. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Implementation tests}
+The following tests passed on the source revision identified on page~1.
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/models/lgm/lgmcomponents.rs\#L916}{piecewise_zeta_sums_segment_variances}{Compares integrated variance with the analytical sum over two volatility intervals and checks diffusion after the change.}
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/xva/engine.rs\#L1659}{xva_configuration_correlates_domestic_rate_and_fx_draws}{Rejects an undefined correlation and checks a target correlation of 0.6 across 8,192 paths with a tolerance of 0.03.}
+\modelsection{Ongoing monitoring}
+For each configuration and maturity, compare the mean bond price divided by the numeraire with its initial normalized value. Measure dispersion across seeds and finer grids. If bias persists above the approved limit, review drifts, correlations, and discretization.
+\modelsection{Implementation references}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/models/lgm/lgmcomponents.rs}{src/models/lgm/lgmcomponents.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/models/lgm/lgmmarketmodel.rs}{src/models/lgm/lgmmarketmodel.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/xva/engine.rs}{src/xva/engine.rs}
+\division
+\reviewnote
+\end{document}

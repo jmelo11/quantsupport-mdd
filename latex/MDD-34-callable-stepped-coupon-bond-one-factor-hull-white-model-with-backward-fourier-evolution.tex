@@ -1,0 +1,100 @@
+\documentclass[12pt,a4paper]{article}
+\input{preamble}
+\newcommand{\docnumber}{MDD-34}
+\newcommand{\doctype}{Model development document}
+\newcommand{\shorttitle}{Callable bond \textperiodcentered{} Fourier}
+\hypersetup{pdftitle={MDD-34 | Callable Stepped-Coupon Bond | One-factor Hull–White model with backward Fourier evolution}}
+\begin{document}
+\paperheading{Callable Stepped-Coupon Bond}{One-factor Hull–White model with backward Fourier evolution}
+\section{Purpose and intended use}
+The desk can value the issuer’s call option and infer an option-adjusted spread (OAS) from a market price. Fourier evolution computes conditional expectations over a grid of interest rate states. It provides a separate numerical method for checking the trinomial valuation under the same rate model.
+\modelsection{Economic description}
+The holder receives scheduled coupons and principal until the issuer calls the bond or the bond matures. A call replaces future payments with the contractual price applied to remaining principal. Payments due through exercise remain payable. Exercise can occur on stated dates or within specified windows.
+\modelsection{Scope of implementation}
+The method covers one-factor Hull–White dynamics, stepped fixed or floating coupons, partial repayments, and issuer calls. The engine resolves coupon amounts before backward induction. It reports price and sensitivities but does not calculate yield to maturity or modified duration for this product.
+\modelsection{Model assumptions}
+The short rate is the sum of a Gaussian factor and a deterministic shift fitted to the discount curve. The issuer minimizes the holder’s value. The state grid is finite and periodic for the Fourier calculation. Approximation error depends on both its width and the spacing between points.
+\division
+\revisionnote{\nolinkurl{SteppedCouponBond}, \nolinkurl{SteppedCouponBondTrade}, \nolinkurl{BackwardFourierEvolutionBondPricer}}{32a57a7d1b445c1809a982e68e9ef58b55e3a3fe}
+\nextpage
+\supertitle{Methodology}
+\section{Mathematical specification}
+\begin{equation}
+  x_{j+1}=e^{-a\Delta t}x_j+\sqrt{v_j}Z,\quad Z\sim\mathcal N(0,1)
+\end{equation}
+Over a step of length $\Delta t$, the state decays at speed $a$. The innovation has variance $v_j$ obtained by integrating the squared volatility with the mean-reversion weight. $Z$ is standard normal.
+\division
+\begin{equation}
+  \widehat G_j(\omega_k)=\widehat V_{j+1}(\omega_k)\exp(-v_j\omega_k^2/2)
+\end{equation}
+The Fourier transform of next-step values is multiplied by the Gaussian characteristic function at each angular frequency $\omega_k$. The inverse transform yields the smoothed values $G_j$.
+\division
+\begin{equation}
+  C_j(x)=F_j+e^{-(x+\phi_j+s)\Delta t}G_j(e^{-a\Delta t}x)
+\end{equation}
+Interpolate $G_j$ at the conditional mean. Discount at the short rate $x+\phi_j$ plus OAS $s$ and add the current contractual payment $F_j$.
+\division
+\begin{equation}
+  V_j(x)=\min\{C_j(x),E_j\}
+\end{equation}
+At an eligible state the holder receives the lower of continuation value and total call proceeds $E_j$. Otherwise the continuation value applies.
+\modelsection{Worked example}
+One step before maturity, a EUR 2 coupon is due and the final EUR 100 payment is identical in all states. Only the zero Fourier frequency contributes, so the Gaussian multiplier leaves that payment unchanged. The step discount factor including OAS is 0.98. The call costs EUR 101 plus the coupon.
+\begin{equation*}
+  V_j=2+\min\{0.98\cdot100,101\}=100
+\end{equation*}
+Continuation costs EUR 100 including the coupon. Exercise would cost EUR 103, so the issuer leaves the bond outstanding. This calculation isolates the constant component of the Fourier transform.
+\division
+\par\smallskip\hrule height .35pt\vspace{5pt}
+{\footnotesize\textit{Further reading.} J. Hull and A. White (1990). Pricing interest-rate-derivative securities. \emph{The Review of Financial Studies}, 3(4), 573--592.\par}
+\nextpage
+\supertitle{Implementation}
+\section{Inputs and data quality controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.204\linewidth}YY@{}}
+\toprule
+\textbf{Input} & \textbf{Definition and units} & \textbf{Proposed control} \\
+\midrule
+Bond schedule & Coupon terms, principal schedule, fixing history, and call dates, windows, and prices. & Reconcile outstanding principal and payments due on each exercise date. \\[3pt]
+Market curves & Discount factors and index projection curves at the valuation date. & Require positive discount factors and consistent reference dates and currencies. \\[3pt]
+Rate dynamics & Annual mean reversion and a constant or piecewise schedule of absolute rate volatilities. & Check units, interval boundaries, and option repricing under the complete schedule. \\[3pt]
+Numerical grids & Steps per year, step limit, state point count, and domain width in standard deviations. & Require a positive width and a power of two with at least eight state points. \\[3pt]
+Valuation input & Clean price, dirty price, or annual OAS as a decimal. & Check accrued interest, quotation units, position direction, and spread scale. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Conventions}
+Settlement coincides with valuation. Time steps are uniform. Discrete calls retain contractual priority relative to principal payments, and windows apply at eligible grid dates. The state grid is centered on zero. Its width reflects the largest state variance and includes a minimum allowance for transition uncertainty.
+\modelsection{Calculation procedure}
+\begin{enumerate}
+\item Map coupons, repayments, and call events to the time grid. Compute transition variances, set the state domain, and fit deterministic shifts to the initial curve.
+\item Initialize terminal values with the final payment. At each earlier step, apply the Fourier transform, Gaussian multiplier, inverse transform, interpolation, discounting, and call decision.
+\item Interpolate at the initial state of zero. For a price quote, solve by bisection for the OAS that matches the dirty amount. Apply position direction and currency conversion.
+\end{enumerate}
+\modelsection{Sensitivities and interpretation}
+Automatic differentiation follows the selected call decision. The OAS is an independent input and remains fixed for curve risk. Multiply its sensitivity by 0.0001 to estimate the change per basis point. Test price and sensitivity convergence separately, particularly near exercise boundaries.
+\nextpage
+\supertitle{Model review}
+\section{Limitations and mitigating controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.355\linewidth}Y@{}}
+\toprule
+\textbf{Limitation} & \textbf{Impact and proposed control} \\
+\midrule
+A periodic extension connects values at opposite ends of the state grid. & Tail values can distort interior expectations. Widen the domain while preserving spacing and compare prices. \\[3pt]
+A call creates a change in slope that a coarse grid may not resolve. & Increase the state point count and compare prices and spread sensitivities around the exercise boundary. \\[3pt]
+Short call windows can fall between time steps. & Check the represented exercise dates and refine the time grid independently of the state grid. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Implementation tests}
+The following tests passed on the source revision identified on page~1.
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/fixedincome/backwardfourierevolutionbondpricer.rs\#L372}{backward_fourier_zero_coupon_matches_hull_white_bond_option_formula}{Compares a callable zero-coupon bond with the analytical Hull–White bond option benchmark and requires absolute error below 0.10.}
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/fixedincome/backwardfourierevolutionbondpricer.rs\#L384}{backward_fourier_oas_sensitivity_is_in_common_table}{Compares the reported OAS sensitivity with a central difference around an OAS of 50 basis points.}
+\modelsection{Ongoing monitoring}
+At each model change, vary time resolution, state spacing, and domain width independently. Compare prices and OAS sensitivities with a refined tree under identical inputs. If discrepancies exceed approved tolerances, investigate exercise dates and boundary effects before publication.
+\modelsection{Implementation references}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/fixedincome/backwardfourierevolutionbondpricer.rs}{src/pricers/fixedincome/backwardfourierevolutionbondpricer.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/fixedincome/bondevents.rs}{src/pricers/fixedincome/bondevents.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/core/pricerconfiguration.rs}{src/core/pricerconfiguration.rs}
+\division
+\reviewnote
+\end{document}

@@ -1,0 +1,108 @@
+[
+  {
+    "id": "38",
+    "title": "Amortizing Loan",
+    "family": "Credit and lending",
+    "engine": "Refinancing-sensitive conditional prepayment rates",
+    "types": [
+      "Loan",
+      "LoanPricer",
+      "PrepaymentModelConfiguration",
+      "PrepaymentModelState"
+    ],
+    "purpose": "The model estimates how a borrower's incentive to refinance changes the timing and value of loan receipts. It projects unscheduled principal payments, the resulting reduction in future interest and the lender's exposure to changes in the refinancing benchmark.",
+    "contract": "The borrower pays interest on the opening balance and repays principal on the contractual schedule. At each payment date the borrower may also repay some or all of the remaining balance. Earlier repayment accelerates principal receipts and reduces the balance earning interest in later periods.",
+    "scope": "The calculation covers fixed and floating coupons with a separately configured refinancing index. It can include default and recovery. Present value includes only receipts after the valuation date. The model projects expected payments across borrowers and does not forecast an individual borrower's exercise decision.",
+    "inputs": [
+      [
+        "Loan terms",
+        "Principal, currency, coupon or spread, repayment schedule and reset dates.",
+        "Reconcile the opening balance and scheduled principal to the loan records."
+      ],
+      [
+        "Benchmark",
+        "Refinancing index, tenor, fixings and projection curve.",
+        "Check historical coverage from origination and the relevance of the index to the borrower."
+      ],
+      [
+        "Prepayment",
+        "Base and maximum annual conditional prepayment rates (CPR) and incentive multiplier.",
+        "Require $0\\le c_0\\le c_{\\max}\\le 1$ and a finite nonnegative multiplier."
+      ],
+      [
+        "Credit",
+        "Optional borrower survival curve and recovery fraction.",
+        "Verify nonincreasing survival probabilities and consistency with borrower seniority."
+      ],
+      [
+        "Discounting",
+        "Discount policy for the loan currency and any FX conversion rate.",
+        "Confirm curve coverage and the exchange rate direction."
+      ]
+    ],
+    "conventions": "The benchmark is observed at the start of each accrual period using the index tenor and quotation convention. Both rates are annual decimals. For prepayment, the year fraction $h_i$ is $1/12$ for exactly one calendar month and ACT/365 otherwise. Coupon interest uses its own day-count convention.",
+    "assumptions": "Only a positive excess of the contractual coupon over the benchmark increases the annual CPR. The response is linear up to a cap. Scheduled principal is paid before any prepayment. The projection combines credit survival and the fraction remaining after prior prepayments multiplicatively.",
+    "math": [
+      [
+        "c_i=\\min\\{c_{\\max},\\,c_0+\\beta\\max(r_i-b_i,0)\\}",
+        "The annual CPR $c_i$ starts at $c_0$. The multiplier $\\beta$ scales the positive difference between coupon $r_i$ and benchmark $b_i$, subject to the cap $c_{\\max}$."
+      ],
+      [
+        "p_i=1-(1-c_i)^{h_i},\\qquad Q_i=Q_{i-1}(1-p_i),\\quad Q_0=1",
+        "The interval probability $p_i$ applies to the remaining balance. The factor $Q_i$ tracks the fraction retained after prepayments from origination through period $i$."
+      ],
+      [
+        "E_i=Q_{i-1}S_i\\max(B_i-A_i,0)\\,p_i",
+        "Expected additional principal $E_i$ depends on contractual opening balance $B_i$, scheduled principal $A_i$ and credit survival $S_i$ to payment, conditional on survival at valuation."
+      ],
+      [
+        "V_t=\\sum_{T_i>t}\\frac{D(T_i)}{D(t)}\\left[C_i+E_i+Q_{i-1}R B_i(S_{i-1}-S_i)\\right]",
+        "The lender discounts expected scheduled interest and principal $C_i$, prepayments and recoveries at each payment date $T_i$. Recovery applies fraction $R$ to the opening balance on default. Without a credit curve, $S_i=1$."
+      ]
+    ],
+    "steps": [
+      "Reconstruct the schedule from origination. Resolve historical fixings and projected rates, recalculating level installments at contractual resets where required.",
+      "Deduct scheduled principal. If a balance remains, observe the refinancing benchmark, calculate the interval probability and update the fraction retained.",
+      "Discount future scheduled receipts, prepayments and recoveries. Apply the position sign and currency conversion. Report the three receipt categories separately."
+    ],
+    "risk": "Holding the coupon fixed, a lower benchmark increases CPR only when the incentive is positive and the cap has not been reached. Automatic differentiation captures the effect on future balances and receipts. A shared curve can also move the coupon. Check both shock directions near the incentive threshold and the cap.",
+    "example": {
+      "setup": "A loan opens its first month at USD $100\\,000$ with USD $1\\,000$ of scheduled principal. The coupon is 6% and the benchmark is 4%. With a base CPR of 2%, multiplier of 4 and cap of 40%, the annual CPR is $0.02+4(0.06-0.04)=0.10$. Assume no default.",
+      "eq": "E_1=99\\,000\\left(1-0.90^{1/12}\\right)\\approx865.42",
+      "reading": "The lender expects USD 865.42 of extra principal before discounting. After both principal payments, USD $98\\,134.58$ remains outstanding on average."
+    },
+    "limits": [
+      [
+        "The index omits replacement-loan spreads, fees and transaction costs.",
+        "The model can overstate refinancing incentives. Compare index movements with actual borrower offers and closing costs."
+      ],
+      [
+        "The CPR rule omits loan age, seasonality and borrower selection.",
+        "Estimate the parameters by cohort and test them on a separate period covering different rate environments."
+      ],
+      [
+        "The model reconstructs prior prepayments from origination.",
+        "Projected balances can diverge from loan servicing records. Reconcile principal receipts before using the projected exposure."
+      ]
+    ],
+    "checks": [
+      [
+        "src/models/prepaymentmodelconfiguration.rs",
+        "refinancing_incentive_increases_prepayment_and_caps_at_one",
+        "Checks that a positive incentive raises prepayment above the base rate. Separately verifies full prepayment for a constant CPR of 100%."
+      ],
+      [
+        "src/pricers/fixedincome/loanpricer.rs",
+        "discount_forward_credit_and_refinancing_risk_match_bumps",
+        "Compares sensitivities with central differences for discounting, credit and the curve shared by the floating coupon and refinancing benchmark."
+      ]
+    ],
+    "monitor": "Each month, compare actual and projected prepayments as a share of eligible balances by cohort and incentive range. Track cumulative bias and the effect on present value. If errors breach the approved range, review the benchmark and reestimate the parameters before reuse.",
+    "source": [
+      "src/models/prepaymentmodelconfiguration.rs",
+      "src/models/prepaymentmodelstate.rs",
+      "src/pricers/fixedincome/loanpricer.rs"
+    ],
+    "running_title": "Loan · Refinancing"
+  }
+]

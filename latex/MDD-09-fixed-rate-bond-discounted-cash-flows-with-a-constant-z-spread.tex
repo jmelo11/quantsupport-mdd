@@ -1,0 +1,100 @@
+\documentclass[12pt,a4paper]{article}
+\input{preamble}
+\newcommand{\docnumber}{MDD-09}
+\newcommand{\doctype}{Model development document}
+\newcommand{\shorttitle}{Fixed-rate bond}
+\hypersetup{pdftitle={MDD-09 | Fixed-Rate Bond | Discounted cash flows with a constant Z-spread}}
+\begin{document}
+\paperheading{Fixed-Rate Bond}{Discounted cash flows with a constant Z-spread}
+\section{Purpose and intended use}
+The fixed income desk can convert a quoted price into a position value or infer the Z-spread over a specified curve. Risk managers can separate spread and curve sensitivities and assess how a change in yield to maturity affects the bond price.
+\modelsection{Economic description}
+The holder receives interest on outstanding principal and scheduled principal repayments. The buyer acquires the cash flows due after settlement. For a clean price quote, the buyer also pays accrued interest for the current coupon period. The price is quoted per specified amount of face value. The position value reflects the direction of the trade.
+\modelsection{Scope of implementation}
+The model covers noncallable fixed-rate bonds quoted at a clean price, dirty price, or Z-spread. It calculates cash flows, accrued interest, present value, yield to maturity, and modified duration. It does not separate the credit and liquidity components of the spread.
+\modelsection{Model assumptions}
+The model treats payments as certain and applies one continuous spread across maturities. With positive future cash flows, price decreases as the spread rises. Yield to maturity is the single rate that reproduces the dirty settlement amount under the bond’s yield convention.
+\division
+\revisionnote{\nolinkurl{FixedRateBond}, \nolinkurl{FixedRateBondTrade}, \nolinkurl{BondPricer}}{32a57a7d1b445c1809a982e68e9ef58b55e3a3fe}
+\nextpage
+\supertitle{Methodology}
+\section{Mathematical specification}
+\begin{equation}
+  F_i=N_i\,c\,\delta_i+A_i
+\end{equation}
+Each cash flow $F_i$ combines principal repayment $A_i$ and interest on opening principal $N_i$ at annual rate $c$ over the contractual year fraction $\delta_i$.
+\division
+\begin{equation}
+  M_s=p_{\mathrm{clean}}\frac{N_s}{U}+I_s
+\end{equation}
+The dirty settlement amount uses outstanding principal $N_s$, quotation unit $U$, and accrued interest $I_s$ in currency units. A dirty price already includes accrued interest.
+\division
+\begin{equation}
+  V_t(z)=\sum_{T_i>s}F_i\frac{D(T_i)}{D(t)}e^{-z\,\tau(t,T_i)}
+\end{equation}
+The ratio of discount factors $D$ and the Z-spread $z$ discount each payment over year fraction $\tau(t,T_i)$. Solve $V_s(z)=M_s$ at settlement, then value the same payments at the valuation date $t$.
+\division
+\begin{equation}
+  P(y)=\sum_i F_i\,d_y(s,T_i),\qquad D_{\mathrm{mod}}=-\frac{P'(y)}{P(y)}
+\end{equation}
+Yield $y$ discounts the remaining payments to the settlement amount using factors $d_y$. Modified duration measures the proportional price decline per unit increase in yield.
+\modelsection{Worked example}
+An investor buys a USD 100 face-value bond that settles today with no accrued interest and a single payment in exactly one year. The annual coupon rate is 5\%, the continuously compounded zero rate is 3\%, and the Z-spread is 100 basis points.
+\begin{equation*}
+  V_0=(100+5)e^{-(0.03+0.01)}\simeq100.8829
+\end{equation*}
+The final USD 105 payment has a present value of USD 100.88. The bond trades above par. Clean and dirty prices coincide because accrued interest is zero.
+\division
+\par\smallskip\hrule height .35pt\vspace{5pt}
+{\footnotesize\textit{Further reading.} B. Tuckman and A. Serrat (2011). \emph{Fixed Income Securities}, 3rd ed. Wiley.\par}
+\nextpage
+\supertitle{Implementation}
+\section{Inputs and data quality controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.204\linewidth}YY@{}}
+\toprule
+\textbf{Input} & \textbf{Definition and units} & \textbf{Proposed control} \\
+\midrule
+Position & Trade confirmation, face amount in the bond currency, and long or short position. & Reconcile face amount to total principal repayments and verify the position sign. \\[3pt]
+Coupon and schedule & Annual rate as a decimal, day-count convention, payment frequency, and dates in the prospectus. & Recalculate stub periods and check business day adjustments. \\[3pt]
+Market quote & Clean or dirty price per $U$ of outstanding principal, or annual Z-spread as a decimal. & Verify price type, timestamp, source, and scale. Confirm whether $U$ equals 100. \\[3pt]
+Discount curve & Discount factors from the curve selected by the trade’s discounting policy. & Verify currency, maturity coverage, positive factors, and reference date. \\[3pt]
+Settlement & Agreed date of delivery and payment. The default is the valuation date. & Reject dates before valuation and reconcile coupon entitlement at settlement. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Conventions}
+Coupons accrue simple interest under the contractual day-count convention. Yield follows the bond’s compounding convention and frequency. The continuously compounded Z-spread uses the trade’s spread day-count convention, then the curve’s convention if unspecified, and finally ACT/365 if neither is available. Currency conversion applies to the position value.
+\modelsection{Calculation procedure}
+\begin{enumerate}
+\item Build the coupon and principal schedule. Retain only payments strictly after settlement and verify that outstanding principal is positive.
+\item For a price quote, calculate the dirty settlement amount, bracket the root, and solve for the Z-spread by bisection. Apply a quoted spread directly.
+\item Discount the remaining payments to the valuation date. Apply the position sign and convert to the reporting currency. If requested, solve for yield and differentiate price with respect to yield.
+\end{enumerate}
+\modelsection{Sensitivities and interpretation}
+Automatic differentiation treats the inferred Z-spread as an independent input. Curve sensitivities hold that spread fixed. For a long position with positive receipts, the spread sensitivity is negative. Multiplying it by 0.0001 approximates the change in value for a one-basis-point spread increase. Modified duration measures sensitivity to yield.
+\nextpage
+\supertitle{Model review}
+\section{Limitations and mitigating controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.355\linewidth}Y@{}}
+\toprule
+\textbf{Limitation} & \textbf{Impact and proposed control} \\
+\midrule
+The model excludes all payments due on the settlement date. & Different coupon entitlement rules affect price. Check the ex-coupon period and exclude unsupported terms before valuation. \\[3pt]
+Bisection assumes a decreasing price function and a root within the admissible range. & Check cash flow signs and compounding limits. Withhold the result if the root cannot be bracketed. \\[3pt]
+The constant spread combines several risk premiums. & Avoid inferring a default probability from it. Compare spreads by maturity with those of similar liquid bonds. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Implementation tests}
+The following tests passed on the source revision identified on page~1.
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/fixedincome/bondpricer.rs\#L1373}{z_spread_price_anchor_round_trip_duration_and_risk}{Recovers the Z-spread from the dirty price and compares the spread sensitivity with a central difference.}
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/fixedincome/bondpricer.rs\#L1097}{fixed_bond_face_scales_cash_amounts_and_risk_once}{Doubling face amount doubles value, accrued interest, and sensitivities while leaving yield and duration unchanged.}
+\modelsection{Ongoing monitoring}
+At each close, reconstruct the dirty price from the implied Z-spread and measure the difference per 100 of face value. If it exceeds the approved tolerance for the security, withhold publication and review the settlement cutoff, accrued interest, curve, and units.
+\modelsection{Implementation references}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/fixedincome/bondpricer.rs}{src/pricers/fixedincome/bondpricer.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/fixedincome/bondanalytics.rs}{src/pricers/fixedincome/bondanalytics.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/instruments/cashflows/fixedratecoupon.rs}{src/instruments/cashflows/fixedratecoupon.rs}
+\division
+\reviewnote
+\end{document}

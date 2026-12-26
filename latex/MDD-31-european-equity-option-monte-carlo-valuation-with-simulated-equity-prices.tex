@@ -1,0 +1,96 @@
+\documentclass[12pt,a4paper]{article}
+\input{preamble}
+\newcommand{\docnumber}{MDD-31}
+\newcommand{\doctype}{Model development document}
+\newcommand{\shorttitle}{Equity option \textperiodcentered{} Monte Carlo}
+\hypersetup{pdftitle={MDD-31 | European Equity Option | Monte Carlo valuation with simulated equity prices}}
+\begin{document}
+\paperheading{European Equity Option}{Monte Carlo valuation with simulated equity prices}
+\section{Purpose and intended use}
+The model estimates the value of a European equity option from simulated terminal prices. Reusing the same paths permits consistent comparisons across contracts on one underlying. An analytical Black price provides a benchmark when the carry, strike, total variance and discounting agree.
+\modelsection{Economic description}
+At expiration a call holder receives the excess of the share price or index level over the strike, floored at zero. A put holder receives the shortfall below the strike, floored at zero. The writer owes the holder's payoff. The position size scales the number of underlying units.
+\modelsection{Scope of implementation}
+The pricer uses equally weighted stored observations at one expiration date. It covers European calls and puts. It excludes early exercise, barriers and other path-dependent payoffs. The simulation builder generates the paths separately from the valuation.
+\modelsection{Model assumptions}
+The builder uses geometric Brownian motion with deterministic financing, a constant dividend yield and volatility that may vary over time. The estimator assumes equally likely paths under a measure consistent with payment discounting. A single term structure cannot reproduce a full strike smile.
+\division
+\revisionnote{\nolinkurl{EquityEuropeanOption}}{32a57a7d1b445c1809a982e68e9ef58b55e3a3fe}
+\nextpage
+\supertitle{Methodology}
+\section{Mathematical specification}
+\begin{equation}
+  Y_0=S_0,\quad Y_i=Y_{i-1}\exp\!\left[\left(-q-\tfrac12\sigma_i^2\right)\Delta t_i+\sigma_i\sqrt{\Delta t_i}\,Z_i\right]
+\end{equation}
+Starting at spot $S_0$, the builder first evolves a process with zero financing rate. Each step uses dividend yield $q$, end-of-step volatility $\sigma_i$, year fraction $\Delta t_i$ and a standard normal draw $Z_i$.
+\division
+\begin{equation}
+  S_i=\frac{Y_i}{P_r(t_i)},\qquad \mathbb{E}[S_i]=\frac{S_0 e^{-qt_i}}{P_r(t_i)}
+\end{equation}
+Dividing each simulated level by the financing discount factor $P_r(t_i)$ at its own grid date restores the forward carry. The expected level is the model forward.
+\division
+\begin{equation}
+  \widehat V=sXN D\,\frac{1}{M}\sum_{p=1}^{M}\max\{\eta(S_T^p-K),0\}
+\end{equation}
+Each of $M$ paths supplies a terminal price $S_T^p$ for the common strike $K$. Set $\eta=+1$ for a call and $-1$ for a put. Apply discount factor $D$, quantity $N$, FX rate $X$ and position sign $s$, positive for a holder and negative for a writer.
+\modelsection{Worked example}
+A one-year call covers 10 shares at a strike of USD 50. The payment discount factor is 0.96. Four terminal prices of USD 37, 42, 58 and 63 give payoffs of USD 0, 0, 8 and 13 per share.
+\begin{equation*}
+  \widehat V=9.6\,\frac{8+13}{4}=50.40
+\end{equation*}
+The estimated value is USD 50.40. With a forward of USD 50 and Black volatility of 30\%, the analytical value is USD 57.23. Four observations illustrate averaging and cannot establish convergence.
+\division
+\par\smallskip\hrule height .35pt\vspace{5pt}
+{\footnotesize\textit{Further reading.} P. Glasserman (2004). \emph{Monte Carlo Methods in Financial Engineering}. Springer.\par}
+\nextpage
+\supertitle{Implementation}
+\section{Inputs and data quality controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.204\linewidth}YY@{}}
+\toprule
+\textbf{Input} & \textbf{Definition and units} & \textbf{Proposed control} \\
+\midrule
+Option terms & Underlying, currency, call or put, expiration, strike, quantity and position side. & Match the underlying and expiry to the stored simulation. Verify units and the contract multiplier. \\[3pt]
+Spot and carry & Reference-date spot, financing curve and continuous dividend yield. & Reconcile the implied forward. An omitted yield means zero dividends. \\[3pt]
+Volatility & Fixed lognormal volatility or a term structure from Black quotes at absolute strikes. & Check annualized decimal units, expiry coverage and nonnegative forward variances. \\[3pt]
+Simulation & Horizon, frequency, day-count convention, path count and random seed. & Require increasing dates, exact expiry coverage and a nonempty sample. Retain the seed for replication. \\[3pt]
+Discounting and FX & Payment discount factor and spot exchange rate to the reporting currency. & Verify collateral terms and consistency with the simulated pricing measure. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Conventions}
+The simulation uses its own day-count convention to measure year fractions from the market reference date. The generated grid starts strictly after that date. An at-the-money strike equals the sample mean at expiration. A relative strike adds a fixed price offset to that mean. All paths use one strike. After expiration the value is zero.
+\modelsection{Calculation procedure}
+\begin{enumerate}
+\item Build the time grid. Use fixed volatility or derive piecewise constant forward volatilities from successive Black total variances. Generate seeded normal draws and store the financed price paths.
+\item Locate the exact expiration without interpolation. Reject a missing date, an empty sample or a path missing its terminal observation. Resolve the common strike and average the individual payoffs.
+\item Discount the mean on the collateral curve or, absent a discount policy, on the financing curve. Apply the position size, direction and currency conversion once.
+\end{enumerate}
+\modelsection{Sensitivities and interpretation}
+The pricer treats stored prices as constants. Reported sensitivities cover payment discounting and FX only. They exclude spot delta $\Delta$, vega and any effect of recalibration on paths. To measure these exposures, regenerate paths under each market shock with common random numbers and a fixed contractual strike.
+\nextpage
+\supertitle{Model review}
+\section{Limitations and mitigating controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.355\linewidth}Y@{}}
+\toprule
+\textbf{Limitation} & \textbf{Impact and proposed control} \\
+\midrule
+The grid must include expiration exactly. & Add the date and regenerate the paths if it is absent. A newly generated grid cannot cover same-day expiration. \\[3pt]
+The sample mean and any strike based on it vary with the seed. & Use a fixed absolute strike for a booked trade. Estimate sampling error separately across independent runs. \\[3pt]
+Step-end volatility can miss a change within a time step. & Align the grid with volatility changes. Compare total variance and the terminal mean with the inputs to the Black benchmark. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Implementation tests}
+The following tests passed on the source revision identified on page~1.
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/equity/blackmceuropeanoptionpricer.rs\#L355}{stored_paths_require_exact_expiry_and_signed_payoff}{Checks value and risk for both position sides, rejection of an off-grid expiration and zero value after expiration.}
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/equity/blackmceuropeanoptionpricer.rs\#L429}{mc_price_converges_to_black_closed_form}{Checks that a seeded simulation of $50\,000$ paths prices a call within 2\% of its Black benchmark and reports discount curve exposure.}
+\modelsection{Ongoing monitoring}
+For a fixed strike, compare the sample mean with the implied forward and the estimated price with Black under matching assumptions. Estimate the standard error of the discounted payoff externally. If the discrepancy exceeds the approved statistical band, increase the sample and review carry and variance.
+\modelsection{Implementation references}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/instruments/equity/equityeuropeanoption.rs}{src/instruments/equity/equityeuropeanoption.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/equity/blackmceuropeanoptionpricer.rs}{src/pricers/equity/blackmceuropeanoptionpricer.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/simulations/simulationbuilder.rs}{src/simulations/simulationbuilder.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/models/brownianmotion/brownianmotionmodel.rs}{src/models/brownianmotion/brownianmotionmodel.rs}
+\division
+\reviewnote
+\end{document}

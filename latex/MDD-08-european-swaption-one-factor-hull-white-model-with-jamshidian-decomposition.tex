@@ -1,0 +1,100 @@
+\documentclass[12pt,a4paper]{article}
+\input{preamble}
+\newcommand{\docnumber}{MDD-08}
+\newcommand{\doctype}{Model development document}
+\newcommand{\shorttitle}{Hull–White swaption}
+\hypersetup{pdftitle={MDD-08 | European Swaption | One-factor Hull–White model with Jamshidian decomposition}}
+\begin{document}
+\paperheading{European Swaption}{One-factor Hull–White model with Jamshidian decomposition}
+\section{Purpose and intended use}
+The derivatives desk can estimate the cost of securing the right to a fixed rate for future borrowing or investment. The model calculates the premium in the reporting currency, risk by curve and, with calibrated parameters, sensitivity to the volatility quotes used in calibration.
+\modelsection{Economic description}
+The holder decides on one exercise date whether to enter a swap at the strike rate. A payer swaption gives the right to pay fixed and receive floating. A receiver swaption gives the opposite right. Upon exercise, the seller must take the other side. The option expiry precedes the final payment of the underlying swap.
+\modelsection{Scope of implementation}
+The model covers a European option on a standard single-currency, constant-notional swap starting at exercise. Replication uses the fixed coupons and a final unit of principal. Multiple exercise dates and cash settlement based on a market annuity are outside scope.
+\modelsection{Model assumptions}
+The short rate follows a Gaussian process with constant mean reversion and deterministic volatility. Positive payment weights make the coupon bond price decrease with the short rate. This monotonicity yields the unique exercise threshold required by Jamshidian decomposition.
+\division
+\revisionnote{\nolinkurl{EuropeanSwaption}}{32a57a7d1b445c1809a982e68e9ef58b55e3a3fe}
+\nextpage
+\supertitle{Methodology}
+\section{Mathematical specification}
+\begin{equation}
+  u_T=\int_0^T \sigma^2(t)e^{-2a(T-t)}\,dt,\qquad B_i=\frac{1-e^{-a(T_i-T)}}{a}
+\end{equation}
+Short-rate variance $u_T$ at expiry $T$ integrates all volatility intervals with mean reversion $a$. The standard deviation of the log forward price of bond $i$ is $B_i\sqrt{u_T}$.
+\division
+\begin{equation}
+  P_i(r)=A_i e^{-B_i r},\qquad c_i=K\tau_i+\mathbf{1}_{i=n}
+\end{equation}
+The bond price at exercise depends on short rate $r$. The coefficient $A_i$ reflects the initial curve and variance. Each weight includes simple interest $K\tau_i$. The last also includes principal.
+\division
+\begin{equation}
+  \sum_i c_iP_i(r^*)=1,\qquad X_i=P_i(r^*)
+\end{equation}
+At the critical rate $r^*$, the coupon bond is worth one unit at exercise. Each zero-coupon bond price at that threshold becomes the strike $X_i$ of a separate bond option.
+\division
+\begin{equation}
+  V=sN\sum_i c_i\,\mathcal{O}_i(X_i)
+\end{equation}
+Under a single curve, a payer swaption is a weighted sum of bond puts and a receiver swaption a sum of calls. Notional $N$ and the long or short sign $s$ scale the value.
+\modelsection{Worked example}
+A long EUR 1,000,000 payer swaption covers a one-year swap with one payment, a year fraction of one and a 4\% strike. The single curve gives discount factors of 0.9672 at expiry and 0.93 at payment. The standard deviation of the log forward bond price is 0.01.
+\begin{equation*}
+  V=967\,200\left[2\Phi(0.005)-1\right]\approx3\,858.55
+\end{equation*}
+EUR 1.04 at payment and EUR 1 at exercise have equal present values. The corresponding bond put gives the payer swaption a premium of EUR 3,858.55.
+\division
+\par\smallskip\hrule height .35pt\vspace{5pt}
+{\footnotesize\textit{Further reading.} F. Jamshidian (1989). An exact bond option formula. \emph{The Journal of Finance}, 44(1), 205--209.\par}
+\nextpage
+\supertitle{Implementation}
+\section{Inputs and data quality controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.204\linewidth}YY@{}}
+\toprule
+\textbf{Input} & \textbf{Definition and units} & \textbf{Proposed control} \\
+\midrule
+Trade terms & Payer or receiver, long or short position, contract currency notional and decimal strike. & Distinguish option ownership from the direction of the underlying fixed leg. \\[3pt]
+Underlying schedule & Expiry, swap start, maturity, payment dates and fixed-leg day count from the confirmation. & Verify start at exercise, subsequent payment dates and constant notional. \\[3pt]
+Curves and FX & Projection and discount factors through the final payment and spot FX for reporting. & Reconcile reference dates, horizons and the day-count conventions of curves and model. \\[3pt]
+Model parameters & Positive annual mean reversion and constant or piecewise short-rate volatility per square root year. & Check finite values, ordered intervals and sensitivity to mean reversion. \\[3pt]
+Calibration data & Normal or lognormal volatility quotes from a caplet surface or swaption cube. & Check scale, selected tenor and conversion to prices under Bachelier or Black as applicable. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Conventions}
+Model time starts on the projection curve reference date. The calibration day count takes precedence, followed by the projection curve and index conventions. Fixed coupons retain their own accrual day counts. The engine rejects expiry before the reference date and uses intrinsic value on the exercise date.
+\modelsection{Calculation procedure}
+\begin{enumerate}
+\item Use fixed parameters or fit a constant volatility to each calibration instrument and build a piecewise schedule. Integrate variance to expiry and check pricing residuals under the final schedule.
+\item Construct the bond coefficients, bracket the critical rate and solve by bisection. Differentiate the exercise equation implicitly to capture the sensitivity of the root.
+\item Price each bond option. For separate discounting, apply the payment-date ratio of discount to projection factors. Sum with weights, then apply notional, position sign and currency conversion.
+\end{enumerate}
+\modelsection{Sensitivities and interpretation}
+Derivatives measure curve, FX and volatility exposure in reporting currency per unit of each quote. Selling reverses the sign. Calibration risk includes the response of interval volatilities to option quotes. It excludes changes in those parameters due to curve moves or changes in strikes derived from the curve.
+\nextpage
+\supertitle{Model review}
+\section{Limitations and mitigating controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.355\linewidth}Y@{}}
+\toprule
+\textbf{Limitation} & \textbf{Impact and proposed control} \\
+\midrule
+Independent fits by expiry can leave residuals under the combined schedule. & Reprice the instruments using the final variance and review the calibration basket if errors are material. \\[3pt]
+The two-curve adjustment is deterministic and does not model changes in the basis. & Volatile basis spreads can distort the price. Compare with an independent multicurve valuation. \\[3pt]
+Negative coupons or a deferred swap start can invalidate the single-threshold replication. & Restrict use to standard swaps. Check monotonicity and refer exceptions to a suitable alternative method. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Implementation tests}
+The following tests passed on the source revision identified on page~1.
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/rates/closedformhullwhiteswaptionpricer.rs\#L1087}{receiver_payer_parity_holds}{Checks receiver minus payer value against the coupon bond less the present value of one unit at exercise.}
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/rates/closedformhullwhiteswaptionpricer.rs\#L867}{calibration_quote_sensitivities_match_bump_and_recalibrate}{Checks surface and cube quote sensitivities against central differences after recalibration.}
+\modelsection{Ongoing monitoring}
+By expiry, track final schedule pricing errors and differences between reported sensitivities and full recalibration. If an approved tolerance is breached or the solver cannot bracket the root, withhold the result and review the calibration basket, curve and underlying terms.
+\modelsection{Implementation references}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/instruments/rates/makeeuropeanswaption.rs}{src/instruments/rates/makeeuropeanswaption.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/pricers/rates/closedformhullwhiteswaptionpricer.rs}{src/pricers/rates/closedformhullwhiteswaptionpricer.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/models/hullwhite/hullwhitecalibration.rs}{src/models/hullwhite/hullwhitecalibration.rs}
+\division
+\reviewnote
+\end{document}

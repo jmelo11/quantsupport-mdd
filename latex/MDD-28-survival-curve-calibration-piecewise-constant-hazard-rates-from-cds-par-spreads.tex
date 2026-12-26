@@ -1,0 +1,93 @@
+\documentclass[12pt,a4paper]{article}
+\input{preamble}
+\newcommand{\docnumber}{MDD-28}
+\newcommand{\doctype}{Model development document}
+\newcommand{\shorttitle}{Survival curve calibration}
+\hypersetup{pdftitle={MDD-28 | Survival Curve Calibration | Piecewise constant hazard rates from CDS par spreads}}
+\begin{document}
+\paperheading{Survival Curve Calibration}{Piecewise constant hazard rates from CDS par spreads}
+\section{Purpose and intended use}
+Infer risk-neutral survival probabilities from the par spreads of credit default swaps (CDS) on a reference entity. The probabilities support credit protection valuation and counterparty loss estimates. They should not be interpreted as historical default frequencies.
+\modelsection{Economic description}
+At each maturity, the protection buyer pays a running spread until a credit event or maturity. Protection compensates the loss given default. The bootstrap adjusts the hazard rate in the last interval so that the premium leg and protection leg have the same present value per unit of notional.
+\modelsection{Scope of implementation}
+The inputs are par spreads without upfront payments, a fixed recovery assumption and an existing discount curve. Hazard rates are constant between successive CDS maturities during calibration. The published curve stores survival probabilities at the pillar dates.
+\modelsection{Model assumptions}
+Default intensity is deterministic by interval and recovery is constant. The premium accrued upon default is approximated by half a period. The method excludes dynamic dependence between default, interest rates and recovery.
+\division
+\revisionnote{\nolinkurl{CreditCurveBootstrapper}, \nolinkurl{CreditCurveConfiguration}}{32a57a7d1b445c1809a982e68e9ef58b55e3a3fe}
+\nextpage
+\supertitle{Methodology}
+\section{Mathematical specification}
+\begin{equation}
+  S(t)=\exp\left(-\int_0^t\lambda(u)\,du\right),\qquad p_i=S(t_{i-1})-S(t_i)
+\end{equation}
+The annual hazard $\lambda$ determines survival $S$ from the reference date. The difference $p_i$ gives the unconditional probability of default in interval $i$.
+\division
+\begin{equation}
+  A=\sum_i D_i\,\alpha_i\left(S(t_i)+\tfrac12 p_i\right)
+\end{equation}
+The risky annuity $A$ is the value of one unit of annual premium. The accrual fraction $\alpha_i$ is weighted by survival plus half the interval default probability.
+\division
+\begin{equation}
+  g_j(\lambda_j)=s_j A_j-(1-R)\sum_{i:\,t_i\le T_j}D_i p_i=0
+\end{equation}
+For spread $s_j$ at maturity $T_j$, fix all earlier hazards and solve for $\lambda_j$. Each $D_i$ discounts to the end of payment interval $i$.
+\modelsection{Worked example}
+Consider a single annual premium period with accrual fraction one, a par spread of 1.2\% and recovery of 40\%. Initial survival is one. Both legs use the same discount factor, which cancels from the par equation.
+\begin{equation*}
+  S(1)=\frac{0.60-0.012/2}{0.60+0.012/2}\simeq0.980198
+\end{equation*}
+The implied one-year default probability is approximately 1.9802\%. The result reflects the half-period convention for accrued premium on default.
+\division
+\par\smallskip\hrule height .35pt\vspace{5pt}
+{\footnotesize\textit{Further reading.} D. O'Kane (2008). \emph{Modelling Single-name and Multi-name Credit Derivatives}. Wiley.\par}
+\nextpage
+\supertitle{Implementation}
+\section{Inputs and data quality controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.204\linewidth}YY@{}}
+\toprule
+\textbf{Input} & \textbf{Definition and units} & \textbf{Proposed control} \\
+\midrule
+CDS quotes & Annual par spreads $s_j$ by entity and maturity in decimal units. & Reject duplicate maturities and investigate zero or negative spreads. \\[3pt]
+Recovery & Fraction $R$ of principal recovered after default. & Reconcile debt seniority and check the range from zero to one. \\[3pt]
+Premium schedule & A common payment frequency and a day-count convention for each CDS quote. & Rebuild individual schedules and document default settings. \\[3pt]
+Discounting & Discount factors for both premium and protection payments. & Verify currency, market cut and maturity coverage. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Conventions}
+Curve time determines survival intervals. Premium accrual uses the convention on each quote or the curve convention if omitted. The defaults are ACT/360, quarterly premiums and log-linear interpolation of survival probabilities. Both legs discount to each period end.
+\modelsection{Calculation procedure}
+\begin{enumerate}
+\item Order the instruments by maturity, reject duplicate pillars and construct the premium schedule of each CDS from the common reference date.
+\item Use bisection on $[10^{-12},20]$ for at most 200 iterations. Apply the lower bound for a nonpositive spread. Reject nonconvergence.
+\item Compute node survivals and their implicit derivatives. Log-linear interpolation preserves piecewise constant hazards. If another rule is selected, check repricing at intermediate coupon dates.
+\end{enumerate}
+\modelsection{Sensitivities and interpretation}
+Survival sensitivities to CDS par spreads reflect sequential recalibration at fixed discount factors. A one-basis-point shock equals $10^{-4}$ in decimal units. When the lower bound on intensity binds, the local response is constrained. Assess one-sided perturbations near the boundary.
+\nextpage
+\supertitle{Model review}
+\section{Limitations and mitigating controls}
+\begingroup\modeltable
+\begin{tabularx}{\linewidth}{@{}P{0.355\linewidth}Y@{}}
+\toprule
+\textbf{Limitation} & \textbf{Impact and proposed control} \\
+\midrule
+Recovery is fixed before calibration & Higher recovery requires more default risk for the same spread. Repeat calibration under alternative recovery assumptions. \\[3pt]
+Bounds constrain fitted hazards & Record active constraints. Investigate quotes for which no admissible root exists. \\[3pt]
+Accrued premium is approximate & Compare with integration over default dates, particularly for distressed reference entities. \\[3pt]
+\bottomrule
+\end{tabularx}\par\endgroup
+\modelsection{Implementation tests}
+The following tests passed on the source revision identified on page~1.
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/rates/bootstrapping/creditcurvebootstrapper.rs\#L680}{individual_cds_quote_day_counts_reprice_at_par}{Verifies par repricing when individual CDS premium conventions differ.}
+\verifiedcase{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/rates/bootstrapping/creditcurvebootstrapper.rs\#L930}{ad_survival_quote_jacobian_matches_central_rebootstrap_bumps}{Checks the survival probability Jacobian against central spread shocks followed by recalibration.}
+\modelsection{Ongoing monitoring}
+At every build, record spread residuals, survival monotonicity and distance to the hazard bounds. Withhold curves with probabilities outside the admissible range or repricing errors beyond the approved tolerance.
+\modelsection{Implementation references}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/rates/bootstrapping/creditcurvebootstrapper.rs}{src/rates/bootstrapping/creditcurvebootstrapper.rs}
+\codefile{https://github.com/jmelo11/quantsupport/blob/32a57a7d1b445c1809a982e68e9ef58b55e3a3fe/src/rates/bootstrapping/creditcurveconfiguration.rs}{src/rates/bootstrapping/creditcurveconfiguration.rs}
+\division
+\reviewnote
+\end{document}
