@@ -10,10 +10,10 @@ import sys
 from results import BASELINE, GROUPS, RUN
 
 from evidence import BASE, ROOT, SHA
+from standard import SECTIONS, expand_sections, verify_outline, verify_tables
 
 SRC = ROOT / "src/hullwhite"
 DATA = ROOT / "evidence/hullwhite"
-SECTIONS = (ROOT / "src/standard/sections.txt").read_text().splitlines()
 MATH = (SRC / "subsections.txt").read_text().splitlines()
 CI = json.loads((DATA / "github-actions.json").read_text())
 META = json.loads((DATA / "run.json").read_text())
@@ -74,53 +74,6 @@ def inventory_csv():
             }
         )
     return stream.getvalue()
-
-
-def number(value, digits):
-    if value == "NA":
-        return "NA"
-    value = float(value)
-    if value == 0:
-        return "$0$"
-    if abs(value) < 1e-4 or (digits <= 3 and abs(value) < 1e-2):
-        mantissa, power = f"{value:.{digits - 1}e}".split("e")
-        mantissa = mantissa.rstrip("0").rstrip(".")
-        return (
-            "$"
-            + ("" if mantissa == "1" else mantissa + r"\!\times\!")
-            + r"10^{"
-            + str(int(power))
-            + "}$"
-        )
-    return "$" + f"{value:.{digits}g}" + "$"
-
-
-def fields(row):
-    return [
-        number(row[key], n)
-        for key, n in [
-            ("reference", 9),
-            ("observed", 9),
-            ("absolute_error", 3),
-            ("relative_error", 3),
-            ("limit", 3),
-        ]
-    ]
-
-
-def result_table(keys):
-    lines = [
-        r"\par\begingroup\footnotesize\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1.19}",
-        r"\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrl@{}}",
-        r"\toprule ID & Reference & Observed & Abs. error & Rel. error & Limit & Status \\ \midrule",
-    ]
-    for key in keys.split():
-        row = ROWS[key]
-        status = row["result"]
-        if status == "FAIL":
-            status = r"\textbf{FAIL}"
-        lines.append(" & ".join([key, *fields(row), status]) + r" \\")
-    return "\n".join([*lines, r"\bottomrule\end{tabular*}\par\endgroup"])
 
 
 def check_evidence():
@@ -189,19 +142,7 @@ def document():
         "\n".join(path.read_text().rstrip() for path in sorted(SRC.glob("*.tex")))
         + "\n"
     )
-    assert re.findall(r"\\Sec\{(\d+)\}", body) == list(map(str, range(1, 48)))
-    assert re.findall(r"\\Sub\{(\d+)\}", body) == list(map(str, range(1, 17)))
-    keys = " ".join(re.findall(r"\\Results\{([^}]+)\}", body)).split()
-    assert sorted(keys) == sorted(ROWS)
-    body = re.sub(
-        r"\\Sec\{(\d+)\}",
-        lambda m: r"\section{" + SECTIONS[int(m[1]) - 1] + r"}\label{sec:" + m[1] + "}",
-        body,
-    )
-    body = re.sub(
-        r"\\Sub\{(\d+)\}", lambda m: r"\subsection{" + MATH[int(m[1]) - 1] + "}", body
-    )
-    body = re.sub(r"\\Results\{([^}]+)\}", lambda m: result_table(m[1]), body)
+    body = expand_sections(body, MATH, ROWS)
     body = body.replace("@tests@", test_map())
     body = re.sub(
         r"\\Source\{(rust|python)\}\{([^}]+)\}\{(\d+)\}\{([^}]+)\}", source_link, body
@@ -240,13 +181,7 @@ def document():
 
 
 def check_outline(pdf):
-    titles = [(level, title) for level, title, _ in pdf.get_toc()]
-    expected = [(1, f"{n} {name}") for n, name in enumerate(SECTIONS, 1)]
-    expected[9:9] = [(2, f"9.{n} {name}") for n, name in enumerate(MATH, 1)]
-    assert len(pdf) <= 30 and titles == expected, (
-        len(pdf),
-        [x for x in titles if x not in expected],
-    )
+    verify_outline(pdf, MATH)
 
 
 def verify(pdf, check_page):
@@ -255,13 +190,7 @@ def verify(pdf, check_page):
     assert pdf.metadata["producer"].startswith("pdfTeX")
     for page in pdf:
         check_page(page, internal=True)
-    text = re.sub(r"\s+", "", "".join(page.get_text() for page in pdf)).replace(
-        "−", "-"
-    )
-    for key, row in ROWS.items():
-        values = "".join(fields(row)).replace(r"\!\times\!", "×")
-        values = re.sub(r"[\${}^]", "", values)
-        assert text.count(key + values + row["result"]) == 1, (key, values)
+    text = verify_tables(pdf, ROWS)
     uris = {item["uri"] for page in pdf for item in page.get_links() if "uri" in item}
     for job in [CI["rust"], CI["python"]]:
         assert job["job_url"] in uris and job["html_url"] in uris

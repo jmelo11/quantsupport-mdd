@@ -1,0 +1,51 @@
+\sheet{VII\quad References}{Scope of guidance and supporting methods}
+\Sec{42}
+The Basel Committee's \href{https://www.bis.org/bcbs/publ/d368.htm}{\emph{Interest rate risk in the banking book}} (April 2016) and \href{https://www.bis.org/bcbs/publ/d578.htm}{\emph{Recalibration of shocks for interest rate risk in the banking book}} (July 2024) provide international supervisory context. A bank must determine the jurisdiction, entity scope, effective date and domestic implementation applicable to its business.
+
+No jurisdiction or regulated entity is specified for the synthetic bank. EUR denomination alone does not determine the rulebook. The 100 bp scenarios, chosen customer production, budget and tenor limits are management illustrations. A regulatory assessment would need the applicable balance-sheet assumptions, prescribed shocks, reporting perimeter, horizons and an economic-value analysis alongside earnings.
+
+\Sec{43}
+\begin{enumerate}
+\item D. Brigo and F. Mercurio (2006). \emph{Interest Rate Models---Theory and Practice}, 2nd edition, Springer. Gaussian term structures, measures and the relationship between state variables and conditional bond prices.
+\item P. Glasserman (2004). \emph{Monte Carlo Methods in Financial Engineering}, Springer. Coupled simulations, variance reduction and numerical estimation of sensitivities.
+\item A. B. Owen (1997). \href{https://doi.org/10.1137/S0036142994277468}{Monte Carlo variance of scrambled net quadrature}. \emph{SIAM Journal on Numerical Analysis}, 34(5), 1884--1910. Randomized nets and uncertainty across independent randomizations.
+\item M. Giles and P. Glasserman (2006). Smoking adjoints. \emph{Risk}, 19(1), 88--92. Reverse accumulation for many inputs and a scalar objective.
+\end{enumerate}
+
+\lead{Primary implementation references.} The specific conventions in this paper follow the reviewed source. The \Source{rust}{src/models/lgm/lgmcomponents.rs}{260}{state functions}, \Source{rust}{src/models/lgm/bondpricing.rs}{48}{bond formula}, \Source{rust}{src/models/lgm/lgmmarketmodel.rs}{1006}{time step} and \Source{rust}{src/math/random/sobol.rs}{21}{normal draws} define the rate experiment. The \Source{rust}{src/alm/reporting/niidistribution.rs}{124}{distribution}, \Source{rust}{src/alm/simulation.rs}{417}{sensitivity objective} and \Source{python}{examples/alm/stochastic_alm.py}{246}{business-unit conversions} define the measures used in the decision.
+
+\lead{Independent arithmetic.} The \File{validation/alm/benchmarks.py}{reference procedures} use standard arithmetic and a normal inverse distribution for the formulas below. They access the native package only when obtaining observations. The \File{validation/alm/suites.py}{test driver} compiles the code under review and maps test functions to source lines.
+
+\note{The citations describe methods and context. They confer no approval on the implementation, parameters, business assumptions or decision limits.}
+
+\sheet{VII\quad Derivations}{Two independent solutions}
+\Sec{44}
+\lead{Two equal instalments.} For a unit loan with annual customer rate $k$, the first instalment is $k+q_1$. The last is $(1+k)(1-q_1)$. Equality gives $q_1=1/(2+k)$ and $q_2=1-q_1$. With flat continuous benchmark $z$ and LP zero $u$, define $D_i=e^{-iz}$ for years $i=1,2$. Then
+\[
+ A=D_1+D_2q_2,\qquad
+ b=\frac{1-D_1q_1-D_2q_2}{A}=e^z-1,\qquad
+ \ell(k)=\frac{D_1q_1(e^u-1)+D_2q_2(e^{2u}-1)}{A}.
+\]
+Thus C solves $k-b-\ell(k)-0.015=0$ independently. Both principal fractions change when the trial coupon changes. Using a principal vector supplied by the production pricer in this reference could conceal an incorrect feedback loop.
+
+\lead{A single April reset.} Set $a=90/365$, $T=181/365$, $G=300\,000$, $z=0.025$, $m=0.001$ and $R=1/D_a(T)$. Customer income less wholesale margin and the first benchmark cost is
+\[
+ F=36\,000T-G\{e^{za}-1+mT\}.
+\]
+The remaining benchmark cost is $G(R-1)$ because the second coupon uses the simple par rate for the entire second interval. Under the measure in \jump{9}, $\log R$ is normal with parameters
+\begin{align*}
+ \mu_R &= z(T-a)+\tfrac12\{H(T)^2-H(a)^2\}\zeta(a),\\
+ s_R^2 &= \{H(T)-H(a)\}^2v,\qquad
+ v=\begin{cases}
+ \sigma^2a & \text{one Euler interval},\\
+ \zeta(a) & \text{continuous state}.
+ \end{cases}
+\end{align*}
+Since $Y=F-G(R-1)$ decreases with $R$, the low tail of earnings comes from the high tail of the reciprocal discount. For standard normal distribution function $\Phi$,
+\begin{align*}
+ \EE[Y]&=F-G\{\exp(\mu_R+s_R^2/2)-1\},\\
+ Q_{0.05}(Y)&=F-G\{\exp(\mu_R+s_R\Phi^{-1}(0.95))-1\}.
+\end{align*}
+With $\lambda=0.03$ and $\sigma=0.01$ the second expression yields EUR~13\,363.35 on the grid and EUR~13\,361.09 in continuous time. More sampled paths cannot remove this EUR~2.26 difference.
+
+\note{The single-reset identity relies on a fixed gap held for the whole interval. Multiple originations, volume changes or path-dependent prepayments require a different benchmark.}

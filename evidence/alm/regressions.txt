@@ -1,0 +1,36 @@
+Local development run, 28 December 2026
+Parent db44404469f03cd2ce78899f19a82ee9e1069219 with new test bodies, before the production fixes.
+Test harness excerpt. Final tests extend the initial cases. See R12, R28 and R35 in test-map.csv.
+
+running 3 tests
+test alm::hedges::tests::a_future_swap_reset_cannot_be_supplied_as_a_known_fixing ... FAILED
+test alm::position::tests::signed_coupons_must_agree_with_the_offer_used_for_projected_earnings ... FAILED
+test alm::portfolio::tests::sharing_a_market_grid_does_not_import_another_banks_decisions_or_reports ... FAILED
+
+failures:
+
+---- alm::hedges::tests::a_future_swap_reset_cannot_be_supplied_as_a_known_fixing stdout ----
+
+thread 'alm::hedges::tests::a_future_swap_reset_cannot_be_supplied_as_a_known_fixing' (133353) panicked at src/alm/hedges.rs:423:9:
+assertion failed: simulation.add_hedges(forward_information).is_err()
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- alm::position::tests::signed_coupons_must_agree_with_the_offer_used_for_projected_earnings stdout ----
+
+thread 'alm::position::tests::signed_coupons_must_agree_with_the_offer_used_for_projected_earnings' (133355) panicked at src/alm/position.rs:1001:9:
+assertion failed: Position::from_trade(trade, Currency::EUR, opening, Some(&quote)).is_err()
+
+---- alm::portfolio::tests::sharing_a_market_grid_does_not_import_another_banks_decisions_or_reports stdout ----
+
+thread 'alm::portfolio::tests::sharing_a_market_grid_does_not_import_another_banks_decisions_or_reports' (133354) panicked at src/alm/portfolio.rs:1266:9:
+assertion `left == right` failed
+  left: 4
+ right: 2
+
+
+failures:
+    alm::hedges::tests::a_future_swap_reset_cannot_be_supplied_as_a_known_fixing
+    alm::portfolio::tests::sharing_a_market_grid_does_not_import_another_banks_decisions_or_reports
+    alm::position::tests::signed_coupons_must_agree_with_the_offer_used_for_projected_earnings
+
+test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 1076 filtered out; finished in 0.00s

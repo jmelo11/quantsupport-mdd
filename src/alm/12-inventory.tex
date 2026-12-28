@@ -1,0 +1,75 @@
+\sheet{VII\quad Inventory}{Local execution on the identified revisions}
+\Sec{45}
+Each identifier below links to the executed test definition. All 117 passed locally on 28 December 2026. The \File{evidence/alm/test-map.csv}{test map} gives the original names, source files, lines, revisions, prior failures and public replays. The rows group assertions by the economic error they are intended to expose. The native examples use a smaller bank than the Python study.
+
+\begin{tbl}{P{60mm}P{89mm}}
+\textbf{Rust risk or control} & \textbf{Library and downstream checks}\\
+\midrule
+Account activity and reserves & \Tests{R01-06}\\
+Settlement and interest timing & \Tests{R07-11}\\
+Hedge terms, resets and accrual & \Tests{R12-14}\\
+Calendar validation and anchors & \Tests{R15-16}\\
+Runoff, renewal and production & \Tests{R17-20}\\
+Transfers and funding priority & \Tests{R21-26}\\
+Survival, calendars, commitments & \Tests{R27-31}\\
+Loan resets and offer integrity & \Tests{R32-35}\\
+Cube allocation and maturity bands & \Tests{R36-39}\\
+Path weights, rank and risk signs & \Tests{R40-43}\\
+Market substitution and calendars & \Tests{R44-46}\\
+External examples and repricing & \Tests{X01-05}\\
+\midrule
+\textbf{Python risk or control} & \textbf{Public binding checks}\\
+\midrule
+Reporting and portfolio admission & \Tests{P01-08}\\
+Market context and account limits & \Tests{P09-14}\\
+Debt and contractual funding & \Tests{P15-21}\\
+External curve responses & \Tests{P22-26}\\
+Customer pricing and schedules & \Tests{P27-29}\\
+Delivery, LP and model snapshots & \Tests{P30-36}\\
+Renewals, volumes and trade terms & \Tests{P37-43}\\
+Reset basis and CPR calendars & \Tests{P44-48}\\
+Mixed inventory and refinancing & \Tests{P49-52}\\
+Sensitivities and bridge risk & \Tests{P53-57}\\
+Accounts, reserves and swaps & \Tests{P58-61}\\
+Thresholds, timing and cash ledger & \Tests{P62-66}\\
+\end{tbl}
+
+\note{R17--R31 and R44--R46 were repeated outside the crate. R12, R28 and R35 have prior failure evidence. NA in the prior column means no paired earlier assertion was recorded. No focused test was skipped.}
+
+\sheet{VII\quad Reproduction}{Checks, provenance and release record}
+\lead{Supplement index.} The \File{evidence/alm/inventory.csv}{77-row inventory} gives units, reference, observed value, signed and absolute error, relative error, limit, decision, prior status and procedure. The \File{evidence/alm/run.json}{manifest} identifies the local run at @clock@ UTC and the digests of the measured data, procedures and example inputs.
+
+\begin{tbl}{llP{92mm}}
+\textbf{Cases} & \textbf{Sections} & \textbf{Reference or control}\\
+\midrule
+A01--A08 & 23, 28, 29 & Bullet balance, full payoff and analytical CPR risk\\
+B01--B14 & 24, 25, 29, 30 & Simple-rate ledger, weights, gap and invalid markets\\
+C01--C06 & 27 & Independent two-payment coupon solution\\
+D01--D08 & 28 & Central differences on the 3M bank\\
+E01--E10 & 26 & Path aggregation, attribution and maturity\\
+F01--F10 & 31 & Refined grid of paths and paired scrambles\\
+G01--G08 & 30 & Spread acceptance, stress and repeated breaches\\
+H01--H06 & 33 & Dependency checks, public consumers and notebook\\
+I01--I07 & 25, 44 & Closed-form reset distribution and sample refinement\\
+\end{tbl}
+
+\Sec{46}
+From the MDD repository root, recompute decisions from the archive using Python 3.12. To rebuild and verify the paper also install the repository's PDF requirements and TeX Live with Latin Modern and TikZ.
+
+{\small\begin{verbatim}
+python3 validation/alm/run.py --verify
+python3 tools/build.py 39
+python3 tools/verify.py
+\end{verbatim}}
+
+To measure again, place clean sibling checkouts of \texttt{quantsupport} and \texttt{quantsupport-python} at the two revisions in \jump{1}. Use Rust and Cargo 1.101.0, a Python 3.12 virtual environment and the \File{validation/alm/requirements.txt}{validation requirements}. Run the following commands. The second writes into \texttt{build/alm/replay} and leaves the published run intact.
+
+{\small\begin{verbatim}
+python3 -m pip install -r validation/alm/requirements.txt
+python3 validation/alm/run.py
+\end{verbatim}}
+
+\Sec{47}
+\textbf{0.1, 28 December 2026.} First ALM edition. Local test ledger, architecture review, fixes to policy dates, swap resets and quoted terms, retained sampling failures, refined one-reset benchmark and executable treasury study. The base validation register and its code revision are unchanged.
+\label{last}
+\end{document}

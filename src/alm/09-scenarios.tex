@@ -1,0 +1,70 @@
+\sheet{V\quad Validation}{Stress and scenario tests continued}
+\lead{What can treasury negotiate?} At the six-month tenor, add the same spread to all new funding deals. Reprice the bank and compare earnings after LP with the original 3M plan. Amounts below are in EUR and miss rates are percentages.
+
+\begin{tbl}{rrrrrl}
+\textbf{Extra bp} & \textbf{Mean} & \textbf{P05} & \textbf{Miss} & \textbf{Cost} & \textbf{Main decision}\\
+\midrule
+0 & 88\,756 & 78\,590 & 26.76 & 424 & Within limits\\
+1 & 88\,377 & 78\,211 & 29.49 & 803 & Within limits\\
+2 & 87\,999 & 77\,833 & 32.03 & 1\,181 & Decline\\
+10 & 84\,970 & 74\,804 & 50.39 & 4\,210 & Decline\\
+\end{tbl}
+
+One basis point leaves just 0.51 pp of headroom under the miss limit. With seeds 101, 211, 307 and 401 its miss frequencies are 29.49\%, 31.05\%, 28.52\% and 30.86\%. The original quote stays between 25.39\% and 28.91\%. Do not treat 1 bp as a reliable maximum or interpolate a binding price from four grid points.
+
+\lead{Which exposure survives an extension?} Reprice the initial curve or customer assumptions before generating any offers. Each row uses the same seed. The joint case combines the opening rate increase with deposit runoff.
+
+\begin{tbl}{lrrrr}
+& \multicolumn{2}{c}{\textbf{Mean NII}} & \multicolumn{2}{c}{\textbf{Miss frequency}}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+\textbf{Change} & 3M & 6M & 3M & 6M\\
+\midrule
+ESTR $+100$ bp & 41\,647 & 40\,974 & 99.61\% & 100.00\%\\
+ESTR $-100$ bp & 136\,529 & 136\,313 & 0.00\% & 0.00\%\\
+Retention at 60\% & 89\,032 & 88\,489 & 37.50\% & 28.32\%\\
+CPR at 10\% & 88\,537 & 88\,167 & 38.28\% & 29.88\%\\
+Rates up and runoff & 41\,534 & 40\,695 & 99.61\% & 100.00\%\\
+\end{tbl}
+
+The extension protects the April reset. A rise before the January dealing date affects the cost locked today under either policy. In the joint shock, escalate the budget, hedge alternatives and customer pricing to ALCO. Assess any swap on accrual, cash and residual exposure to curve shape.
+
+\lead{Challenge the factor assumption.} A separate \Source{python}{examples/alm/stochastic_alm.py}{459}{level and slope callback} starts from a common flat 2.5\% curve. From April, higher inverted rates favour 6M by EUR~21\,618. Lower steepening rates favour 3M by EUR~13\,323. The three illustrative curves have no assigned probabilities. They cannot be pooled with the LGM paths.
+
+\sheet{V\quad Validation}{Numerical precision and empirical evidence}
+\Sec{31}
+\lead{F\quad Does more sampling change the recommendation?} Compare the 512-path study with a 4\,096-path refinement at seed 73. The reference is a finer numerical approximation. F01--F02 compare 3M mean and fifth percentile (P05). F03--F04 do the same for 6M. F07--F08 compare the 3M miss percentage and conditional EUR loss. F09--F10 repeat for 6M.
+
+\Results{F01 F02 F03 F04 F05 F06 F07 F08 F09 F10}
+
+\lead{Decision tolerances.} Allow EUR~20 in a mean or paired change, 2\% of the EUR~1\,000 cost limit. Allow EUR~2\,000 in the tail and 2 pp in miss frequency. Each is smaller than the original 6M cushion. Allow EUR~500 in conditional loss, well below the EUR~7\,156 estimated reduction. None of these limits justifies a 1 bp surcharge near the boundary.
+
+\lead{Independent scrambles.} For each of four new seeds compute one paired mean difference $d_i$ between 6M and 3M. F05 compares the standard error function to the sample standard deviation of $d_i$ divided by two, within EUR~$10^{-9}$ for arithmetic. F06 compares the main difference to the mean of these four estimates. The latter is EUR~$-396.91$ with estimated standard error EUR~0.115.
+
+An early 128-path sample gives 3M P05 of EUR~68\,164, over EUR~3\,500 above the 4\,096-path figure. A stable mean can mask tail movement. The two outcomes in each antithetic pair are dependent. Treating individual paths as independent observations would misstate precision.
+
+\Sec{32}
+\textbf{NOT EXECUTED on realized outcomes.} The scenario experiment cannot establish the historical probability of a budget miss. A proposed out-of-time test should freeze each month's positions and curves, then reconcile six-month realized interest by desk. Attribute variances to balances, rates, new margins, runoff and execution timing. Use nonoverlapping horizons or explicitly account for overlapping windows. Examine coverage of the lower tail only after assigning a defensible forecasting measure.
+
+\sheet{V\quad Validation}{Software evidence and defects}
+\Sec{33}
+\lead{H\quad Are boundaries observable and testable?} Inspect production prefixes of Rust sources and the Python binding. H01 counts ALM files mentioning designated framework or infrastructure tokens. H02 counts shared files with selected ALM references. H03 checks column names and order against native variants. H04 counts ALM module indexes with function or implementation bodies.
+
+\Results{H01 H02 H03 H04 H05 H06}
+
+H05 recompiles the 15 portfolio and three market tests as external Rust consumers. Only import paths change. H06 compares raw stdout hashes for the executed notebook and a fresh script run. These are exact checks. The \File{evidence/alm/architecture.json}{source inspection} is lexical. It may miss aliases, generated code and transitive dependencies. It cannot determine whether a business rule belongs in the right module.
+
+\lead{Local execution.} All 46 selected Rust tests, five downstream example tests and 66 Python tests passed with no skips. The 18 external replays are a subset. See \jump{45} for the individual sources. The supplement has 77 additional criteria, some of which reuse these executions.
+
+\Sec{34}
+\textbf{NOT EXECUTED in the available official record.} The \File{evidence/alm/github-actions.json}{GitHub Actions query} at @queried@ returned no matching head-SHA runs for push, pull request, dispatch or workflow call. The \href{@rustjob@}{Rust} and \href{@pythonjob@}{Python} workflow definitions specify their triggers. No earlier release result is attributed to these feature revisions. Independent validation remains pending.
+
+\Sec{35}
+The \File{evidence/alm/regressions.txt}{initial failure record} uses \href{https://github.com/jmelo11/quantsupport/tree/db44404469f03cd2ce78899f19a82ee9e1069219}{Rust parent db444044} with new test bodies. Each failure below is closed locally at the revision in \jump{1}. The separate sampling exceptions in \jump{25} require the refined sample for the stated tolerances.
+
+\begin{tbl}{P{20mm}P{55mm}P{71mm}}
+\textbf{Retest} & \textbf{Initial observation} & \textbf{Correction and residual control}\\
+\midrule
+\Test{R28} & A shared calendar produced four trades instead of two. & Restrict decisions and reports to each plan. Retain observations needed for fixings.\\
+\Test{R12} & A swap accepted a future reset as a known fixing. & Reject at admission. Use scenario rates for future resets.\\
+\Test{R35} & A signed loan could carry a coupon different from the offer. & Check loan and deposit coupons. Also test a bullet substituted for an amortizing schedule.\\
+\end{tbl}

@@ -1,10 +1,18 @@
 # QuantSupport · Model development documents
 
-Hull–White MDD-26 v0.5 · Base register v0.4 · 26 December 2026 · Draft for independent validation
+ALM MDD-39 v0.1 · Hull–White MDD-26 v0.5 · Base register v0.4 · 28 December 2026 · Draft for independent validation
 
-This repository contains 37 model development documents and one contract specification in English. Each PDF stands on its own. For products with alternative valuation methods, the product and the method together identify the document. The code links refer to [QuantSupport revision cf113f7f](https://github.com/jmelo11/quantsupport/tree/cf113f7fb3a077482f9bd4e3616cb0431cce926f).
+This repository contains 38 model development documents and one contract specification in English. Each PDF stands on its own. For products with alternative valuation methods, the product and the method together identify the document. MDD-39 identifies its two feature revisions separately. The base papers refer to [QuantSupport revision cf113f7f](https://github.com/jmelo11/quantsupport/tree/cf113f7fb3a077482f9bd4e3616cb0431cce926f).
 
 The inventory covers the 20 trade types in the reference implementation, scripted payments and shared methods for calibration, simulation and risk. The equity futures component records contract terms and computes the notional. CS-23 documents that limited functionality. An institution must obtain a separate pricing and margin methodology before using this product for valuation.
+
+## Asset and liability management
+
+[Net interest income simulation and sensitivities (PDF)](docs/MDD-39-asset-and-liability-management-net-interest-income-simulation-and-sensitivities.pdf) · [Procedures and reproduction](validation/alm/) · [77 checks](evidence/alm/inventory.csv) · [117 named tests](evidence/alm/test-map.csv) · [Executed notebook](https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/examples/alm/stochastic_alm.ipynb)
+
+**Should treasury fix EUR 7 million for six months?** The illustrative bank gives up EUR 424 of mean earnings after liquidity and improves fifth-percentile NII by EUR 13,961. The six-month quote at the transfer rate meets the three limits. One extra basis point breaches the budget-miss limit on two repeats. Confirm July capacity and escalate the joint rate and deposit stress. The [path results](evidence/alm/study/) let a reviewer investigate the drivers.
+
+Sections 18–20 review dependency direction, coupling, simplicity and testability. Sections 22–35 report all 77 final comparisons and the three [corrected regressions](evidence/alm/regressions.txt). The separate one-reset benchmark had [nine breaches at 4,096 paths](evidence/alm/precision.csv) and none at 65,536 with unchanged limits. All 117 named tests passed locally. No official workflow result was available for these revisions at the [recorded query time](evidence/alm/github-actions.json). Live calibration, out-of-time tests and independent validation remain open.
 
 ## Hull–White model review
 
@@ -105,6 +113,12 @@ The list groups alternatives by product. The document identifiers remain stable 
 | MDD-37 | [Swaption Volatility Cube](docs/MDD-37-swaption-volatility-cube-trilinear-interpolation-in-quoted-volatility.pdf) | Trilinear interpolation in quoted volatility |
 | MDD-30 | [Forward Market Scenarios](docs/MDD-30-forward-market-scenarios-deterministic-evolution-of-market-inputs.pdf) | Deterministic evolution of market inputs |
 
+### Balance sheet management
+
+| ID | Product or application | Method |
+|---|---|---|
+| MDD-39 | [Asset and Liability Management](docs/MDD-39-asset-and-liability-management-net-interest-income-simulation-and-sensitivities.pdf) | Net interest income simulation and sensitivities |
+
 ### Contract specification
 
 | ID | Product or application | Method |
@@ -113,7 +127,7 @@ The list groups alternatives by product. The document identifiers remain stable 
 
 ## Reading a model document
 
-The [model development standard](src/standard/README.md) defines 47 sections and a maximum of 30 pages including annexes. MDD-26 implements it in 26 pages, with 16 subsections in the mathematical specification. The PDF bookmarks link to every heading. NA indicates an inapplicable item with a reason. NOT EXECUTED indicates an applicable test without execution evidence.
+The [model development standard](src/standard/README.md) defines 47 sections and a maximum of 30 pages including annexes. MDD-26 has 26 pages and 16 mathematical subsections. MDD-39 has 28 pages and eight mathematical subsections. The PDF bookmarks link to every heading. NA indicates an inapplicable item with a reason. NOT EXECUTED indicates an applicable test without execution evidence.
 
 The remaining papers use the earlier outline below.
 
@@ -139,6 +153,7 @@ In the earlier outline, the source revision on page 1 identifies the engine revi
 | Multi-currency trades | 18–20, 25, 27, 29 | Check FX direction, collateral, fixing date and settlement currency. |
 | Equity options | 21, 22, 29, 31 | Reconcile financing, dividends and payment discounting. For Monte Carlo, verify exact expiry coverage. |
 | Loans | 12, 25, 28, 38 | Reconcile scheduled principal, voluntary prepayment and credit loss separately. |
+| Bank earnings | 12, 27, 38, 39 | Aggregate NII within paths, reconcile funding and check the maturity ladder after each policy change. |
 | Exposure and valuation adjustments | 14, 15, 24, 28, 35, 36 | Identify the netting set, collateral, positive exposure, negative exposure and signed funding requirement. |
 
 ### Units and terminology
@@ -165,7 +180,7 @@ Preserve the market snapshot and isolate affected trades when an approved tolera
 
 ## Source and build
 
-Edit MDD-26 in [src/hullwhite](src/hullwhite/) and its model-specific generator in [tools/hullwhite.py](tools/hullwhite.py). The shared outline is in [sections.txt](src/standard/sections.txt). The other papers and the base inventory use the JSON files in src/. The shared LaTeX preamble and generated articles are in latex/. Do not edit the generated articles directly. Each PDF is typeset entirely by pdfLaTeX with Latin Modern text and mathematics. The validation register is a separate index of numerical results.
+Edit MDD-39 in [src/alm](src/alm/) and [tools/alm.py](tools/alm.py). Edit MDD-26 in [src/hullwhite](src/hullwhite/) and its model-specific generator in [tools/hullwhite.py](tools/hullwhite.py). The two papers use [shared assembly and table checks](tools/standard.py) and [the standard outline](src/standard/sections.txt). The other papers and the base inventory use the JSON files in src/. The shared LaTeX preamble and generated articles are in latex/. Do not edit the generated articles directly. Each PDF is typeset entirely by pdfLaTeX with Latin Modern text and mathematics. The validation register is a separate index of numerical results.
 
 A single paper can be built directly with a TeX Live installation that includes the recommended LaTeX packages, latex-extra, Latin Modern, TikZ and latexmk. For example, from the repository root run
 
@@ -196,6 +211,17 @@ python3 tools/build.py 06 32
 
 ## Evidence and reproduction
 
+### Verify or repeat the ALM supplement
+
+Verify the published results and test the decision procedure without a native build. For a new run follow [the ALM instructions](validation/alm/README.md) with the two checkouts named there. These revisions differ from the base register.
+
+~~~bash
+python3 validation/alm/run.py --verify
+python3 -m unittest discover -s validation/alm -p test_validation.py
+python3 tools/build.py 39
+python3 tools/verify.py
+~~~
+
 ### Verify or repeat the Hull–White supplement
 
 Recompute reference prices and decisions from the archived [measurements](evidence/hullwhite/measurements.tsv) without a Rust checkout. Then build and verify the paper.
@@ -211,7 +237,7 @@ For a fresh measurement use a separate working copy with the clean Rust checkout
 
 The original six rows use the base run below. The [separate external prices](validation/hullwhite/external.csv) are fixed observations for the comparison in section 26. The source and dependencies of the engine and bindings are unchanged.
 
-### Run the financial comparisons
+### Run the base financial comparisons
 
 The validation code is in [validation/](validation/). The Python driver builds the pinned bindings in a temporary directory, runs the companion Rust program and compares outputs against reference calculations. Each result identifies the responsible Python function. The [native measurements](evidence/native.tsv) retain the Rust values used by the tests. The JSON report records source digests, exact revisions and tool versions.
 
@@ -253,4 +279,4 @@ python3 tools/inventory.py
 python3 tools/verify.py
 ~~~
 
-The verifier checks source digests, recalculates pass and fail decisions from full-precision values and reconciles every CSV row with the JSON report. It checks the rounded measurements and decisions in the register and each standalone PDF. It also checks the applicable outline, LaTeX source, hyperlinks and monochrome rendering. MDD-26 has additional checks for the page limit, all 63 bookmarks, every reported local decision and the official test links. Successfully verifying a report means that it faithfully records its results. Open exceptions still require investigation.
+The verifier checks source digests, recalculates pass and fail decisions from full-precision values and reconciles every CSV row with the JSON report. It checks the rounded measurements and decisions in the register and each standalone PDF. It also checks the applicable outline, LaTeX source, hyperlinks and monochrome rendering. MDD-26 has additional checks for the page limit, all 63 bookmarks, every reported local decision and the official test links. The MDD-39 verifier separately checks the two feature revisions, the 55 bookmarks, the 77 printed decisions, the retained precision exceptions and all 117 test links. Successfully verifying a report means that it faithfully records its results. Open exceptions still require investigation.

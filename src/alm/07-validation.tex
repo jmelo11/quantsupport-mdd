@@ -1,0 +1,63 @@
+\sheet{V\quad Validation}{Criteria and loan arithmetic}
+\Sec{22}
+Start with independent, deterministic cash-flow identities. Then test a solvable stochastic position, reconstruct risk from saved paths, reprice sensitivities, vary the sample and challenge the software boundaries. The \File{validation/alm/README.md}{procedure register} gives the objective, risks, input conventions, reference and interpretation by test family. Every row below is local development evidence.
+
+For reference $r$ and observation $x$ use $e=x-r$. Pass when $|e|$ is no greater than the stated absolute limit in the row's unit. Relative error is $|e|/|r|$, or NA at zero. Use unrounded values to decide. A zero limit denotes exact agreement. For flags, one means true. An expected business limit breach can be a passing test of the decision logic.
+
+\begin{tbl}{P{42mm}P{107mm}}
+\textbf{Proposed tolerance} & \textbf{Reason}\\
+\midrule
+$10^{-7}$ EUR, $10^{-12}$ probability or percentage & Allows floating-point cancellation in deterministic sums. A lost cent or one misclassified main path would exceed these limits by several orders of magnitude.\\
+$10^{-11}$ rate or share & Leaves room for the iterative solution while detecting small errors in principal or annualization.\\
+EUR~0.01 per risk shock & Requires the two derivative calculations to agree within one reporting cent after scaling.\\
+Simulation comparisons & Larger, explicitly economic bounds apply to sampling and discretization in \jump{25} and \jump{31}. They require institutional review.\\
+\end{tbl}
+
+\Sec{23}
+\lead{A\quad Can a new report generate income?} Use one EUR~100\,000 bullet loan at 4\%. The only review is 15 April at 19\% annual CPR. Let $a=90/365$, $d=91/365$ and $U=100\,000(1-0.19)^a$. Compare prepaid principal $100\,000-U$ (A01), July balance $U$ (A02) and NII $0.04(100\,000a+Ud)$ (A03). Insert reports on 15 February and 11 June and measure the change in total interest (A05). All results are in EUR.
+
+\Results{A01 A02 A03 A05}
+
+\lead{Interpretation.} April reduces the subsequent accrual base by EUR~5\,063.18. Neither added report changes the economic result. A procedure that prepaid before accruing first-quarter interest or restarted the CPR clock at a report would fail this check.
+
+\sheet{V\quad Validation}{A bank with one wholesale reset}
+\Sec{24}
+\lead{B\quad Is the bank exposed in the expected direction?} Take a EUR~1 million bullet asset earning 5\%, EUR~700\,000 of fixed savings costing 2\% and no new customer trades. Both survive July. The executed asset size takes precedence over the maker's default. Register treasury first to test that it still borrows last. Its initial gap is EUR~300\,000 (B01).
+
+A deterministic callback supplies simple discount factors $1/(1+r\tau)$ for each required tenor $\tau$. The benchmark starts at 2\% and resets to $-1\%$, 2.5\% or 6.5\% in April. Give the three paths weights 20\%, 50\% and 30\% respectively. Use a constant 0.5\% simple LP and a 10 bp borrowing margin.
+
+\Results{B01 B06 B07 B08 B09 B11}
+
+B06 is expected NII. The middle and high resets miss EUR~15\,000, so B07 is the fraction $0.8$. B08 is the EUR shortfall averaged over those two cases with renormalized weights. B09 identifies the adverse path by its zero-based index 2. B11 measures the EUR range after fixing to July. The April reset affects only the 3M plan.
+
+\Sec{25}
+\lead{Analytical ledger.} With $a$ and $d$ from \jump{23}, a 3M plan earns
+\[
+ Y(r)=36\,000(a+d)-300\,000\{0.021a+(r+0.001)d\}.
+\]
+In order, B02--B04 compare the three reset outcomes. B05 deducts $300\,000(0.005)(a+d)$ from the highest-rate outcome. B10 fixes the 6M principal at the original rate, giving $Y(0.02)$. All five values are in EUR.
+
+\Results{B02 B03 B04 B05 B10}
+
+\note{The negative reset benefits the borrower. A separate LP charge still applies. These checks detect sign reversal, an omitted margin, pricing the second period at the opening curve and charging LP twice. The stochastic counterpart follows.}
+
+\sheet{V\quad Validation}{Analytical benchmark continued}
+\lead{I\quad Can the engine recover an income distribution?} Keep the B positions. Replace the callback by a flat continuously compounded 2.5\% opening curve, 0.5\% LP roll-down and native LGM. The only risky NII component is the cost of the second borrowing. Its reciprocal conditional discount is lognormal. The \jump{44} derivation gives the exact mean and fifth percentile without simulation or a QuantSupport pricing function.
+
+I01 compares mean NII at zero volatility. I02 checks the 95th minus 5th percentile there. I03--I04 compare the mean and fifth percentile at $\lambda=0$ and $\sigma=0.01$, where the Euler variance is exact. I05--I06 repeat at $\lambda=0.03$ against the one-step variance. I07 compares the same simulated percentile to continuous time. Each row gives the worst absolute deviation across five 65\,536-path runs, in EUR.
+
+\Results{I01 I02 I03 I04 I05 I06 I07}
+
+\lead{Retained exceptions.} At 4\,096 paths there were nine breaches across 35 observations. The same seeds and limits apply at both sample sizes. The panel shows signed errors in EUR for the three affected tests. Bold values exceeded the limit.
+
+\begin{tbl}{rrrrrrr}
+& \multicolumn{3}{c}{4\,096 paths} & \multicolumn{3}{c}{65\,536 paths}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+\textbf{Seed} & I04 & I06 & I07 & I04 & I06 & I07\\
+\midrule
+@precision@
+\end{tbl}
+
+The EUR~0.02 mean limit challenges cancellation in the paired sample. The EUR~2 tail limit is about half a percent of the roughly EUR~370 income standard deviation. Allow EUR~5 against continuous time to include the known EUR~2.26 time-step effect. More paths resolve sampling error but leave that effect. Neither the absolute tolerance nor the path count transfers automatically to a larger bank.
+
+\note{The \File{evidence/alm/precision.csv}{precision panel} keeps all 70 observations and decisions. A production run should refine both time and sample size against limits set for its own exposures.}

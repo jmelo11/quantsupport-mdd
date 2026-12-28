@@ -20,7 +20,17 @@ assert REVISION["commit"] == SHA
 REFERENCES = REVISION["references"]
 TESTS = set((ROOT / "evidence/passed.txt").read_text().splitlines())
 
-TITLES = {row["id"]: (row["title"], row["engine"], row["running_title"]) for row in inventory()}
+def paper_records():
+    """The base register still covers the original revision and its 38 papers."""
+    return [*inventory(), {
+        "id": "39",
+        "title": "Asset and Liability Management",
+        "engine": "Net Interest Income Simulation and Sensitivities",
+        "running_title": "Net interest income",
+    }]
+
+
+TITLES = {row["id"]: (row["title"], row["engine"], row["running_title"]) for row in paper_records()}
 
 SUBJECTS = {
     "Rates": ["01", "02", "03", "04", "05", "06", "32", "07", "33", "08"],
@@ -29,6 +39,7 @@ SUBJECTS = {
     "Equity and structured products": ["21", "22", "31", "24"],
     "Market simulation and valuation adjustments": ["14", "15", "35", "36"],
     "Calibration, market data and risk": ["25", "26", "27", "28", "29", "37", "30"],
+    "Balance sheet management": ["39"],
     "Contract specification": ["23"],
 }
 
@@ -69,6 +80,9 @@ def document(record):
     if key == "26":
         from hullwhite import document as hullwhite_document
         return hullwhite_document()
+    if key == "39":
+        from alm import document as alm_document
+        return alm_document()
     title, method, running = TITLES[key]
     is_contract = key == "23"
     doc_type = "Contract specification" if is_contract else "Model development document"
@@ -143,7 +157,7 @@ def compile_one(record):
         "-file-line-error", f"-output-directory={BUILD}", source.name,
     ]
     # Hyperref reads the outline from the previous pass.
-    for _ in range(3 if key == "26" else 2):
+    for _ in range(3 if key in {"26", "39"} else 2):
         process = subprocess.run(command, cwd=LATEX, capture_output=True,
                                  encoding="utf-8", errors="replace")
         if process.returncode:
@@ -157,6 +171,9 @@ def compile_one(record):
         if key == "26":
             from hullwhite import check_outline
             check_outline(pdf)
+        elif key == "39":
+            from alm import check_outline
+            check_outline(pdf)
         elif pages != 7 or len(pdf.get_toc()) != 18:
             raise RuntimeError(f"{stem}: review pagination and section headings")
     shutil.copyfile(target, DOCS / target.name)
@@ -169,7 +186,7 @@ def main():
     args = parser.parse_args()
     DOCS.mkdir(exist_ok=True)
     BUILD.mkdir(parents=True, exist_ok=True)
-    records = {record["id"]:record for record in inventory()}
+    records = {record["id"]:record for record in paper_records()}
     if not args.ids:
         assert set(records) == {key for group in SUBJECTS.values() for key in group}
     with ThreadPoolExecutor(max_workers=3) as pool:

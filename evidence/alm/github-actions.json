@@ -1,0 +1,26 @@
+{
+  "scope": "GitHub Actions runs visible for each exact head SHA and listed event, up to 100 per query. No workflow was requested.",
+  "rust": {
+    "repo": "jmelo11/quantsupport",
+    "head_sha": "69fd1c1bc218423b7e976ac27fed22aa4f898dbd",
+    "workflow": "https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/.github/workflows/rust.yml",
+    "runs": {
+      "push": [],
+      "pull_request": [],
+      "workflow_dispatch": [],
+      "workflow_call": []
+    }
+  },
+  "python": {
+    "repo": "jmelo11/quantsupport-python",
+    "head_sha": "f1ae3cbf6e830c84930fc14a0caa2567f613cc8a",
+    "workflow": "https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/.github/workflows/build.yml",
+    "runs": {
+      "push": [],
+      "pull_request": [],
+      "workflow_dispatch": [],
+      "workflow_call": []
+    }
+  },
+  "observed_utc": "2026-12-28 14:05:11 UTC"
+}

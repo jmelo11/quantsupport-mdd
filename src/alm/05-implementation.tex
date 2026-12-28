@@ -1,0 +1,71 @@
+\sheet{IV\quad Implementation}{Responsibility and dependency direction}
+\Sec{18}
+Prepare the potential market requests once per plan. A native path generator can compile its arithmetic or supply dated responses directly. The example uses antithetic pairs of Box--Muller normals from Owen-scrambled Sobol coordinates. A path number, seed, factor order and time grid identify a draw. Reuse prepared scenarios for compatible decisions in Rust. In Python verify paired fixings and customer issues explicitly.
+
+The \Source{rust}{src/alm/simulation.rs}{285}{same path procedure} serves ordinary simulation and differentiation. The numerical run uses Rayon workers and retains issued trades. The AD run checkpoints the recording, accumulates the derivative for one path and releases its intermediate operations before proceeding. Each objective uses a common contractual schedule. Compensated sums reduce loss of precision in distribution statistics.
+
+\Sec{19}
+\lead{Separation of concerns and dependency direction.} The economic rules are isolated from the user interface and storage. The Python adapter collects inputs and converts results. There is no need to start a database, notebook or HTTP service to simulate in Rust. The arrows show which components call the others.
+
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small,
+ box/.style={draw,minimum height=1.03cm,align=center,inner sep=4pt}]
+\node[box,text width=5.45cm] (py) at (3.15,2.7) {Python binding and snapshots};
+\node[box,text width=5.45cm] (rust) at (10.4,2.7) {Native Rust caller};
+\node[box,text width=12.7cm] (main) at (6.775,1.35) {ALM schedule, lifecycle, portfolio rules and earnings};
+\node[box,text width=5.45cm] (contract) at (3.15,0) {Portfolio, contracts, payments, FTP};
+\node[box,text width=5.45cm] (scenarios) at (10.4,0) {Scenario market and model traits};
+\draw[->] (py.south) -- (py.south |- main.north);
+\draw[->] (rust.south) -- (rust.south |- main.north);
+\draw[->] (contract.north |- main.south) -- (contract.north);
+\draw[->] (scenarios.north |- main.south) -- (scenarios.north);
+\end{tikzpicture}
+\end{center}
+
+The \Source{rust}{src/alm/simulation.rs}{102}{constructor} takes date and base currency from a concrete pricing context. \Source{rust}{src/simulations/projectionschedule.rs}{431}{Preparation} also consumes history and roll-down curves. The \Source{rust}{src/simulations/marketmodel.rs}{148}{market model} supplies conditional discounts. The narrower \Source{rust}{src/simulations/scenariomarket.rs}{30}{scenario market} exposes current observations to policies. These interfaces allow a change of drivers without rewriting the book.
+
+\lead{Residual dependencies.} Rayon and the recording implementation remain concrete execution choices. The \Source{python}{src/alm/simulation.rs}{323}{Python adapter} can supply a matrix of custom discounts. The \Source{python}{src/alm/simulation.rs}{401}{gradient entry point} uses native recorded inputs. A user-supplied numerical callback therefore requires explicit repricing for sensitivities.
+
+\note{Controls H01--H02 scan 22 ALM files and 196 shared files for specified references. This evidence narrows the dependency review. It cannot prove the absence of all indirect dependencies.}
+
+\sheet{IV\quad Implementation}{Where changes propagate}
+\lead{Coupling and cohesion.} A portfolio owns its policy. Its \Source{rust}{src/alm/portfolio.rs}{323}{opening state} shares signed contract schedules with every path. Each path advances its own balances, payment cursors, accrued amounts and pending deliveries. The \Source{rust}{src/alm/position.rs}{655}{settlement logic} reuses the \Source{rust}{src/instruments/fixedincome/loanpayment.rs}{121}{loan payment calculation}. Hedge cash, accrual and gap reporting now live in \Source{rust}{src/alm/hedges.rs}{288}{one hedge routine}.
+
+\begin{tbl}{P{37mm}P{112mm}}
+\textbf{Requested change} & \textbf{Required changes and development risk}\\
+\midrule
+New Rust sales rule & Implement \Source{rust}{src/alm/models/origination.rs}{35}{Origination} and attach it to the target book. The \Source{rust}{examples/alm/src/bin/portfolio.rs}{13}{rate-sensitive example} runs outside the library. Existing settlement and reports are reused.\\
+Offer the rule in Python & The \Source{python}{src/alm/origination/models.rs}{125}{model variants}, parameter conversion, \Source{python}{src/alm/registration.rs}{20}{class registration} and \Source{python}{python/quantsupport/alm/__init__.pyi}{1}{typing declarations} must agree. Add construction and gradient checks together to catch divergence.\\
+New term product & \Source{rust}{src/alm/position.rs}{103}{Trade admission} recognizes two contract types. A new product can also change the \Source{rust}{src/alm/models/templates.rs}{31}{maker}, \Source{python}{src/alm/origination/terms.rs}{30}{maker conversion}, \Source{python}{src/alm/portfolios/projection.rs}{211}{portfolio snapshot} and \Source{python}{src/alm/simulation.rs}{493}{trade recovery}. This is the largest change surface. Consolidate conversion with recovery when extending the set.\\
+New report column & Native \Source{rust}{src/alm/reporting/earningscube.rs}{22}{measure order} and \Source{python}{src/alm/reporting/earningscube.rs}{20}{data-frame columns} are maintained separately. H03 checks 19 names and positions. Derive the labels from one declaration on the next change.\\
+\end{tbl}
+
+\lead{Change experiment.} In \Test{X01} the sales rule adds a 90-day discount request on each application date, even though the loan pays monthly. It converts the resulting rate to an acceptance fraction, reducing applications by 10 percentage points per 100 bp above 2\%. The context signs the approved amount into the originating portfolio. The only new production code is in the caller. A separate \Test{R45} experiment swaps flat rates for level and slope curves on the same request interface.
+
+\lead{Simplicity.} Borrowing uses the same deposits or loans and the same issuance mechanism as other portfolios. The two passes, declaration and booking, are justified by unknown future volumes. The \Source{rust}{src/alm/models/periodic.rs}{190}{periodic model macro} and \Source{rust}{src/alm/models/origination.rs}{234}{delivery queue access} make timing harder to trace across modules. Keep queue mutation behind a small scheduling operation when changing delivery rules. A new general workflow framework would add little.
+
+\lead{Testability.} A deterministic curve and two real trades suffice for a financial reference calculation. Eighteen tests also compile against the public library. Tests \Test{R45}, \Test{P26} and \Test{P65} substitute the market and permute paths. Testing gradients still needs a native recording scope. Use deterministic ledgers to challenge common arithmetic shared by simulation and AD.
+
+\note{Judgement. The architecture supports another rate process or origination policy today. A third product type and additional report columns merit focused refactoring first. This is a source review informed by the executable checks in \jump{33}.}
+
+\sheet{IV\quad Implementation}{Numerical and operational controls}
+\Sec{20}
+\lead{Market completeness.} The \Source{rust}{src/alm/simulation.rs}{216}{schedule} declares dates and discount requests for possible future issues. Preparation maps them to a model response or an explicit roll-down. Missing observations, inconsistent dimensions and nonpositive or nonfinite discounts fail the run. A negative rate can legitimately give a discount above one. The \Source{rust}{src/simulations/projectionschedule.rs}{708}{fixing accessor} bars future information.
+
+A shared market grid may include other plans' dates. The \Source{rust}{src/alm/simulation.rs}{253}{policy calendar} checks its own required decisions and reports against that grid. Additional flags belonging to other policies cannot create business. A missing required flag is an error. Rebuild the schedule after changing contracts or policy inputs.
+
+\lead{Contract integrity.} Reject unsupported products, inconsistent currency and invalid payment dates at admission. The agreed coupon must match the signed rate within $10^{-12}$. For a quoted loan, each opening principal share must agree within $10^{-10}$. Check settlement, size and maturity before booking. A mismatch can leave the NII ledger internally balanced while the recovered trade has a different value. Check both outcomes.
+
+\lead{Customer coupon.} The \Source{rust}{src/pricers/ftp/pricing.rs}{382}{coupon solver} rejects nonfinite rates, invalid discounts and a nonpositive annuity. For a rate-dependent repayment plan it iterates from zero for at most 64 trials. Two successive changes within $10^{-13}$ allow the repayment feedback to enter the derivative. The independent two-instalment check uses bracketing instead.
+
+\lead{Discontinuities.} A floor on borrowing or target production creates a kink. Where the active rule changes, report gain and loss directions separately. Discrete choices such as renewal tenor and booking frequency require a complete projection. Never impute a smooth derivative for a change of contract type.
+
+\lead{Scale.} Maturing and newly originated positions determine work per date. A finer delivery calendar increases potential offers and curve requests. Retained trades and report cells grow with the number of paths. Matched funding can register many combinations of decision and repayment dates. A production rollout needs a capacity test on its actual horizon, book and hardware.
+
+\begin{tbl}{P{44mm}P{105mm}}
+\textbf{Condition} & \textbf{Response}\\
+\midrule
+Rejected request & Preserve the scenario, request and index. Correct the input and rerun before using results. Never fill gaps with zero.\\
+Inconsistent ledger & Stop the affected comparison. Reconcile contract signs, initial accrued interest, decision order and duplicate postings.\\
+Near a limit & Repeat with independent scrambles and a larger sample. Review changes in the market grid as a separate source of error.\\
+\end{tbl}

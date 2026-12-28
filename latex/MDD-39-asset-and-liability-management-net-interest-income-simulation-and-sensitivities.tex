@@ -1,0 +1,1889 @@
+% Compiled from src/alm and the archived evidence. Edit those inputs.
+\documentclass[11pt,a4paper]{article}
+\input{preamble}
+\usepackage{tikz}
+\newcommand{\docnumber}{MDD-39}
+\newcommand{\doctype}{Model development document}
+\newcommand{\shorttitle}{Net interest income}
+\hypersetup{pdftitle={MDD-39 | Asset and Liability Management | Net Interest Income Simulation and Sensitivities},bookmarksopen=false}
+\setlength{\parskip}{5pt}
+\titleformat{\section}{\normalfont\Large\bfseries}{\thesection}{.65em}{}
+\titlespacing*{\section}{0pt}{11pt}{4pt}
+\titleformat{\subsection}{\normalfont\large\bfseries}{\thesubsection}{.7em}{}
+\titlespacing*{\subsection}{0pt}{10pt}{3pt}
+\fancyfoot[L]{\small\itshape Draft for independent validation\quad\textnormal{\textbar}\quad Version 0.1}
+\fancyfoot[R]{\small\thepage\enspace/\enspace\pageref*{last}}
+\newcommand{\sheet}[2]{\clearpage\noindent\toplabel{#1}\hfill{\small\itshape #2}\par\vspace{1pt}}
+\newcommand{\note}[1]{\par\medskip\hrule height .35pt\vspace{4pt}{\small #1\par}}
+\newcommand{\lead}[1]{\par\smallskip\textbf{#1}\enspace}
+\newcommand{\jump}[1]{\hyperref[sec:#1]{\S\hspace{1pt}#1}}
+\newcommand{\EE}{\mathbb E}
+\newcommand{\NII}{\mathrm{NII}}
+\newenvironment{tbl}[1]{\par\begingroup\small\renewcommand{\arraystretch}{1.22}\setlength{\tabcolsep}{4pt}\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}#1@{}}\toprule}{\bottomrule\end{tabular*}\par\endgroup}
+\raggedbottom
+\linespread{1.04}
+\begin{document}
+\thispagestyle{first}
+\begin{center}
+\vspace*{3mm}
+{\LARGE\bfseries Asset and Liability Management\par}\vspace{3pt}
+{\large\itshape Net interest income simulation and sensitivities\par}
+{\small\textsc{Model development document}\enspace$\cdot$\enspace 28 December 2026}
+\end{center}
+\section{Document Control}\label{sec:1}
+\begin{tbl}{P{31mm}P{119mm}}
+Decision & How much should treasury pay to defer an April refinancing until July?\\
+Scope & Single-currency banking book, January to July 2026. Synthetic data, development tests and software architecture review.\\
+Rust engine & \href{https://github.com/jmelo11/quantsupport/tree/69fd1c1bc218423b7e976ac27fed22aa4f898dbd}{\texttt{69fd1c1bc218423b7e976ac27fed22aa4f898dbd}}\\
+Python bindings & \href{https://github.com/jmelo11/quantsupport-python/tree/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a}{\texttt{f1ae3cbf6e830c84930fc14a0caa2567f613cc8a}}\\
+Accountability & QuantSupport development evidence. Institutional model owner, independent validation and approval for use remain pending.\\
+\end{tbl}
+
+\section{Executive Summary}\label{sec:2}
+A bank funds EUR~12 million of fixed-rate loans with EUR~5 million of savings and EUR~7 million of wholesale debt. New deposits reprice faster than the loans. A rise in April rates can erode six-month net interest income (NII) even when lending grows.
+
+\lead{Decision in this example.} Seek the six-month quote at the transfer rate, conditional on July refinancing capacity. Against three-month borrowing, it raises fifth-percentile NII by EUR~13\,961 and lowers the share of paths below budget from 36.72\% to 26.76\%. Expected earnings after liquidity fall by EUR~424. Even one extra basis point breaches the miss limit on two repeats. Both tenors fail a combined rate and deposit shock.
+
+\lead{Evidence.} All 117 named local tests and 77 final comparisons pass. Three regressions required code changes. A separate one-reset benchmark needed more paths to meet the original tail tolerances. The failures remain in the record. The simulation weights are illustrative. No institution has established their predictive accuracy.
+
+\begin{tbl}{lrlr}
+\textbf{Review guide} & \textbf{Page} & \textbf{Decisions and controls} & \textbf{Page} \\
+\midrule
+I\quad Purpose & \pageref{sec:3} & V\quad Tests and exceptions & \pageref{sec:22}\\
+II\quad Economics and equations & \pageref{sec:6} & VI\quad Model risk and oversight & \pageref{sec:36}\\
+III\quad Inputs and conventions & \pageref{sec:13} & VII\quad References and derivations & \pageref{sec:42}\\
+IV\quad Architecture and example & \pageref{sec:18} & Evidence and reproduction & \pageref{sec:45}\\
+\end{tbl}
+
+\sheet{I\quad Purpose and selection}{The treasury decision}
+\section{Model Purpose and Intended Use}\label{sec:3}
+The asset and liability committee (ALCO) is considering a term extension on debt that funds an existing loan book. Compare the same customers, initial market and rate shocks. Change only the wholesale deposit tenor or spread. Ask which strategy protects the income budget, who absorbs the cost and when cash will next be needed.
+
+\begin{tbl}{P{36mm}P{113mm}}
+\textbf{User} & \textbf{Action informed by the projection}\\
+\midrule
+Treasury & Obtain firm quotes and verify that committed facilities cover the new maturity concentration, including debt raised during the horizon.\\
+Balance sheet risk & Identify the scenario nearest the downside limit. Reconcile its shortfall to lending, savings and refinancing by date.\\
+Commercial desks & Compare repricing new loans with retaining deposits. Allow for the different amounts and lengths of time each change affects.\\
+Finance & Bridge the chosen NII definition to the ledger. Explain liquidity charges, internal transfers and swap accrual separately.\\
+\end{tbl}
+
+\section{Product and Market Description}\label{sec:4}
+Opening contracts are signed loans and term deposits. A loan may start in the future at a rate already agreed. A production target instead becomes an executed contract only on delivery. A renewal is new business priced at the maturity date. Contractual coupon resets are another source of rate exposure.
+
+The engine also handles sight accounts, overdrafts, eligible reserves and fixed versus floating swap hedges through separate cash-flow rules. The worked bank uses term positions only. Tests cover selected mechanics of the wider set. A positive interest receipt benefits the bank. Asset principal draws cash and a deposit raises it.
+
+\section{Model Selection and Justification}\label{sec:5}
+A repricing ladder identifies the April gap. It cannot alone determine how much debt is replaced after prepayments and deposit renewals or which customer coupon the bank locks in. Dated projection preserves those interactions and the identity of the adverse path. A hand ledger and a closed-form reset distribution provide independent controls.
+
+A one-factor linear Gaussian Markov (LGM) rate model keeps the experiment inspectable and permits negative rates. Its single driver restricts relative moves across maturities. A conditional-curve interface permits a level and slope challenger without changing treasury rules. A new measure, volatility calibration or behavioural model needs its own assessment.
+
+\note{Use the results for controlled comparisons and development. Live forecasting, regulatory reporting, hedge designation, economic value of equity and liquidity compliance require additional analysis and approval. See \jump{38}.}
+\sheet{II\quad Economics}{Stocks, flows and information}
+\section{Notation and Definitions}\label{sec:6}
+Date 0 is the close of the opening inventory. Contract, dealing and report dates form an ordered union. A reporting cell represents one portfolio over one interval on one path. Closing amounts are stocks. Movements and accruals are flows.
+
+\begin{tbl}{P{31mm}P{118mm}}
+\textbf{Symbol} & \textbf{Meaning in this document}\\
+\midrule
+$t,s,T_i$ & Decision date, settlement date and payment dates. Times in formulas are year fractions measured from the opening date.\\
+$B_i,q_i,\delta_i$ & Outstanding principal after payment $i$, scheduled repayment per unit originally advanced and coupon accrual fraction.\\
+$D_t(u),L_t(u)$ & Benchmark and liquidity discount factors observed at $t$ for maturity $u$. $L$ describes only the liquidity component.\\
+$b,\ell,m,k$ & Annual benchmark, liquidity premium (LP), signed commercial margin and contractual customer rate. Their sum $b+\ell+m$ equals $k$ for a quoted fixed-rate issue.\\
+$c,\rho,G_t$ & Annual conditional prepayment rate (CPR), retained share at maturity and residual principal funding requirement.\\
+$Y_j,Z_j,w_j$ & Scenario $j$ consolidated NII, earnings after liquidity and hedges, and its nonnegative probability weight. Weights sum to one.\\
+\end{tbl}
+
+\section{Theoretical Foundations}\label{sec:7}
+An accrual measures interest earned or owed for elapsed time. Cash moves on the payment date. A six-month asset can therefore contribute NII in April without a coupon receipt. Opening accrued interest affects later receipts but belongs to the prior period. A refinancing changes future accruals from its settlement date.
+
+Funds transfer pricing (FTP) assigns the cost of obtaining funds for each contractual repayment. It separates the market benchmark from the cost of carrying liquidity to maturity. A commercial margin determines the final rate paid or received. Internal FTP reallocates performance between desks and treasury.
+
+\section{Model Assumptions}\label{sec:8}
+The example assumes full performance, no defaults, no credit losses, no fees or taxes, no early redemption of wholesale debt, capacity for all required new funding and immediate customer acceptance of the specified volumes. Behaviour is exogenous. The same 4\% CPR applies across eligible loans and renewal demand is independent of the offered rate. Each assumption can materially alter the adverse tail.
+
+\note{A basis point (bp) is $10^{-4}$ in decimal rate units. A percentage point (pp) is $10^{-2}$. Monetary amounts are EUR unless a table explicitly uses thousands or millions.}
+
+\sheet{II\quad Specification}{From a signed contract to a new offer}
+\section{Mathematical Specification}\label{sec:9}
+\subsection{Contract events and information dates}
+Register every possible issue date and the future maturities needed to quote each template. At $t$ use only fixings already published and conditional discounts observed at $t$. A two-year loan delivered in June needs discount factors for June payments two years later, even though the income projection stops in July. Registering these requests commits no principal.
+
+At each date, settle existing positions, including any signed advance starting that day. On decision dates run customer production and renewals, then treasury. On report dates reconcile internal transfers, record closing stocks and clear interval flows. A horizon issue enters the balance sheet with zero elapsed interest.
+
+\subsection{Principal, prepayment and accrued interest}
+For a receiving loan with opening balance $B$, annual rate $k$ and elapsed coupon fraction $\delta$, interest is $Bk\delta$. Let $S$ be scheduled principal due and $u$ the elapsed years since exposure began or the previous CPR review. On a review date,
+\[
+ P=(B-S)\{1-(1-c)^u\},\qquad B'=B-S-P.
+\]
+Without a review, $P=0$. Future scheduled amounts scale with surviving exposure. A full payoff releases carried interest once. Partial prepayment alone does not trigger a coupon. The receiving side collects principal, while a paying trade reverses the cash sign. A contractual floating coupon uses its own reset calendar.
+
+\subsection{Pricing an offer on the scenario curve}
+Write $D_i=D_t(T_i)$ and $L_i=L_t(T_i)$. For unit initial principal use $B_0=1$, $B_i=B_{i-1}-q_i$ and $\sum_i q_i=1$ before behavioural runoff. Equating the present value of scheduled principal and benchmark coupons to the advance gives
+\[
+ A=\sum_i D_i B_{i-1}\delta_i,\qquad
+ b=\frac{D_t(s)-\sum_i D_iq_i}{A}.
+\]
+Carry each slice until it returns, then express its cost per unit of annuity,
+\[
+ \ell=\frac{\sum_i D_i q_i\{L_t(s)/L_i-1\}}{A},
+ \qquad k=b+\ell+m .
+\]
+A level-instalment loan has $q_i=q_i(k)$. Solve for a consistent schedule at the final coupon. Price the contracted schedule first and apply future behavioural assumptions in projection. The shared \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/pricers/ftp/pricing.rs\#L321}{FTP calculation} also prices the deposit templates.
+
+\sheet{II\quad Specification}{From sales targets to borrowing}
+\subsection{Production, delivery and retention}
+A rule belongs to the portfolio receiving its trades. For period length $\Delta$ in years, $B$ denotes surviving principal when the period quantity is determined. A product mix allocates that quantity to individual makers and pricing rules with weights summing to one.
+
+\begin{tbl}{P{39mm}P{110mm}}
+\textbf{Rule} & \textbf{Production or renewal amount}\\
+\midrule
+Fixed volume & A specified gross amount per production period.\\
+Target balance & $(B^*-B)^+$, the positive amount needed to reach target $B^*$.\\
+Growth factor & $B\{(1+g)^\Delta-1\}$ with nonnegative annual growth $g$.\\
+Lognormal sales & $V_n=V_{n-1}\exp\{(\mu-\nu^2/2)\Delta+\nu\sqrt{\Delta}\,\epsilon_n\}$ with standard normal $\epsilon_n$, annual drift $\mu$ and volatility $\nu$.\\
+Renewal & $\rho M$ at maturity, where $M$ is actual final principal after earlier runoff. Coupons and voluntary prepayments do not renew.\\
+\end{tbl}
+
+The production calendar sets the volume period. A finer delivery calendar splits the amount over the scheduled dates. Deterministic production uses equal weights. For lognormal production, use a Brownian bridge $W^0$ pinned to zero at both ends of the period and normalize positive weights,
+\[
+ v_i=V_n\frac{\exp(\nu W^0_{u_i})}{\sum_h\exp(\nu W^0_{u_h})}.
+\]
+The complete period sums to $V_n$. Only disbursed amounts enter the book before a partial horizon. A change to daily delivery also changes the time exposed to rates. Equal monthly volume does not imply equal accrued income.
+
+\subsection{Funding the residual balance}
+For outstanding receiving principal $A_t$, drawn overdrafts $O_t$, paying term principal $K_t$ including existing wholesale debt, and sight deposits $S_t$,
+\[
+ G_t=(A_t+O_t-K_t-S_t)^+ .
+\]
+A rolling rule issues $G_t$ at the selected tenor mix. Matched funding instead takes successive positive net principal receipts, earliest first, up to the remaining gap. A EUR~70 gap facing EUR~40 and EUR~60 of receipts uses EUR~40 and EUR~30 of debt. A surplus causes no new draw. A future shortfall is assessed again at the next decision.
+
+\note{The gap omits coupons, swaps, undrawn facilities and segregated reserves. A treasury desk also needs a cash forecast and committed facilities. A zero principal gap cannot establish liquidity adequacy.}
+\sheet{II\quad Specification}{From rates to the distribution of income}
+\subsection{Conditional market scenarios}
+The native example evolves one ESTR factor under the driftless LGM numeraire measure. With mean reversion $\lambda$, absolute volatility $\sigma$ and Brownian motion $W$,
+\[
+ H(t)=\frac{1-e^{-\lambda t}}{\lambda},\qquad
+ dx_t=\sigma e^{\lambda t}\,dW_t,\qquad
+ \zeta(t)=\int_0^t\sigma^2 e^{2\lambda u}\,du.
+\]
+Use $x_0=0$ and $H(t)=t$ at zero mean reversion. With $\Delta H=H(T)-H(t)$ the model maps this state to a conditional discount,
+\[
+ D_t(T)=\frac{D_0(T)}{D_0(t)}
+ \exp\!\left[-\Delta H\,x_t-\tfrac12\{H(T)^2-H(t)^2\}\zeta(t)\right].
+\]
+The simulation uses the left endpoint for each diffusion increment. The discount formula uses integrated variance. Their difference matters on coarse grids (\jump{25}). Liquidity rolls down deterministically as $L_0(T)/L_0(t)$. A separate market implementation may supply conditional curves under another measure. The user must specify and validate its economic interpretation.
+
+\subsection{Consolidation and downside risk}
+For a reporting cell let $I$ be signed income, $F$ external benchmark expense, $C$ external liquidity expense and $J$ swap accrual. Sum over portfolios $p$ and reporting intervals $d$ before ranking any path,
+\[
+ Y_j=\sum_{p,d}(I-F)_{jpd},\qquad
+ Z_j=Y_j+\sum_{p,d}(J-C)_{jpd},\qquad
+ \bar Y=\sum_j w_jY_j .
+\]
+For budget $K$, let $\mathcal M=\{j:Y_j<K\}$. The miss probability is $p_K=\sum_{\mathcal M} w_j$. The conditional shortfall is $\sum_{\mathcal M}w_j(K-Y_j)/p_K$ when $p_K>0$. With no misses the conditional amount is undefined. The unconditional expected gap equals $\sum_jw_j(K-Y_j)^+$, including zeros.
+
+\subsection{Differentiating a decision path}
+Reverse-mode automatic differentiation (AD) accumulates $\sum_j\partial_\theta Y_j/N$ over $N$ equally weighted paths, following the decisions taken. Multiply by a shock $h$ in input units to obtain the local EUR change. The objective excludes separately reported liquidity expense and swap accrual. An LP shift can still change $Y$ through customer offers.
+
+\note{The model produces a distribution conditional on its measure. An expectation of accounting accruals under pricing dynamics is not automatically a real-world income forecast.}
+
+\sheet{II\quad Interpretation}{What a change in NII means}
+\section{Model Properties}\label{sec:10}
+An extra report splits accrued interest over the same contractual interval. On identical market observations it should leave total NII unchanged. A change to the actual booking date can alter interest and funding. Changing a simulated time grid can change the random coordinates even with a fixed seed. Use a shared prepared grid or verify equal observations when comparing policies.
+
+Prepayment reduces opening principal for later accruals. Its net effect depends on interest lost, any reinvestment and the cost of funding released. If existing debt cannot be repaid early, the immediate benefit of lower funding may be zero. A larger CPR need not have the same income effect in every portfolio.
+
+\section{Pricing Methodology}\label{sec:11}
+A signed trade contributes its full contractual coupon when it has no projected FTP quote. A newly quoted customer trade contributes the full customer rate. A separate internal benchmark and LP charge or credit is offset at treasury. A newly issued wholesale trade contributes its signed margin to $I$, benchmark expense to $F$ and liquidity cost to $C$.
+
+\begin{tbl}{P{54mm}rrr}
+\textbf{Illustration for half a year} & \textbf{NII} & \textbf{LP cost} & \textbf{After LP}\\
+\midrule
+Loan 100\,000 at 4.00\% & 2\,000 & 0 & 2\,000\\
+Funding at 2.50\% + 0.30\% LP + 0.10\% margin & $-1\,300$ & 150 & $-1\,450$\\
+\midrule
+Bank, before credit costs & 700 & 150 & 550\\
+\end{tbl}
+
+\section{Risk Measures and Sensitivities}\label{sec:12}
+For level $\alpha$, sort scenario earnings and select the first value whose cumulative weight reaches $\alpha$. Retain its path number for investigation. The distance $\bar Y-Q_{0.05}(Y)$ measures downside relative to mean. The budget shortfall in \jump{9} instead uses an agreed business threshold. It is not expected shortfall beyond a quantile.
+
+\lead{Policy comparison.} Calculate $\EE[Z_{\rm 3M}]-\EE[Z_{\rm 6M}]$ for the cost of protection. Compare the two marginal fifth percentiles. This difference generally differs from the fifth percentile of paired gains. For each trade-off report the price, tail benefit and new maturity exposure.
+
+\lead{Risk limits.} Use full repricing for tenor switches, finite stresses, loss frequencies and percentiles. Check both one-sided bumps at a binding target or a zero funding gap. The gradient of mean NII alone cannot resolve those decisions.
+\sheet{III\quad Inputs}{Reconstructing the experiment}
+\section{Market Data Requirements}\label{sec:13}
+The \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/examples/alm/data/curves.csv\#L1}{curve snapshot} contains synthetic, continuously compounded annual zero rates dated 15 January 2026. The ESTR label denotes the euro short-term rate benchmark. The separate EUR-LP curve represents the cost of term liquidity.
+
+\begin{tbl}{lrrrrr}
+\textbf{Tenor} & 0 days & 6 months & 1 year & 2 years & 3 years\\
+\midrule
+Benchmark (\%) & 2.30 & 2.40 & 2.50 & 2.60 & 2.70\\
+Liquidity (\%) & 0.30 & 0.33 & 0.35 & 0.40 & 0.43\\
+\end{tbl}
+
+Use the \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/examples/alm/data/loans.csv\#L1}{seven loan records} and \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/examples/alm/data/deposits.csv\#L1}{two savings records}. Validate identifiers, dates, currency, direction, size, reset status and day counts. Reconcile drawn principal separately from signed commitments. Require coverage to the final template payment, including payments beyond the reporting horizon. Obtain published fixing history for floating positions.
+
+\section{Market Conventions}\label{sec:14}
+Interpolate the example zero curves linearly with Actual/365 time. Use simple interest on contract accrual fractions. The two quarters contain 90 and 91 days. The January, April and July reports occur on the 15th. Commercial decisions can occur between reports. For other books preserve each contractual calendar, payment adjustment, fixing lag, compounding basis and historical cutoff.
+
+\section{Parameter Specification}\label{sec:15}
+The \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/examples/alm/stochastic_alm.py\#L30}{base assumptions} specify $\lambda=0.03$ per year, $\sigma=0.01$ in annualized absolute rate units, 4\% annual CPR and 80\% retention. New lending is EUR~60\,000 monthly with a $+150$ bp margin. Renewals split 60/40 across 3M and 6M deposits at $-50$ and $-30$ bp relative to FTP. Treasury initially pays the transfer rate.
+
+\section{Calibration Methodology}\label{sec:16}
+\textbf{NA for estimation in this run.} The scenario parameters are fixed and the curves are supplied directly. For a live study estimate rate dynamics under the chosen measure, fit runoff by customer cohort with dated exposures, and reconcile wholesale quotes to actual executable terms. Keep a separate out-of-time sample.
+
+\section{Calibration Diagnostics}\label{sec:17}
+\textbf{NOT EXECUTED for live calibration.} Required evidence includes residuals by maturity, stability of fitted volatility, CPR by loan age, renewal rates by offered spread and realized funding costs. The independent coupon solution in \jump{27} checks arithmetic only.
+\sheet{IV\quad Implementation}{Responsibility and dependency direction}
+\section{Numerical Methods}\label{sec:18}
+Prepare the potential market requests once per plan. A native path generator can compile its arithmetic or supply dated responses directly. The example uses antithetic pairs of Box--Muller normals from Owen-scrambled Sobol coordinates. A path number, seed, factor order and time grid identify a draw. Reuse prepared scenarios for compatible decisions in Rust. In Python verify paired fixings and customer issues explicitly.
+
+The \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/simulation.rs\#L285}{same path procedure} serves ordinary simulation and differentiation. The numerical run uses Rayon workers and retains issued trades. The AD run checkpoints the recording, accumulates the derivative for one path and releases its intermediate operations before proceeding. Each objective uses a common contractual schedule. Compensated sums reduce loss of precision in distribution statistics.
+
+\section{Software Implementation}\label{sec:19}
+\lead{Separation of concerns and dependency direction.} The economic rules are isolated from the user interface and storage. The Python adapter collects inputs and converts results. There is no need to start a database, notebook or HTTP service to simulate in Rust. The arrows show which components call the others.
+
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small,
+ box/.style={draw,minimum height=1.03cm,align=center,inner sep=4pt}]
+\node[box,text width=5.45cm] (py) at (3.15,2.7) {Python binding and snapshots};
+\node[box,text width=5.45cm] (rust) at (10.4,2.7) {Native Rust caller};
+\node[box,text width=12.7cm] (main) at (6.775,1.35) {ALM schedule, lifecycle, portfolio rules and earnings};
+\node[box,text width=5.45cm] (contract) at (3.15,0) {Portfolio, contracts, payments, FTP};
+\node[box,text width=5.45cm] (scenarios) at (10.4,0) {Scenario market and model traits};
+\draw[->] (py.south) -- (py.south |- main.north);
+\draw[->] (rust.south) -- (rust.south |- main.north);
+\draw[->] (contract.north |- main.south) -- (contract.north);
+\draw[->] (scenarios.north |- main.south) -- (scenarios.north);
+\end{tikzpicture}
+\end{center}
+
+The \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/simulation.rs\#L102}{constructor} takes date and base currency from a concrete pricing context. \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/simulations/projectionschedule.rs\#L431}{Preparation} also consumes history and roll-down curves. The \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/simulations/marketmodel.rs\#L148}{market model} supplies conditional discounts. The narrower \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/simulations/scenariomarket.rs\#L30}{scenario market} exposes current observations to policies. These interfaces allow a change of drivers without rewriting the book.
+
+\lead{Residual dependencies.} Rayon and the recording implementation remain concrete execution choices. The \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/src/alm/simulation.rs\#L323}{Python adapter} can supply a matrix of custom discounts. The \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/src/alm/simulation.rs\#L401}{gradient entry point} uses native recorded inputs. A user-supplied numerical callback therefore requires explicit repricing for sensitivities.
+
+\note{Controls H01--H02 scan 22 ALM files and 196 shared files for specified references. This evidence narrows the dependency review. It cannot prove the absence of all indirect dependencies.}
+
+\sheet{IV\quad Implementation}{Where changes propagate}
+\lead{Coupling and cohesion.} A portfolio owns its policy. Its \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/portfolio.rs\#L323}{opening state} shares signed contract schedules with every path. Each path advances its own balances, payment cursors, accrued amounts and pending deliveries. The \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/position.rs\#L655}{settlement logic} reuses the \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/instruments/fixedincome/loanpayment.rs\#L121}{loan payment calculation}. Hedge cash, accrual and gap reporting now live in \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/hedges.rs\#L288}{one hedge routine}.
+
+\begin{tbl}{P{37mm}P{112mm}}
+\textbf{Requested change} & \textbf{Required changes and development risk}\\
+\midrule
+New Rust sales rule & Implement \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/models/origination.rs\#L35}{Origination} and attach it to the target book. The \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/examples/alm/src/bin/portfolio.rs\#L13}{rate-sensitive example} runs outside the library. Existing settlement and reports are reused.\\
+Offer the rule in Python & The \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/src/alm/origination/models.rs\#L125}{model variants}, parameter conversion, \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/src/alm/registration.rs\#L20}{class registration} and \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/python/quantsupport/alm/__init__.pyi\#L1}{typing declarations} must agree. Add construction and gradient checks together to catch divergence.\\
+New term product & \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/position.rs\#L103}{Trade admission} recognizes two contract types. A new product can also change the \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/models/templates.rs\#L31}{maker}, \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/src/alm/origination/terms.rs\#L30}{maker conversion}, \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/src/alm/portfolios/projection.rs\#L211}{portfolio snapshot} and \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/src/alm/simulation.rs\#L493}{trade recovery}. This is the largest change surface. Consolidate conversion with recovery when extending the set.\\
+New report column & Native \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/reporting/earningscube.rs\#L22}{measure order} and \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/src/alm/reporting/earningscube.rs\#L20}{data-frame columns} are maintained separately. H03 checks 19 names and positions. Derive the labels from one declaration on the next change.\\
+\end{tbl}
+
+\lead{Change experiment.} In \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/examples/alm/src/bin/portfolio.rs\#L109}{X01} the sales rule adds a 90-day discount request on each application date, even though the loan pays monthly. It converts the resulting rate to an acceptance fraction, reducing applications by 10 percentage points per 100 bp above 2\%. The context signs the approved amount into the originating portfolio. The only new production code is in the caller. A separate \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/simulations/marketmodel.rs\#L403}{R45} experiment swaps flat rates for level and slope curves on the same request interface.
+
+\lead{Simplicity.} Borrowing uses the same deposits or loans and the same issuance mechanism as other portfolios. The two passes, declaration and booking, are justified by unknown future volumes. The \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/models/periodic.rs\#L190}{periodic model macro} and \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/models/origination.rs\#L234}{delivery queue access} make timing harder to trace across modules. Keep queue mutation behind a small scheduling operation when changing delivery rules. A new general workflow framework would add little.
+
+\lead{Testability.} A deterministic curve and two real trades suffice for a financial reference calculation. Eighteen tests also compile against the public library. Tests \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/simulations/marketmodel.rs\#L403}{R45}, \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_market_model.py\#L23}{P26} and \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_validation.py\#L85}{P65} substitute the market and permute paths. Testing gradients still needs a native recording scope. Use deterministic ledgers to challenge common arithmetic shared by simulation and AD.
+
+\note{Judgement. The architecture supports another rate process or origination policy today. A third product type and additional report columns merit focused refactoring first. This is a source review informed by the executable checks in \jump{33}.}
+
+\sheet{IV\quad Implementation}{Numerical and operational controls}
+\section{Numerical Stability and Error Handling}\label{sec:20}
+\lead{Market completeness.} The \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/simulation.rs\#L216}{schedule} declares dates and discount requests for possible future issues. Preparation maps them to a model response or an explicit roll-down. Missing observations, inconsistent dimensions and nonpositive or nonfinite discounts fail the run. A negative rate can legitimately give a discount above one. The \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/simulations/projectionschedule.rs\#L708}{fixing accessor} bars future information.
+
+A shared market grid may include other plans' dates. The \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/simulation.rs\#L253}{policy calendar} checks its own required decisions and reports against that grid. Additional flags belonging to other policies cannot create business. A missing required flag is an error. Rebuild the schedule after changing contracts or policy inputs.
+
+\lead{Contract integrity.} Reject unsupported products, inconsistent currency and invalid payment dates at admission. The agreed coupon must match the signed rate within $10^{-12}$. For a quoted loan, each opening principal share must agree within $10^{-10}$. Check settlement, size and maturity before booking. A mismatch can leave the NII ledger internally balanced while the recovered trade has a different value. Check both outcomes.
+
+\lead{Customer coupon.} The \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/pricers/ftp/pricing.rs\#L382}{coupon solver} rejects nonfinite rates, invalid discounts and a nonpositive annuity. For a rate-dependent repayment plan it iterates from zero for at most 64 trials. Two successive changes within $10^{-13}$ allow the repayment feedback to enter the derivative. The independent two-instalment check uses bracketing instead.
+
+\lead{Discontinuities.} A floor on borrowing or target production creates a kink. Where the active rule changes, report gain and loss directions separately. Discrete choices such as renewal tenor and booking frequency require a complete projection. Never impute a smooth derivative for a change of contract type.
+
+\lead{Scale.} Maturing and newly originated positions determine work per date. A finer delivery calendar increases potential offers and curve requests. Retained trades and report cells grow with the number of paths. Matched funding can register many combinations of decision and repayment dates. A production rollout needs a capacity test on its actual horizon, book and hardware.
+
+\begin{tbl}{P{44mm}P{105mm}}
+\textbf{Condition} & \textbf{Response}\\
+\midrule
+Rejected request & Preserve the scenario, request and index. Correct the input and rerun before using results. Never fill gaps with zero.\\
+Inconsistent ledger & Stop the affected comparison. Reconcile contract signs, initial accrued interest, decision order and duplicate postings.\\
+Near a limit & Repeat with independent scrambles and a larger sample. Review changes in the market grid as a separate source of error.\\
+\end{tbl}
+\sheet{IV\quad Application}{Reconcile before comparing strategies}
+\section{Worked Numerical Examples}\label{sec:21}
+\lead{1\quad Load the bank.} Four million at 4.1\%, four million at 4.8\% and four million at 2.4\% give EUR~12 million of drawn bullet loans. The EUR~100\,000 M107 loan is signed at 4.1\% but starts on 15 April. The two savings deposits pay 1.8\% on EUR~3 million and 1.9\% on EUR~2 million until April. Treasury borrows EUR~7 million in January.
+
+\lead{2\quad Set new business.} The opening indicative two-year loan offer has 24 monthly payments. At that date its benchmark is 2.5306\%, LP is 0.3636\% and lending margin is 1.5000\%, giving a 4.3942\% customer coupon. Requote at each monthly delivery. Six deliveries of EUR~60\,000 and M107 increase gross originations by EUR~460\,000. A delivery on 15 July has no time to earn interest inside the horizon.
+
+\lead{3\quad Follow retention.} In April, EUR~4 million renews. EUR~2.4 million matures in July and EUR~1.6 million in October. July renewals total EUR~1.92 million. Including expired contracts a second time would overstate deposits and understate refinancing. Reconcile the principal schedule on every path before trusting the cost comparison.
+
+\lead{4\quad Add earnings by scenario.} The 3M plan generates 8\,704 issues and 4\,608 report cells across 512 paths. Require each issue to match its offer and each internal transfer to cancel. The six-month averages below use signed EUR amounts.
+
+\begin{tbl}{lrrrr}
+\textbf{Portfolio} & \textbf{Income} & \textbf{Benchmark cost} & \textbf{NII} & \textbf{After LP}\\
+\midrule
+Lending & 227\,186.46 & 0 & 227\,186.46 & 227\,186.46\\
+Savings & $-46\,717.95$ & 0 & $-46\,717.95$ & $-46\,717.95$\\
+Funding & 0 & 91\,315.61 & $-91\,315.61$ & $-103\,859.32$\\
+\midrule
+Bank & 180\,468.51 & 91\,315.61 & 89\,152.90 & 76\,609.19\\
+\end{tbl}
+
+\lead{Reconciliation.} Lending less savings leaves EUR~180\,468.51. Deduct EUR~91\,315.61 of benchmark funding cost for NII. A further EUR~12\,543.71 of liquidity cost gives the contribution after LP. There are no hedges here. A report that deducts the internal FTP charge again would understate bank earnings.
+
+\lead{5\quad Investigate the tail.} Rank 26 is path 390. April ESTR is 3.17\% against 2.37\% on average. Treasury refinances EUR~8\,034\,476 at 3.62\%. Against mean NII, funding loses EUR~16\,681, savings loses EUR~8\,168 and lending gains EUR~326. Use the same adverse path across desks. Selecting each desk's worst outcome separately would describe a different bank.
+
+\note{The \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/examples/alm/stochastic_alm.py\#L175}{script} enforces reconciliation. The \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/examples/alm/stochastic_alm.ipynb}{executed notebook} provides the decision record. See \jump{26} for independent calculations from the path totals.}
+
+\sheet{IV\quad Application}{How much is the protection worth?}
+\lead{6\quad Set the tests before comparing quotes.} Allow at most 30\% of paths below EUR~85\,000 NII, require fifth-percentile NII of at least EUR~75\,000, and pay at most EUR~1\,000 in mean earnings after LP relative to 3M. Apply all three limits together. Compare two policies on the same April rates and customer trades.
+
+\begin{center}
+\begin{tikzpicture}[x=0.124cm,y=0.057cm,font=\footnotesize]
+\node[anchor=west,font=\small\bfseries] at (37,117) {Share of scenarios at or below each income level};
+\draw[semithick] (40,107) -- (46,107) node[right] {3M rolling};
+\draw[very thick,dashed] (74,107) -- (80,107) node[right] {6M rolling};
+\foreach \percentile in {5,30,50,75,100}{
+ \draw[thin,black!36] (40,\percentile) -- (140,\percentile);
+ \node[anchor=east] at (40,\percentile) {\percentile\%};
+}
+\draw (40,100) -- (40,0) -- (140,0);
+\foreach \income in {40,60,80,100,120,140}{
+ \draw (\income,0) -- ++(0,-1.7) node[below] {\income};
+}
+\draw[densely dotted,thick] (85,0) -- (85,100);
+\node[anchor=north east,fill=white,inner sep=2pt] at (84,96) {Budget 85};
+\begin{scope}
+\clip (40,0) rectangle (140,100);
+\draw[semithick] (30,0)
+ -| (44.93422,0.1953125)
+ -| (45.60399,0.3906250)
+ -| (46.77499,0.5859375)
+ -| (51.15701,0.7812500)
+ -| (53.73859,0.9765625)
+ -| (54.13934,1.1718750)
+ -| (56.61412,1.3671875)
+ -| (57.15747,1.5625000)
+ -| (58.54712,1.7578125)
+ -| (59.01669,1.9531250)
+ -| (59.29573,2.1484375)
+ -| (59.55182,2.3437500)
+ -| (59.81824,2.5390625)
+ -| (59.88758,2.7343750)
+ -| (60.10997,2.9296875)
+ -| (60.95911,3.1250000)
+ -| (60.97019,3.3203125)
+ -| (61.14637,3.5156250)
+ -| (61.59993,3.7109375)
+ -| (61.85270,3.9062500)
+ -| (61.98144,4.1015625)
+ -| (62.36682,4.2968750)
+ -| (62.79288,4.4921875)
+ -| (63.41411,4.6875000)
+ -| (64.34383,4.8828125)
+ -| (64.62935,5.0781250)
+ -| (65.06439,5.2734375)
+ -| (65.13946,5.4687500)
+ -| (65.39959,5.6640625)
+ -| (65.43194,5.8593750)
+ -| (65.76230,6.0546875)
+ -| (66.09796,6.2500000)
+ -| (67.18953,6.4453125)
+ -| (67.36785,6.6406250)
+ -| (67.54719,6.8359375)
+ -| (67.81650,7.0312500)
+ -| (67.81663,7.2265625)
+ -| (68.16430,7.4218750)
+ -| (68.18704,7.6171875)
+ -| (68.42561,7.8125000)
+ -| (68.53273,8.0078125)
+ -| (68.63027,8.2031250)
+ -| (68.87696,8.3984375)
+ -| (68.91246,8.5937500)
+ -| (69.16430,8.7890625)
+ -| (69.26883,8.9843750)
+ -| (69.35695,9.1796875)
+ -| (69.49601,9.3750000)
+ -| (69.63265,9.5703125)
+ -| (69.69690,9.7656250)
+ -| (69.78002,9.9609375)
+ -| (70.22387,10.1562500)
+ -| (70.27270,10.3515625)
+ -| (70.45388,10.5468750)
+ -| (70.73638,10.7421875)
+ -| (71.46888,10.9375000)
+ -| (71.60203,11.1328125)
+ -| (71.87451,11.3281250)
+ -| (72.04320,11.5234375)
+ -| (72.29691,11.7187500)
+ -| (72.43556,11.9140625)
+ -| (72.46309,12.1093750)
+ -| (72.64448,12.3046875)
+ -| (72.76242,12.5000000)
+ -| (72.77596,12.6953125)
+ -| (72.78197,12.8906250)
+ -| (72.81347,13.0859375)
+ -| (72.96860,13.2812500)
+ -| (73.17911,13.4765625)
+ -| (73.23998,13.6718750)
+ -| (73.42654,13.8671875)
+ -| (73.50635,14.0625000)
+ -| (73.75860,14.2578125)
+ -| (74.11670,14.4531250)
+ -| (74.13805,14.6484375)
+ -| (74.15039,14.8437500)
+ -| (74.25575,15.0390625)
+ -| (74.30764,15.2343750)
+ -| (74.35289,15.4296875)
+ -| (74.45080,15.6250000)
+ -| (74.59620,15.8203125)
+ -| (74.92253,16.0156250)
+ -| (74.96959,16.2109375)
+ -| (74.99075,16.4062500)
+ -| (75.00503,16.6015625)
+ -| (75.17359,16.7968750)
+ -| (75.33980,16.9921875)
+ -| (75.47439,17.1875000)
+ -| (75.50338,17.3828125)
+ -| (75.50634,17.5781250)
+ -| (75.53550,17.7734375)
+ -| (75.75468,17.9687500)
+ -| (75.87466,18.1640625)
+ -| (75.99244,18.3593750)
+ -| (76.12587,18.5546875)
+ -| (76.12826,18.7500000)
+ -| (76.28606,18.9453125)
+ -| (76.33791,19.1406250)
+ -| (76.50382,19.3359375)
+ -| (76.51013,19.5312500)
+ -| (76.52957,19.7265625)
+ -| (76.68467,19.9218750)
+ -| (76.70185,20.1171875)
+ -| (76.82027,20.3125000)
+ -| (76.90334,20.5078125)
+ -| (77.00299,20.7031250)
+ -| (77.16569,20.8984375)
+ -| (77.36728,21.0937500)
+ -| (77.37031,21.2890625)
+ -| (77.37994,21.4843750)
+ -| (77.53587,21.6796875)
+ -| (77.53829,21.8750000)
+ -| (77.81499,22.0703125)
+ -| (78.03451,22.2656250)
+ -| (78.05434,22.4609375)
+ -| (78.06988,22.6562500)
+ -| (78.27949,22.8515625)
+ -| (78.66833,23.0468750)
+ -| (79.02161,23.2421875)
+ -| (79.13695,23.4375000)
+ -| (79.16637,23.6328125)
+ -| (79.24332,23.8281250)
+ -| (79.36676,24.0234375)
+ -| (79.37351,24.2187500)
+ -| (79.38843,24.4140625)
+ -| (79.41241,24.6093750)
+ -| (79.42431,24.8046875)
+ -| (79.49597,25.0000000)
+ -| (79.52769,25.1953125)
+ -| (79.63193,25.3906250)
+ -| (79.68554,25.5859375)
+ -| (79.69138,25.7812500)
+ -| (79.77254,25.9765625)
+ -| (79.89149,26.1718750)
+ -| (79.99653,26.3671875)
+ -| (80.08685,26.5625000)
+ -| (80.11187,26.7578125)
+ -| (80.12758,26.9531250)
+ -| (80.20885,27.1484375)
+ -| (80.25328,27.3437500)
+ -| (80.29540,27.5390625)
+ -| (80.34481,27.7343750)
+ -| (80.36904,27.9296875)
+ -| (80.37396,28.1250000)
+ -| (80.61541,28.3203125)
+ -| (80.73286,28.5156250)
+ -| (80.80155,28.7109375)
+ -| (80.82204,28.9062500)
+ -| (80.85255,29.1015625)
+ -| (80.85448,29.2968750)
+ -| (80.86330,29.4921875)
+ -| (81.04795,29.6875000)
+ -| (81.08709,29.8828125)
+ -| (81.29077,30.0781250)
+ -| (81.30356,30.2734375)
+ -| (81.33226,30.4687500)
+ -| (81.38478,30.6640625)
+ -| (81.41628,30.8593750)
+ -| (81.46450,31.0546875)
+ -| (81.49532,31.2500000)
+ -| (81.54153,31.4453125)
+ -| (81.65695,31.6406250)
+ -| (81.74745,31.8359375)
+ -| (81.75442,32.0312500)
+ -| (82.03386,32.2265625)
+ -| (82.14801,32.4218750)
+ -| (82.19035,32.6171875)
+ -| (82.31518,32.8125000)
+ -| (82.39051,33.0078125)
+ -| (82.41765,33.2031250)
+ -| (82.44944,33.3984375)
+ -| (82.93536,33.5937500)
+ -| (83.56307,33.7890625)
+ -| (83.58545,33.9843750)
+ -| (83.59197,34.1796875)
+ -| (83.89336,34.3750000)
+ -| (83.97236,34.5703125)
+ -| (84.04549,34.7656250)
+ -| (84.12274,34.9609375)
+ -| (84.35698,35.1562500)
+ -| (84.43751,35.3515625)
+ -| (84.47643,35.5468750)
+ -| (84.49413,35.7421875)
+ -| (84.53817,35.9375000)
+ -| (84.58166,36.1328125)
+ -| (84.61936,36.3281250)
+ -| (84.76417,36.5234375)
+ -| (84.98790,36.7187500)
+ -| (85.00050,36.9140625)
+ -| (85.01343,37.1093750)
+ -| (85.05737,37.3046875)
+ -| (85.08405,37.5000000)
+ -| (85.13759,37.6953125)
+ -| (85.18370,37.8906250)
+ -| (85.20846,38.0859375)
+ -| (85.40588,38.2812500)
+ -| (85.61970,38.4765625)
+ -| (85.69203,38.6718750)
+ -| (85.71234,38.8671875)
+ -| (85.73137,39.0625000)
+ -| (85.81996,39.2578125)
+ -| (86.06491,39.4531250)
+ -| (86.10294,39.6484375)
+ -| (86.10940,39.8437500)
+ -| (86.11980,40.0390625)
+ -| (86.16262,40.2343750)
+ -| (86.25865,40.4296875)
+ -| (86.34157,40.6250000)
+ -| (86.68512,40.8203125)
+ -| (86.70847,41.0156250)
+ -| (86.76232,41.2109375)
+ -| (86.79098,41.4062500)
+ -| (86.79843,41.6015625)
+ -| (86.80606,41.7968750)
+ -| (86.82037,41.9921875)
+ -| (86.85462,42.1875000)
+ -| (86.88789,42.3828125)
+ -| (86.89010,42.5781250)
+ -| (86.90363,42.7734375)
+ -| (86.90867,42.9687500)
+ -| (86.95137,43.1640625)
+ -| (86.96962,43.3593750)
+ -| (87.23576,43.5546875)
+ -| (87.28521,43.7500000)
+ -| (87.33533,43.9453125)
+ -| (87.37238,44.1406250)
+ -| (87.39350,44.3359375)
+ -| (87.40444,44.5312500)
+ -| (87.43257,44.7265625)
+ -| (87.45137,44.9218750)
+ -| (87.53272,45.1171875)
+ -| (87.53675,45.3125000)
+ -| (87.53839,45.5078125)
+ -| (87.91448,45.7031250)
+ -| (87.93260,45.8984375)
+ -| (87.93610,46.0937500)
+ -| (88.02516,46.2890625)
+ -| (88.03459,46.4843750)
+ -| (88.05706,46.6796875)
+ -| (88.27833,46.8750000)
+ -| (88.38617,47.0703125)
+ -| (88.44897,47.2656250)
+ -| (88.45041,47.4609375)
+ -| (88.67539,47.6562500)
+ -| (88.72090,47.8515625)
+ -| (88.80011,48.0468750)
+ -| (88.80241,48.2421875)
+ -| (88.82474,48.4375000)
+ -| (88.84645,48.6328125)
+ -| (88.87060,48.8281250)
+ -| (88.87880,49.0234375)
+ -| (88.89274,49.2187500)
+ -| (88.89974,49.4140625)
+ -| (89.04186,49.6093750)
+ -| (89.08638,49.8046875)
+ -| (89.11142,50.0000000)
+ -| (89.21493,50.1953125)
+ -| (89.24010,50.3906250)
+ -| (89.28458,50.5859375)
+ -| (89.42671,50.7812500)
+ -| (89.43370,50.9765625)
+ -| (89.44762,51.1718750)
+ -| (89.45579,51.3671875)
+ -| (89.48000,51.5625000)
+ -| (89.50149,51.7578125)
+ -| (89.52395,51.9531250)
+ -| (89.52629,52.1484375)
+ -| (89.60552,52.3437500)
+ -| (89.65094,52.5390625)
+ -| (89.87592,52.7343750)
+ -| (89.87742,52.9296875)
+ -| (89.94017,53.1250000)
+ -| (90.04805,53.3203125)
+ -| (90.26930,53.5156250)
+ -| (90.29175,53.7109375)
+ -| (90.30117,53.9062500)
+ -| (90.39026,54.1015625)
+ -| (90.39351,54.2968750)
+ -| (90.41186,54.4921875)
+ -| (90.78762,54.6875000)
+ -| (90.78943,54.8828125)
+ -| (90.79327,55.0781250)
+ -| (90.87461,55.2734375)
+ -| (90.89358,55.4687500)
+ -| (90.92172,55.6640625)
+ -| (90.93267,55.8593750)
+ -| (90.95379,56.0546875)
+ -| (90.99080,56.2500000)
+ -| (91.04061,56.4453125)
+ -| (91.09034,56.6406250)
+ -| (91.35636,56.8359375)
+ -| (91.37445,57.0312500)
+ -| (91.41720,57.2265625)
+ -| (91.42233,57.4218750)
+ -| (91.43588,57.6171875)
+ -| (91.43808,57.8125000)
+ -| (91.47124,58.0078125)
+ -| (91.50541,58.2031250)
+ -| (91.51986,58.3984375)
+ -| (91.52742,58.5937500)
+ -| (91.53491,58.7890625)
+ -| (91.56361,58.9843750)
+ -| (91.61742,59.1796875)
+ -| (91.64072,59.3750000)
+ -| (91.98415,59.5703125)
+ -| (92.06696,59.7656250)
+ -| (92.16292,59.9609375)
+ -| (92.20569,60.1562500)
+ -| (92.21610,60.3515625)
+ -| (92.22245,60.5468750)
+ -| (92.26028,60.7421875)
+ -| (92.50511,60.9375000)
+ -| (92.59388,61.1328125)
+ -| (92.61282,61.3281250)
+ -| (92.63327,61.5234375)
+ -| (92.70556,61.7187500)
+ -| (92.91928,61.9140625)
+ -| (93.11644,62.1093750)
+ -| (93.14108,62.3046875)
+ -| (93.18730,62.5000000)
+ -| (93.24083,62.6953125)
+ -| (93.26720,62.8906250)
+ -| (93.31138,63.0859375)
+ -| (93.32416,63.2812500)
+ -| (93.33691,63.4765625)
+ -| (93.56047,63.6718750)
+ -| (93.70501,63.8671875)
+ -| (93.74268,64.0625000)
+ -| (93.78603,64.2578125)
+ -| (93.83028,64.4531250)
+ -| (93.84799,64.6484375)
+ -| (93.88680,64.8437500)
+ -| (93.96726,65.0390625)
+ -| (94.20132,65.2343750)
+ -| (94.27846,65.4296875)
+ -| (94.35151,65.6250000)
+ -| (94.43037,65.8203125)
+ -| (94.73139,66.0156250)
+ -| (94.73806,66.2109375)
+ -| (94.76051,66.4062500)
+ -| (95.38740,66.6015625)
+ -| (95.87269,66.7968750)
+ -| (95.90428,66.9921875)
+ -| (95.93154,67.1875000)
+ -| (96.00684,67.3828125)
+ -| (96.13147,67.5781250)
+ -| (96.17380,67.7734375)
+ -| (96.28781,67.9687500)
+ -| (96.56681,68.1640625)
+ -| (96.57372,68.3593750)
+ -| (96.66423,68.5546875)
+ -| (96.77911,68.7500000)
+ -| (96.82542,68.9453125)
+ -| (96.85599,69.1406250)
+ -| (96.90455,69.3359375)
+ -| (96.93599,69.5312500)
+ -| (96.98845,69.7265625)
+ -| (97.01705,69.9218750)
+ -| (97.02990,70.1171875)
+ -| (97.23292,70.3125000)
+ -| (97.27238,70.5078125)
+ -| (97.45648,70.7031250)
+ -| (97.46539,70.8984375)
+ -| (97.46740,71.0937500)
+ -| (97.49773,71.2890625)
+ -| (97.51830,71.4843750)
+ -| (97.58686,71.6796875)
+ -| (97.70403,71.8750000)
+ -| (97.94517,72.0703125)
+ -| (97.95005,72.2656250)
+ -| (97.97437,72.4609375)
+ -| (98.02342,72.6562500)
+ -| (98.06574,72.8515625)
+ -| (98.11004,73.0468750)
+ -| (98.19096,73.2421875)
+ -| (98.20677,73.4375000)
+ -| (98.23168,73.6328125)
+ -| (98.32173,73.8281250)
+ -| (98.42699,74.0234375)
+ -| (98.54561,74.2187500)
+ -| (98.62656,74.4140625)
+ -| (98.63237,74.6093750)
+ -| (98.68564,74.8046875)
+ -| (98.78993,75.0000000)
+ -| (98.82158,75.1953125)
+ -| (98.89311,75.3906250)
+ -| (98.90507,75.5859375)
+ -| (98.92904,75.7812500)
+ -| (98.94404,75.9765625)
+ -| (98.95062,76.1718750)
+ -| (99.07372,76.3671875)
+ -| (99.15067,76.5625000)
+ -| (99.17983,76.7578125)
+ -| (99.29522,76.9531250)
+ -| (99.64769,77.1484375)
+ -| (100.03567,77.3437500)
+ -| (100.24484,77.5390625)
+ -| (100.26050,77.7343750)
+ -| (100.28029,77.9296875)
+ -| (100.49911,78.1250000)
+ -| (100.77530,78.3203125)
+ -| (100.77780,78.5156250)
+ -| (100.93341,78.7109375)
+ -| (100.94274,78.9062500)
+ -| (100.94589,79.1015625)
+ -| (101.14713,79.2968750)
+ -| (101.30966,79.4921875)
+ -| (101.40878,79.6875000)
+ -| (101.49169,79.8828125)
+ -| (101.60990,80.0781250)
+ -| (101.62705,80.2734375)
+ -| (101.78165,80.4687500)
+ -| (101.80125,80.6640625)
+ -| (101.80726,80.8593750)
+ -| (101.97294,81.0546875)
+ -| (102.02466,81.2500000)
+ -| (102.18212,81.4453125)
+ -| (102.18452,81.6406250)
+ -| (102.31752,81.8359375)
+ -| (102.43515,82.0312500)
+ -| (102.55473,82.2265625)
+ -| (102.77343,82.4218750)
+ -| (102.80246,82.6171875)
+ -| (102.80524,82.8125000)
+ -| (102.83440,83.0078125)
+ -| (102.96847,83.2031250)
+ -| (103.13428,83.3984375)
+ -| (103.30227,83.5937500)
+ -| (103.31680,83.7890625)
+ -| (103.33762,83.9843750)
+ -| (103.38468,84.1796875)
+ -| (103.70990,84.3750000)
+ -| (103.85522,84.5703125)
+ -| (103.95282,84.7656250)
+ -| (103.99803,84.9609375)
+ -| (104.04959,85.1562500)
+ -| (104.15475,85.3515625)
+ -| (104.16712,85.5468750)
+ -| (104.18846,85.7421875)
+ -| (104.54538,85.9375000)
+ -| (104.79681,86.1328125)
+ -| (104.87641,86.3281250)
+ -| (105.06256,86.5234375)
+ -| (105.12323,86.7187500)
+ -| (105.33306,86.9140625)
+ -| (105.48765,87.1093750)
+ -| (105.51866,87.3046875)
+ -| (105.52465,87.5000000)
+ -| (105.53870,87.6953125)
+ -| (105.65614,87.8906250)
+ -| (105.83702,88.0859375)
+ -| (105.86451,88.2812500)
+ -| (106.00275,88.4765625)
+ -| (106.25558,88.6718750)
+ -| (106.42364,88.8671875)
+ -| (106.69524,89.0625000)
+ -| (106.82797,89.2578125)
+ -| (107.55789,89.4531250)
+ -| (107.83969,89.6484375)
+ -| (108.01987,89.8437500)
+ -| (108.06871,90.0390625)
+ -| (108.51123,90.2343750)
+ -| (108.59389,90.4296875)
+ -| (108.65771,90.6250000)
+ -| (108.79392,90.8203125)
+ -| (108.93231,91.0156250)
+ -| (109.02017,91.2109375)
+ -| (109.12427,91.4062500)
+ -| (109.37507,91.6015625)
+ -| (109.41060,91.7968750)
+ -| (109.65591,91.9921875)
+ -| (109.75336,92.1875000)
+ -| (109.86034,92.3828125)
+ -| (110.09811,92.5781250)
+ -| (110.12059,92.7734375)
+ -| (110.46665,92.9687500)
+ -| (110.46690,93.1640625)
+ -| (110.73526,93.3593750)
+ -| (110.91374,93.5546875)
+ -| (111.09036,93.7500000)
+ -| (112.17822,93.9453125)
+ -| (112.51223,94.1406250)
+ -| (112.84119,94.3359375)
+ -| (112.87377,94.5312500)
+ -| (113.13269,94.7265625)
+ -| (113.20742,94.9218750)
+ -| (113.64039,95.1171875)
+ -| (113.92433,95.3125000)
+ -| (114.84934,95.5078125)
+ -| (115.46815,95.7031250)
+ -| (115.89169,95.8984375)
+ -| (116.27505,96.0937500)
+ -| (116.40335,96.2890625)
+ -| (116.65488,96.4843750)
+ -| (117.10636,96.6796875)
+ -| (117.28094,96.8750000)
+ -| (117.29242,97.0703125)
+ -| (118.13678,97.2656250)
+ -| (118.35805,97.4609375)
+ -| (118.42681,97.6562500)
+ -| (118.69190,97.8515625)
+ -| (118.94606,98.0468750)
+ -| (119.22399,98.2421875)
+ -| (119.69099,98.4375000)
+ -| (121.07255,98.6328125)
+ -| (121.61245,98.8281250)
+ -| (124.07147,99.0234375)
+ -| (124.46924,99.2187500)
+ -| (127.03329,99.4140625)
+ -| (131.38211,99.6093750)
+ -| (132.54394,99.8046875)
+ -| (133.20722,100.0000000)
+ -- (150,100);
+\draw[very thick,dashed] (30,0)
+ -| (70.38265,0.1953125)
+ -| (70.70876,0.3906250)
+ -| (71.19798,0.5859375)
+ -| (72.99111,0.7812500)
+ -| (74.04701,0.9765625)
+ -| (74.23293,1.1718750)
+ -| (75.25011,1.3671875)
+ -| (75.47664,1.5625000)
+ -| (76.07823,1.7578125)
+ -| (76.22767,1.9531250)
+ -| (76.32697,2.1484375)
+ -| (76.46279,2.3437500)
+ -| (76.61903,2.5390625)
+ -| (76.62393,2.7343750)
+ -| (76.68339,2.9296875)
+ -| (77.04271,3.1250000)
+ -| (77.12175,3.3203125)
+ -| (77.14431,3.5156250)
+ -| (77.34575,3.7109375)
+ -| (77.42223,3.9062500)
+ -| (77.47430,4.1015625)
+ -| (77.67063,4.2968750)
+ -| (77.81308,4.4921875)
+ -| (78.03643,4.6875000)
+ -| (78.47707,4.8828125)
+ -| (78.58985,5.0781250)
+ -| (78.75496,5.2734375)
+ -| (78.75809,5.4687500)
+ -| (78.89155,5.6640625)
+ -| (78.89376,5.8593750)
+ -| (79.03615,6.0546875)
+ -| (79.18741,6.2500000)
+ -| (79.66394,6.4453125)
+ -| (79.68266,6.6406250)
+ -| (79.79053,6.8359375)
+ -| (79.85882,7.0312500)
+ -| (79.89120,7.2265625)
+ -| (80.04516,7.4218750)
+ -| (80.06387,7.6171875)
+ -| (80.14759,7.8125000)
+ -| (80.18697,8.0078125)
+ -| (80.25676,8.2031250)
+ -| (80.31976,8.3984375)
+ -| (80.36238,8.5937500)
+ -| (80.47961,8.7890625)
+ -| (80.50028,8.9843750)
+ -| (80.53364,9.1796875)
+ -| (80.63951,9.3750000)
+ -| (80.66159,9.5703125)
+ -| (80.70067,9.7656250)
+ -| (80.71673,9.9609375)
+ -| (80.87638,10.1562500)
+ -| (80.93836,10.3515625)
+ -| (80.98724,10.5468750)
+ -| (81.07810,10.7421875)
+ -| (81.44583,10.9375000)
+ -| (81.48034,11.1328125)
+ -| (81.55916,11.3281250)
+ -| (81.63670,11.5234375)
+ -| (81.76597,11.7187500)
+ -| (81.81562,11.9140625)
+ -| (81.83795,12.1093750)
+ -| (81.88785,12.3046875)
+ -| (81.93334,12.5000000)
+ -| (81.97783,12.6953125)
+ -| (81.99043,12.8906250)
+ -| (82.03152,13.0859375)
+ -| (82.04685,13.2812500)
+ -| (82.13663,13.4765625)
+ -| (82.15445,13.6718750)
+ -| (82.17794,13.8671875)
+ -| (82.23405,14.0625000)
+ -| (82.32514,14.2578125)
+ -| (82.51070,14.4531250)
+ -| (82.51774,14.6484375)
+ -| (82.51799,14.8437500)
+ -| (82.58678,15.0390625)
+ -| (82.60232,15.2343750)
+ -| (82.61764,15.4296875)
+ -| (82.64845,15.6250000)
+ -| (82.72364,15.8203125)
+ -| (82.83161,16.0156250)
+ -| (82.86160,16.2109375)
+ -| (82.87509,16.4062500)
+ -| (82.88235,16.6015625)
+ -| (82.93692,16.7968750)
+ -| (82.97346,16.9921875)
+ -| (83.06336,17.1875000)
+ -| (83.06895,17.3828125)
+ -| (83.10607,17.5781250)
+ -| (83.12630,17.7734375)
+ -| (83.21080,17.9687500)
+ -| (83.22710,18.1640625)
+ -| (83.24965,18.3593750)
+ -| (83.36228,18.5546875)
+ -| (83.37788,18.7500000)
+ -| (83.39642,18.9453125)
+ -| (83.42007,19.1406250)
+ -| (83.47265,19.3359375)
+ -| (83.49711,19.5312500)
+ -| (83.53579,19.7265625)
+ -| (83.59265,19.9218750)
+ -| (83.59268,20.1171875)
+ -| (83.64222,20.3125000)
+ -| (83.71547,20.5078125)
+ -| (83.75521,20.7031250)
+ -| (83.76621,20.8984375)
+ -| (83.82783,21.0937500)
+ -| (83.87071,21.2890625)
+ -| (83.91278,21.4843750)
+ -| (83.91945,21.6796875)
+ -| (83.95430,21.8750000)
+ -| (84.03352,22.0703125)
+ -| (84.14286,22.2656250)
+ -| (84.15263,22.4609375)
+ -| (84.19492,22.6562500)
+ -| (84.24560,22.8515625)
+ -| (84.40293,23.0468750)
+ -| (84.52377,23.2421875)
+ -| (84.57498,23.4375000)
+ -| (84.58127,23.6328125)
+ -| (84.62273,23.8281250)
+ -| (84.70862,24.0234375)
+ -| (84.71040,24.2187500)
+ -| (84.71326,24.4140625)
+ -| (84.71643,24.6093750)
+ -| (84.72889,24.8046875)
+ -| (84.73257,25.0000000)
+ -| (84.74294,25.1953125)
+ -| (84.78295,25.3906250)
+ -| (84.81080,25.5859375)
+ -| (84.83438,25.7812500)
+ -| (84.85792,25.9765625)
+ -| (84.88081,26.1718750)
+ -| (84.93864,26.3671875)
+ -| (84.96554,26.5625000)
+ -| (84.96991,26.7578125)
+ -| (85.01289,26.9531250)
+ -| (85.03400,27.1484375)
+ -| (85.07973,27.3437500)
+ -| (85.08873,27.5390625)
+ -| (85.10383,27.7343750)
+ -| (85.10683,27.9296875)
+ -| (85.12318,28.1250000)
+ -| (85.24036,28.3203125)
+ -| (85.27747,28.5156250)
+ -| (85.28490,28.7109375)
+ -| (85.28833,28.9062500)
+ -| (85.29865,29.1015625)
+ -| (85.31648,29.2968750)
+ -| (85.33477,29.4921875)
+ -| (85.41824,29.6875000)
+ -| (85.43345,29.8828125)
+ -| (85.50435,30.0781250)
+ -| (85.52027,30.2734375)
+ -| (85.52340,30.4687500)
+ -| (85.52968,30.6640625)
+ -| (85.54480,30.8593750)
+ -| (85.59603,31.0546875)
+ -| (85.60981,31.2500000)
+ -| (85.61028,31.4453125)
+ -| (85.64756,31.6406250)
+ -| (85.65696,31.8359375)
+ -| (85.72177,32.0312500)
+ -| (85.83215,32.2265625)
+ -| (85.85173,32.4218750)
+ -| (85.89694,32.6171875)
+ -| (85.89774,32.8125000)
+ -| (85.90403,33.0078125)
+ -| (85.92965,33.2031250)
+ -| (86.01662,33.3984375)
+ -| (86.16377,33.5937500)
+ -| (86.44785,33.7890625)
+ -| (86.46059,33.9843750)
+ -| (86.52192,34.1796875)
+ -| (86.55697,34.3750000)
+ -| (86.58728,34.5703125)
+ -| (86.62635,34.7656250)
+ -| (86.66652,34.9609375)
+ -| (86.73907,35.1562500)
+ -| (86.79789,35.3515625)
+ -| (86.83991,35.5468750)
+ -| (86.85549,35.7421875)
+ -| (86.85878,35.9375000)
+ -| (86.86934,36.1328125)
+ -| (86.87315,36.3281250)
+ -| (86.93512,36.5234375)
+ -| (87.02355,36.7187500)
+ -| (87.03713,36.9140625)
+ -| (87.07898,37.1093750)
+ -| (87.09171,37.3046875)
+ -| (87.09287,37.5000000)
+ -| (87.09945,37.6953125)
+ -| (87.11507,37.8906250)
+ -| (87.11514,38.0859375)
+ -| (87.23175,38.2812500)
+ -| (87.27447,38.4765625)
+ -| (87.32578,38.6718750)
+ -| (87.34718,38.8671875)
+ -| (87.37952,39.0625000)
+ -| (87.41221,39.2578125)
+ -| (87.47936,39.4531250)
+ -| (87.47985,39.6484375)
+ -| (87.48924,39.8437500)
+ -| (87.49561,40.0390625)
+ -| (87.50383,40.2343750)
+ -| (87.59880,40.4296875)
+ -| (87.61634,40.6250000)
+ -| (87.68428,40.8203125)
+ -| (87.68898,41.0156250)
+ -| (87.74302,41.2109375)
+ -| (87.77597,41.4062500)
+ -| (87.77958,41.6015625)
+ -| (87.78707,41.7968750)
+ -| (87.79980,41.9921875)
+ -| (87.81070,42.1875000)
+ -| (87.81206,42.3828125)
+ -| (87.83082,42.5781250)
+ -| (87.83593,42.7734375)
+ -| (87.84848,42.9687500)
+ -| (87.85108,43.1640625)
+ -| (87.85684,43.3593750)
+ -| (87.97139,43.5546875)
+ -| (87.99743,43.7500000)
+ -| (88.01331,43.9453125)
+ -| (88.01910,44.1406250)
+ -| (88.03162,44.3359375)
+ -| (88.04504,44.5312500)
+ -| (88.05737,44.7265625)
+ -| (88.07341,44.9218750)
+ -| (88.09267,45.1171875)
+ -| (88.10056,45.3125000)
+ -| (88.13394,45.5078125)
+ -| (88.21876,45.7031250)
+ -| (88.27447,45.8984375)
+ -| (88.27766,46.0937500)
+ -| (88.27948,46.2890625)
+ -| (88.28197,46.4843750)
+ -| (88.31932,46.6796875)
+ -| (88.38321,46.8750000)
+ -| (88.42750,47.0703125)
+ -| (88.47097,47.2656250)
+ -| (88.47274,47.4609375)
+ -| (88.49150,47.6562500)
+ -| (88.54026,47.8515625)
+ -| (88.59470,48.0468750)
+ -| (88.60135,48.2421875)
+ -| (88.61888,48.4375000)
+ -| (88.62608,48.6328125)
+ -| (88.62733,48.8281250)
+ -| (88.63471,49.0234375)
+ -| (88.65298,49.2187500)
+ -| (88.65607,49.4140625)
+ -| (88.69596,49.6093750)
+ -| (88.74442,49.8046875)
+ -| (88.74478,50.0000000)
+ -| (88.77884,50.1953125)
+ -| (88.77915,50.3906250)
+ -| (88.82739,50.5859375)
+ -| (88.86743,50.7812500)
+ -| (88.87059,50.9765625)
+ -| (88.88899,51.1718750)
+ -| (88.89635,51.3671875)
+ -| (88.89761,51.5625000)
+ -| (88.90483,51.7578125)
+ -| (88.92211,51.9531250)
+ -| (88.92891,52.1484375)
+ -| (88.98335,52.3437500)
+ -| (89.03192,52.5390625)
+ -| (89.05080,52.7343750)
+ -| (89.05265,52.9296875)
+ -| (89.09593,53.1250000)
+ -| (89.14047,53.3203125)
+ -| (89.20428,53.5156250)
+ -| (89.24153,53.7109375)
+ -| (89.24417,53.9062500)
+ -| (89.24588,54.1015625)
+ -| (89.24915,54.2968750)
+ -| (89.30469,54.4921875)
+ -| (89.38949,54.6875000)
+ -| (89.42271,54.8828125)
+ -| (89.43071,55.0781250)
+ -| (89.44985,55.2734375)
+ -| (89.46615,55.4687500)
+ -| (89.47818,55.6640625)
+ -| (89.49194,55.8593750)
+ -| (89.50445,56.0546875)
+ -| (89.51019,56.2500000)
+ -| (89.52610,56.4453125)
+ -| (89.55213,56.6406250)
+ -| (89.66638,56.8359375)
+ -| (89.67237,57.0312500)
+ -| (89.67486,57.2265625)
+ -| (89.68747,57.4218750)
+ -| (89.69261,57.6171875)
+ -| (89.71138,57.8125000)
+ -| (89.71260,58.0078125)
+ -| (89.72337,58.2031250)
+ -| (89.73632,58.3984375)
+ -| (89.74374,58.5937500)
+ -| (89.74739,58.7890625)
+ -| (89.78039,58.9843750)
+ -| (89.83373,59.1796875)
+ -| (89.83876,59.3750000)
+ -| (89.90694,59.5703125)
+ -| (89.92433,59.7656250)
+ -| (90.01908,59.9609375)
+ -| (90.02706,60.1562500)
+ -| (90.03392,60.3515625)
+ -| (90.04297,60.5468750)
+ -| (90.04378,60.7421875)
+ -| (90.11059,60.9375000)
+ -| (90.14338,61.1328125)
+ -| (90.17573,61.3281250)
+ -| (90.19726,61.5234375)
+ -| (90.24854,61.7187500)
+ -| (90.29115,61.9140625)
+ -| (90.40737,62.1093750)
+ -| (90.40766,62.3046875)
+ -| (90.42337,62.5000000)
+ -| (90.42978,62.6953125)
+ -| (90.43111,62.8906250)
+ -| (90.44345,63.0859375)
+ -| (90.48538,63.2812500)
+ -| (90.49920,63.4765625)
+ -| (90.58759,63.6718750)
+ -| (90.64916,63.8671875)
+ -| (90.65293,64.0625000)
+ -| (90.66367,64.2578125)
+ -| (90.66676,64.4531250)
+ -| (90.68264,64.6484375)
+ -| (90.72460,64.8437500)
+ -| (90.78328,65.0390625)
+ -| (90.85584,65.2343750)
+ -| (90.89594,65.4296875)
+ -| (90.93476,65.6250000)
+ -| (90.96517,65.8203125)
+ -| (90.99984,66.0156250)
+ -| (91.06135,66.2109375)
+ -| (91.07419,66.4062500)
+ -| (91.35786,66.6015625)
+ -| (91.50439,66.7968750)
+ -| (91.59124,66.9921875)
+ -| (91.61703,67.1875000)
+ -| (91.62339,67.3828125)
+ -| (91.62392,67.5781250)
+ -| (91.66937,67.7734375)
+ -| (91.68883,67.9687500)
+ -| (91.79889,68.1640625)
+ -| (91.86362,68.3593750)
+ -| (91.87313,68.5546875)
+ -| (91.91011,68.7500000)
+ -| (91.91025,68.9453125)
+ -| (91.92401,69.1406250)
+ -| (91.97575,69.3359375)
+ -| (91.99084,69.5312500)
+ -| (91.99707,69.7265625)
+ -| (92.00016,69.9218750)
+ -| (92.01598,70.1171875)
+ -| (92.08637,70.3125000)
+ -| (92.10198,70.5078125)
+ -| (92.18493,70.7031250)
+ -| (92.20354,70.8984375)
+ -| (92.22109,71.0937500)
+ -| (92.23154,71.2890625)
+ -| (92.23488,71.4843750)
+ -| (92.24235,71.6796875)
+ -| (92.27929,71.8750000)
+ -| (92.39631,72.0703125)
+ -| (92.41277,72.2656250)
+ -| (92.41568,72.4609375)
+ -| (92.43063,72.6562500)
+ -| (92.43980,72.8515625)
+ -| (92.48505,73.0468750)
+ -| (92.50622,73.2421875)
+ -| (92.54891,73.4375000)
+ -| (92.55353,73.6328125)
+ -| (92.58047,73.8281250)
+ -| (92.63805,74.0234375)
+ -| (92.66112,74.2187500)
+ -| (92.68443,74.4140625)
+ -| (92.70802,74.6093750)
+ -| (92.73496,74.8046875)
+ -| (92.77550,75.0000000)
+ -| (92.78605,75.1953125)
+ -| (92.78970,75.3906250)
+ -| (92.80213,75.5859375)
+ -| (92.80537,75.7812500)
+ -| (92.80823,75.9765625)
+ -| (92.80982,76.1718750)
+ -| (92.89565,76.3671875)
+ -| (92.93672,76.5625000)
+ -| (92.94325,76.7578125)
+ -| (92.99408,76.9531250)
+ -| (93.11483,77.1484375)
+ -| (93.27154,77.3437500)
+ -| (93.32203,77.5390625)
+ -| (93.36451,77.7343750)
+ -| (93.37429,77.9296875)
+ -| (93.48275,78.1250000)
+ -| (93.56204,78.3203125)
+ -| (93.59646,78.5156250)
+ -| (93.60360,78.7109375)
+ -| (93.64558,78.9062500)
+ -| (93.68806,79.1015625)
+ -| (93.74971,79.2968750)
+ -| (93.76063,79.4921875)
+ -| (93.80002,79.6875000)
+ -| (93.87310,79.8828125)
+ -| (93.92267,80.0781250)
+ -| (93.92267,80.2734375)
+ -| (93.97897,80.4687500)
+ -| (94.01811,80.6640625)
+ -| (94.04188,80.8593750)
+ -| (94.09462,81.0546875)
+ -| (94.11822,81.2500000)
+ -| (94.13671,81.4453125)
+ -| (94.15227,81.6406250)
+ -| (94.26462,81.8359375)
+ -| (94.28670,82.0312500)
+ -| (94.30319,82.2265625)
+ -| (94.38749,82.4218750)
+ -| (94.40758,82.6171875)
+ -| (94.44412,82.8125000)
+ -| (94.45034,83.0078125)
+ -| (94.53948,83.2031250)
+ -| (94.57604,83.3984375)
+ -| (94.63062,83.5937500)
+ -| (94.63746,83.7890625)
+ -| (94.65071,83.9843750)
+ -| (94.68097,84.1796875)
+ -| (94.78821,84.3750000)
+ -| (94.86362,84.5703125)
+ -| (94.89426,84.7656250)
+ -| (94.90908,84.9609375)
+ -| (94.92503,85.1562500)
+ -| (94.99370,85.3515625)
+ -| (94.99375,85.5468750)
+ -| (95.00093,85.7421875)
+ -| (95.18568,85.9375000)
+ -| (95.27608,86.1328125)
+ -| (95.33213,86.3281250)
+ -| (95.35572,86.5234375)
+ -| (95.37340,86.7187500)
+ -| (95.46261,86.9140625)
+ -| (95.47725,87.1093750)
+ -| (95.51819,87.3046875)
+ -| (95.53138,87.5000000)
+ -| (95.57608,87.6953125)
+ -| (95.62105,87.8906250)
+ -| (95.67072,88.0859375)
+ -| (95.69315,88.2812500)
+ -| (95.74250,88.4765625)
+ -| (95.87124,88.6718750)
+ -| (95.94827,88.8671875)
+ -| (96.02674,89.0625000)
+ -| (96.06106,89.2578125)
+ -| (96.42699,89.4531250)
+ -| (96.51789,89.6484375)
+ -| (96.56607,89.8437500)
+ -| (96.62750,90.0390625)
+ -| (96.78716,90.2343750)
+ -| (96.80279,90.4296875)
+ -| (96.84129,90.6250000)
+ -| (96.86353,90.8203125)
+ -| (96.96870,91.0156250)
+ -| (97.00182,91.2109375)
+ -| (97.02262,91.4062500)
+ -| (97.13892,91.6015625)
+ -| (97.18174,91.7968750)
+ -| (97.24362,91.9921875)
+ -| (97.31350,92.1875000)
+ -| (97.35317,92.3828125)
+ -| (97.43626,92.5781250)
+ -| (97.45498,92.7734375)
+ -| (97.60795,92.9687500)
+ -| (97.63987,93.1640625)
+ -| (97.70824,93.3593750)
+ -| (97.81553,93.5546875)
+ -| (97.83218,93.7500000)
+ -| (98.30764,93.9453125)
+ -| (98.45767,94.1406250)
+ -| (98.59998,94.3359375)
+ -| (98.60148,94.5312500)
+ -| (98.73497,94.7265625)
+ -| (98.73785,94.9218750)
+ -| (98.90169,95.1171875)
+ -| (99.01338,95.3125000)
+ -| (99.45044,95.5078125)
+ -| (99.67362,95.7031250)
+ -| (99.81440,95.8984375)
+ -| (100.00925,96.0937500)
+ -| (100.06131,96.2890625)
+ -| (100.13727,96.4843750)
+ -| (100.33775,96.6796875)
+ -| (100.35941,96.8750000)
+ -| (100.43747,97.0703125)
+ -| (100.79482,97.2656250)
+ -| (100.85372,97.4609375)
+ -| (100.85830,97.6562500)
+ -| (101.01376,97.8515625)
+ -| (101.14756,98.0468750)
+ -| (101.24709,98.2421875)
+ -| (101.39525,98.4375000)
+ -| (101.99237,98.6328125)
+ -| (102.21680,98.8281250)
+ -| (103.22480,99.0234375)
+ -| (103.40879,99.2187500)
+ -| (104.45503,99.4140625)
+ -| (106.22947,99.6093750)
+ -| (106.71360,99.8046875)
+ -| (107.03471,100.0000000)
+ -- (150,100);
+\end{scope}
+\fill (85,36.71875) circle[radius=1.6pt];
+\fill (85,26.7578125) circle[radius=1.6pt];
+\draw (84.7,36.72) -- (77,43) node[anchor=east,fill=white,inner sep=2pt] {3M\enspace 36.72\%};
+\draw (85.3,26.76) -- (94,20) node[anchor=west,fill=white,inner sep=2pt] {6M\enspace 26.76\%};
+\node at (90,-13) {Six-month NII, thousands of EUR};
+\end{tikzpicture}
+\end{center}
+
+\begin{tbl}{lrrr}
+\textbf{Metric} & \textbf{3M} & \textbf{6M} & \textbf{6M less 3M}\\
+\midrule
+Mean NII & 89\,153 & 88\,756 & $-397$\\
+Fifth-percentile NII & 64\,629 & 78\,590 & $+13\,961$\\
+Below budget & 188 of 512 & 137 of 512 & $-51$ paths\\
+Miss frequency & 36.72\% & 26.76\% & $-9.96$ pp\\
+Mean shortfall given a miss & 10\,907 & 3\,751 & $-7\,156$\\
+Mean after LP & 76\,609 & 76\,185 & $-424$\\
+\end{tbl}
+
+\lead{7\quad Take a conditional recommendation to ALCO.} Six-month funding narrows both tails. It outperforms on just 47.5\% of paired paths. It buys protection against a high April refinancing rate and gives up part of the gain when rates fall. Seek the 6M quote at FTP. Review any markup using the repeated scrambles in \jump{30}. Verify the July maturity ladder and collateral availability.
+
+\note{The curves use all 512 observations for each policy. No path equals the budget, so their heights there equal the strict miss frequencies. Values and differences are rounded separately.}
+\sheet{V\quad Validation}{Criteria and loan arithmetic}
+\section{Testing Strategy}\label{sec:22}
+Start with independent, deterministic cash-flow identities. Then test a solvable stochastic position, reconstruct risk from saved paths, reprice sensitivities, vary the sample and challenge the software boundaries. The \href{https://github.com/jmelo11/quantsupport-mdd/blob/feat/alm-stochastic/validation/alm/README.md}{procedure register} gives the objective, risks, input conventions, reference and interpretation by test family. Every row below is local development evidence.
+
+For reference $r$ and observation $x$ use $e=x-r$. Pass when $|e|$ is no greater than the stated absolute limit in the row's unit. Relative error is $|e|/|r|$, or NA at zero. Use unrounded values to decide. A zero limit denotes exact agreement. For flags, one means true. An expected business limit breach can be a passing test of the decision logic.
+
+\begin{tbl}{P{42mm}P{107mm}}
+\textbf{Proposed tolerance} & \textbf{Reason}\\
+\midrule
+$10^{-7}$ EUR, $10^{-12}$ probability or percentage & Allows floating-point cancellation in deterministic sums. A lost cent or one misclassified main path would exceed these limits by several orders of magnitude.\\
+$10^{-11}$ rate or share & Leaves room for the iterative solution while detecting small errors in principal or annualization.\\
+EUR~0.01 per risk shock & Requires the two derivative calculations to agree within one reporting cent after scaling.\\
+Simulation comparisons & Larger, explicitly economic bounds apply to sampling and discretization in \jump{25} and \jump{31}. They require institutional review.\\
+\end{tbl}
+
+\section{Theoretical Consistency Tests}\label{sec:23}
+\lead{A\quad Can a new report generate income?} Use one EUR~100\,000 bullet loan at 4\%. The only review is 15 April at 19\% annual CPR. Let $a=90/365$, $d=91/365$ and $U=100\,000(1-0.19)^a$. Compare prepaid principal $100\,000-U$ (A01), July balance $U$ (A02) and NII $0.04(100\,000a+Ud)$ (A03). Insert reports on 15 February and 11 June and measure the change in total interest (A05). All results are in EUR.
+
+\par\begingroup\footnotesize\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1.19}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrl@{}}
+\toprule ID & Reference & Observed & Abs. error & Rel. error & Limit & Status \\ \midrule
+A01 & $5063.18401$ & $5063.18401$ & $6.37\!\times\!10^{-12}$ & $1.26\!\times\!10^{-15}$ & $10^{-7}$ & PASS \\
+A02 & $94936.816$ & $94936.816$ & $0$ & $0$ & $10^{-7}$ & PASS \\
+A03 & $1933.06852$ & $1933.06852$ & $2.27\!\times\!10^{-13}$ & $1.18\!\times\!10^{-16}$ & $10^{-7}$ & PASS \\
+A05 & $0$ & $2.27373675\!\times\!10^{-13}$ & $2.27\!\times\!10^{-13}$ & NA & $10^{-7}$ & PASS \\
+\bottomrule\end{tabular*}\par\endgroup
+
+\lead{Interpretation.} April reduces the subsequent accrual base by EUR~5\,063.18. Neither added report changes the economic result. A procedure that prepaid before accruing first-quarter interest or restarted the CPR clock at a report would fail this check.
+
+\sheet{V\quad Validation}{A bank with one wholesale reset}
+\section{Financial Reasonableness Tests}\label{sec:24}
+\lead{B\quad Is the bank exposed in the expected direction?} Take a EUR~1 million bullet asset earning 5\%, EUR~700\,000 of fixed savings costing 2\% and no new customer trades. Both survive July. The executed asset size takes precedence over the maker's default. Register treasury first to test that it still borrows last. Its initial gap is EUR~300\,000 (B01).
+
+A deterministic callback supplies simple discount factors $1/(1+r\tau)$ for each required tenor $\tau$. The benchmark starts at 2\% and resets to $-1\%$, 2.5\% or 6.5\% in April. Give the three paths weights 20\%, 50\% and 30\% respectively. Use a constant 0.5\% simple LP and a 10 bp borrowing margin.
+
+\par\begingroup\footnotesize\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1.19}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrl@{}}
+\toprule ID & Reference & Observed & Abs. error & Rel. error & Limit & Status \\ \midrule
+B01 & $300000$ & $300000$ & $0$ & $0$ & $10^{-7}$ & PASS \\
+B06 & $13980$ & $13980$ & $3.09\!\times\!10^{-11}$ & $2.21\!\times\!10^{-15}$ & $10^{-7}$ & PASS \\
+B07 & $0.8$ & $0.8$ & $0$ & $0$ & $10^{-12}$ & PASS \\
+B08 & $1767.94521$ & $1767.94521$ & $3.3\!\times\!10^{-11}$ & $1.86\!\times\!10^{-14}$ & $10^{-7}$ & PASS \\
+B09 & $2$ & $2$ & $0$ & $0$ & $0$ & PASS \\
+B11 & $0$ & $0$ & $0$ & NA & $10^{-7}$ & PASS \\
+\bottomrule\end{tabular*}\par\endgroup
+
+B06 is expected NII. The middle and high resets miss EUR~15\,000, so B07 is the fraction $0.8$. B08 is the EUR shortfall averaged over those two cases with renormalized weights. B09 identifies the adverse path by its zero-based index 2. B11 measures the EUR range after fixing to July. The April reset affects only the 3M plan.
+
+\section{Analytical Benchmark Tests}\label{sec:25}
+\lead{Analytical ledger.} With $a$ and $d$ from \jump{23}, a 3M plan earns
+\[
+ Y(r)=36\,000(a+d)-300\,000\{0.021a+(r+0.001)d\}.
+\]
+In order, B02--B04 compare the three reset outcomes. B05 deducts $300\,000(0.005)(a+d)$ from the highest-rate outcome. B10 fixes the 6M principal at the original rate, giving $Y(0.02)$. All five values are in EUR.
+
+\par\begingroup\footnotesize\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1.19}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrl@{}}
+\toprule ID & Reference & Observed & Abs. error & Rel. error & Limit & Status \\ \midrule
+B02 & $16971.7808$ & $16971.7808$ & $2.91\!\times\!10^{-11}$ & $1.71\!\times\!10^{-15}$ & $10^{-7}$ & PASS \\
+B03 & $14353.9726$ & $14353.9726$ & $3.82\!\times\!10^{-11}$ & $2.66\!\times\!10^{-15}$ & $10^{-7}$ & PASS \\
+B04 & $11362.1918$ & $11362.1918$ & $2.36\!\times\!10^{-11}$ & $2.08\!\times\!10^{-15}$ & $10^{-7}$ & PASS \\
+B05 & $10618.3562$ & $10618.3562$ & $0$ & $0$ & $10^{-7}$ & PASS \\
+B10 & $14727.9452$ & $14727.9452$ & $2.18\!\times\!10^{-11}$ & $1.48\!\times\!10^{-15}$ & $10^{-7}$ & PASS \\
+\bottomrule\end{tabular*}\par\endgroup
+
+\note{The negative reset benefits the borrower. A separate LP charge still applies. These checks detect sign reversal, an omitted margin, pricing the second period at the opening curve and charging LP twice. The stochastic counterpart follows.}
+
+\sheet{V\quad Validation}{Analytical benchmark continued}
+\lead{I\quad Can the engine recover an income distribution?} Keep the B positions. Replace the callback by a flat continuously compounded 2.5\% opening curve, 0.5\% LP roll-down and native LGM. The only risky NII component is the cost of the second borrowing. Its reciprocal conditional discount is lognormal. The \jump{44} derivation gives the exact mean and fifth percentile without simulation or a QuantSupport pricing function.
+
+I01 compares mean NII at zero volatility. I02 checks the 95th minus 5th percentile there. I03--I04 compare the mean and fifth percentile at $\lambda=0$ and $\sigma=0.01$, where the Euler variance is exact. I05--I06 repeat at $\lambda=0.03$ against the one-step variance. I07 compares the same simulated percentile to continuous time. Each row gives the worst absolute deviation across five 65\,536-path runs, in EUR.
+
+\par\begingroup\footnotesize\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1.19}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrl@{}}
+\toprule ID & Reference & Observed & Abs. error & Rel. error & Limit & Status \\ \midrule
+I01 & $13972.5585$ & $13972.5585$ & $2\!\times\!10^{-11}$ & $1.43\!\times\!10^{-15}$ & $10^{-7}$ & PASS \\
+I02 & $0$ & $0$ & $0$ & NA & $10^{-7}$ & PASS \\
+I03 & $13971.6382$ & $13971.6382$ & $4.18\!\times\!10^{-5}$ & $2.99\!\times\!10^{-9}$ & $0.02$ & PASS \\
+I04 & $13356.5198$ & $13356.1545$ & $0.365$ & $2.73\!\times\!10^{-5}$ & $2$ & PASS \\
+I05 & $13971.6501$ & $13971.6501$ & $4.08\!\times\!10^{-5}$ & $2.92\!\times\!10^{-9}$ & $0.02$ & PASS \\
+I06 & $13363.3472$ & $13362.9859$ & $0.361$ & $2.7\!\times\!10^{-5}$ & $2$ & PASS \\
+I07 & $13361.0872$ & $13363.4965$ & $2.41$ & $1.8\!\times\!10^{-4}$ & $5$ & PASS \\
+\bottomrule\end{tabular*}\par\endgroup
+
+\lead{Retained exceptions.} At 4\,096 paths there were nine breaches across 35 observations. The same seeds and limits apply at both sample sizes. The panel shows signed errors in EUR for the three affected tests. Bold values exceeded the limit.
+
+\begin{tbl}{rrrrrrr}
+& \multicolumn{3}{c}{4\,096 paths} & \multicolumn{3}{c}{65\,536 paths}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+\textbf{Seed} & I04 & I06 & I07 & I04 & I06 & I07\\
+\midrule
+73 & $\mathbf{+3.479}$ & $\mathbf{+3.440}$ & $\mathbf{+5.700}$ & $-0.365$ & $-0.361$ & $+1.899$ \\
+101 & $\mathbf{+2.581}$ & $\mathbf{+2.552}$ & $+4.812$ & $-0.015$ & $-0.015$ & $+2.245$ \\
+211 & $\mathbf{+2.099}$ & $\mathbf{+2.076}$ & $+4.336$ & $+0.151$ & $+0.149$ & $+2.409$ \\
+307 & $-0.409$ & $-0.404$ & $+1.856$ & $+0.000$ & $+0.000$ & $+2.260$ \\
+401 & $\mathbf{-4.811}$ & $\mathbf{-4.758}$ & $-2.498$ & $-0.043$ & $-0.042$ & $+2.218$ \\
+\end{tbl}
+
+The EUR~0.02 mean limit challenges cancellation in the paired sample. The EUR~2 tail limit is about half a percent of the roughly EUR~370 income standard deviation. Allow EUR~5 against continuous time to include the known EUR~2.26 time-step effect. More paths resolve sampling error but leave that effect. Neither the absolute tolerance nor the path count transfers automatically to a larger bank.
+
+\note{The \href{https://github.com/jmelo11/quantsupport-mdd/blob/feat/alm-stochastic/evidence/alm/precision.csv}{precision panel} keeps all 70 observations and decisions. A production run should refine both time and sample size against limits set for its own exposures.}
+\sheet{V\quad Validation}{Reporting and customer pricing}
+\section{Independent Benchmarking}\label{sec:26}
+\lead{E\quad Can a second analyst reconstruct the decision?} Read the 512 \href{https://github.com/jmelo11/quantsupport-mdd/blob/feat/alm-stochastic/evidence/alm/study/scenarios.csv}{path totals}, independently sort each tenor and count strict misses. For 3M (E01--E04) and 6M (E05--E08) compare mean EUR, rank 26 in EUR, percent below EUR~85\,000 and average EUR loss on those paths. E09 sums desk changes against the 3M tail less mean. E10 verifies the EUR increment in opening principal due in July.
+
+\par\begingroup\footnotesize\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1.19}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrl@{}}
+\toprule ID & Reference & Observed & Abs. error & Rel. error & Limit & Status \\ \midrule
+E01 & $89152.8964$ & $89152.8964$ & $0$ & $0$ & $10^{-7}$ & PASS \\
+E02 & $64629.3481$ & $64629.3481$ & $0$ & $0$ & $10^{-7}$ & PASS \\
+E03 & $36.71875$ & $36.71875$ & $0$ & $0$ & $10^{-12}$ & PASS \\
+E04 & $10906.9691$ & $10906.9691$ & $0$ & $0$ & $10^{-7}$ & PASS \\
+E05 & $88755.9216$ & $88755.9216$ & $0$ & $0$ & $10^{-7}$ & PASS \\
+E06 & $78589.8489$ & $78589.8489$ & $0$ & $0$ & $10^{-7}$ & PASS \\
+E07 & $26.7578125$ & $26.7578125$ & $0$ & $0$ & $10^{-12}$ & PASS \\
+E08 & $3751.0355$ & $3751.0355$ & $4.55\!\times\!10^{-13}$ & $1.21\!\times\!10^{-16}$ & $10^{-7}$ & PASS \\
+E09 & $-24523.5484$ & $-24523.5484$ & $1.46\!\times\!10^{-11}$ & $5.93\!\times\!10^{-16}$ & $10^{-7}$ & PASS \\
+E10 & $7000000$ & $7000000$ & $0$ & $0$ & $10^{-7}$ & PASS \\
+\bottomrule\end{tabular*}\par\endgroup
+
+This checks aggregation and attribution using separate code. Both calculations consume the same engine paths. Vendor-to-vendor reconciliation and independent customer data are \textbf{NOT EXECUTED}. The ledgers in \jump{23}--\jump{25} address shared-engine risk for smaller books.
+
+\section{Calibration and Repricing Tests}\label{sec:27}
+\lead{C\quad Does the coupon finance its own schedule?} Price a two-year loan with two equal annual instalments on exact one-year periods. Use flat annual continuous zeros of 2.5\% and 0.5\%, plus 150 bp margin. Independently bisect the customer-rate equation over $[-0.25,0.25]$ for 64 steps using \jump{44}.
+
+\par\begingroup\footnotesize\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1.19}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrl@{}}
+\toprule ID & Reference & Observed & Abs. error & Rel. error & Limit & Status \\ \midrule
+C01 & $0.0253151205$ & $0.0253151205$ & $1.73\!\times\!10^{-17}$ & $6.85\!\times\!10^{-16}$ & $10^{-11}$ & PASS \\
+C02 & $0.00497866844$ & $0.00497866844$ & $6.33\!\times\!10^{-17}$ & $1.27\!\times\!10^{-14}$ & $10^{-11}$ & PASS \\
+C03 & $0.045293789$ & $0.045293789$ & $4.16\!\times\!10^{-17}$ & $9.19\!\times\!10^{-16}$ & $10^{-11}$ & PASS \\
+C04 & $0.488927315$ & $0.488927315$ & $0$ & $0$ & $10^{-11}$ & PASS \\
+C05 & $1$ & $1$ & $0$ & $0$ & $10^{-11}$ & PASS \\
+C06 & $0.0100876056$ & $0.0100876056$ & $1.91\!\times\!10^{-17}$ & $1.89\!\times\!10^{-15}$ & $10^{-11}$ & PASS \\
+\bottomrule\end{tabular*}\par\endgroup
+
+C01--C03 give benchmark, LP and customer rate as annual decimals. C04 and C05 give first-year and total principal per unit. C06 changes the benchmark zero to $-1\%$. A positive final customer rate can coexist with a negative benchmark. The loan repays 48.89\% in year one. Treating it as a bullet would change both liquidity cost and funding dates.
+
+\sheet{V\quad Validation}{Mean income risk in business units}
+\section{Sensitivity Validation Tests}\label{sec:28}
+\lead{A04\quad Analytical derivative.} Differentiate A03 with respect to the annual CPR $c$ before scaling to a one percentage point increase. Since the second quarter earns on the surviving balance $U$, the independent reference is
+\[
+ 0.01\,\frac{\partial Y}{\partial c}
+ =-0.01\,(0.04)d\,a\,\frac{U}{1-c}.
+\]
+\par\begingroup\footnotesize\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1.19}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrl@{}}
+\toprule ID & Reference & Observed & Abs. error & Rel. error & Limit & Status \\ \midrule
+A04 & $-2.88209178$ & $-2.88209178$ & $4.44\!\times\!10^{-16}$ & $1.54\!\times\!10^{-16}$ & $10^{-7}$ & PASS \\
+\bottomrule\end{tabular*}\par\endgroup
+
+\lead{D\quad Which prices or behaviours drive the budget?} For each of eight inputs rerun the 3M bank twice with seed 73. Compare reverse AD with the central repricing estimate in EUR per displayed shock $h$,
+\[
+ h\,\partial_\theta\bar Y
+ \quad\text{against}\quad
+ h\,\frac{\bar Y(\theta+\epsilon)-\bar Y(\theta-\epsilon)}{2\epsilon}.
+\]
+Use $\epsilon=0.0001$ for every decimal parameter and EUR~100 for volume. Shift all five pillars together for a parallel curve move. Keep the signed back book fixed and reprice future production. The reference column is the finite difference.
+
+\par\begingroup\footnotesize\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1.19}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrl@{}}
+\toprule ID & Reference & Observed & Abs. error & Rel. error & Limit & Status \\ \midrule
+D01 & $-474.410452$ & $-474.410452$ & $6.28\!\times\!10^{-8}$ & $1.32\!\times\!10^{-10}$ & $0.01$ & PASS \\
+D02 & $-92.8714469$ & $-92.871447$ & $1.3\!\times\!10^{-8}$ & $1.4\!\times\!10^{-10}$ & $0.01$ & PASS \\
+D03 & $-0.765539633$ & $-0.765539632$ & $9.63\!\times\!10^{-10}$ & $1.26\!\times\!10^{-9}$ & $0.01$ & PASS \\
+D04 & $7.05917744$ & $7.05917745$ & $1.16\!\times\!10^{-9}$ & $1.64\!\times\!10^{-10}$ & $0.01$ & PASS \\
+D05 & $-378.601426$ & $-378.601426$ & $6.82\!\times\!10^{-13}$ & $1.8\!\times\!10^{-15}$ & $0.01$ & PASS \\
+D06 & $-100.199368$ & $-100.199368$ & $2.4\!\times\!10^{-7}$ & $2.4\!\times\!10^{-9}$ & $0.01$ & PASS \\
+D07 & $6.04943962$ & $6.04943962$ & $2.59\!\times\!10^{-10}$ & $4.29\!\times\!10^{-11}$ & $0.01$ & PASS \\
+D08 & $236.605448$ & $236.605448$ & $3.25\!\times\!10^{-10}$ & $1.37\!\times\!10^{-12}$ & $0.01$ & PASS \\
+\bottomrule\end{tabular*}\par\endgroup
+
+\begin{tbl}{P{34mm}P{115mm}}
+\textbf{ID and shock} & \textbf{Interpretation for this bank}\\
+\midrule
+D01--D02, $+1$ bp & A benchmark shift costs EUR~474. LP costs EUR~93 through customer offers. The extra wholesale LP charge sits outside NII.\\
+D03, $+1$ bp & Rate volatility has a small local effect on mean income. A tail measure must be repriced to evaluate dispersion.\\
+D04--D05, $+1$ bp & Lending margin earns EUR~7 on new loans. Funding margin costs EUR~379 on a much larger amount. The exposures differ even when the shocks match.\\
+D06--D07, $+1$ pp & Faster CPR costs EUR~100. Higher retention earns EUR~6 at unchanged deposit pricing. A campaign that pays more changes both inputs.\\
+D08, $+$EUR~10\,000 & Additional monthly lending earns EUR~237 for the horizon before credit losses, capital or acquisition costs.\\
+\end{tbl}
+
+\note{The largest error is about EUR~$2.40\times10^{-7}$ on CPR. This is a local derivative check. It cannot certify discontinuous policy changes or validate the assumed response of customers.}
+
+\sheet{V\quad Validation}{Limits, rejection and stress decisions}
+\section{Boundary and Limiting Case Tests}\label{sec:29}
+\lead{Full payoff and zero CPR.} Set the single review in A to 100\%. The bank must collect principal and accrued interest once (A06) and earn nothing thereafter (A07). With zero CPR, interest runs on the full balance for 181 days (A08). All amounts are EUR.
+
+\par\begingroup\footnotesize\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1.19}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrl@{}}
+\toprule ID & Reference & Observed & Abs. error & Rel. error & Limit & Status \\ \midrule
+A06 & $100986.301$ & $100986.301$ & $1.46\!\times\!10^{-11}$ & $1.44\!\times\!10^{-16}$ & $10^{-7}$ & PASS \\
+A07 & $0$ & $0$ & $0$ & NA & $10^{-7}$ & PASS \\
+A08 & $1983.56164$ & $1983.56164$ & $2.27\!\times\!10^{-13}$ & $1.15\!\times\!10^{-16}$ & $10^{-7}$ & PASS \\
+B13 & $3$ & $3$ & $0$ & $0$ & $0$ & PASS \\
+B14 & $0$ & $0$ & $0$ & NA & $10^{-7}$ & PASS \\
+\bottomrule\end{tabular*}\par\endgroup
+
+\lead{Invalid observations.} Replace each conditional discount in B with a nonfinite value, zero or $-0.5$. Require all three errors to identify the first path and request (B13). Restore the valid inputs and require unchanged EUR NII (B14). An error must not contaminate the next projection.
+
+\lead{One-sided response.} \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_validation.py\#L129}{P62} sets production at the EUR~100\,000 deposit balance. The next euro requires borrowing, the previous euro does not. The difference between slopes equals the new funding benchmark plus margin times $91/365$. AD follows one branch. Averaging the two slopes obscures that cost. \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_validation.py\#L158}{P64} separately checks zero interest and margin risk for a loan first drawn on the horizon.
+
+\section{Stress and Scenario Tests}\label{sec:30}
+\lead{B12 and G\quad Does the decision respond to protection costs?} The 6M borrowing in B saves EUR~3\,365.75 on the highest April reset. For the larger worked bank reprice every 6M issue at the tested surcharge. G01--G04 are acceptance flags at 0, 1, 2 and 10 bp under the limits in \jump{21}. A zero means the offer should be declined.
+
+\par\begingroup\footnotesize\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1.19}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrl@{}}
+\toprule ID & Reference & Observed & Abs. error & Rel. error & Limit & Status \\ \midrule
+B12 & $3365.75342$ & $3365.75342$ & $3.64\!\times\!10^{-12}$ & $1.08\!\times\!10^{-15}$ & $10^{-7}$ & PASS \\
+G01 & $1$ & $1$ & $0$ & $0$ & $0$ & PASS \\
+G02 & $1$ & $1$ & $0$ & $0$ & $0$ & PASS \\
+G03 & $0$ & $0$ & $0$ & NA & $0$ & PASS \\
+G04 & $0$ & $0$ & $0$ & NA & $0$ & PASS \\
+G05 & $1$ & $1$ & $0$ & $0$ & $0$ & PASS \\
+G06 & $1$ & $1$ & $0$ & $0$ & $0$ & PASS \\
+G07 & $0$ & $0$ & $0$ & NA & $0$ & PASS \\
+G08 & $1$ & $1$ & $0$ & $0$ & $0$ & PASS \\
+\bottomrule\end{tabular*}\par\endgroup
+
+G05 and G06 require both plans to breach the 30\% miss limit when the opening ESTR curve rises 100 bp and retention falls to 60\%. G07 counts breaches in four independent repeats at the original 6M quote. G08 expects at least one breach with a 1 bp surcharge. A flag of one on G05, G06 or G08 denotes a breach, unlike the acceptance flags above.
+\sheet{V\quad Validation}{Stress and scenario tests continued}
+\lead{What can treasury negotiate?} At the six-month tenor, add the same spread to all new funding deals. Reprice the bank and compare earnings after LP with the original 3M plan. Amounts below are in EUR and miss rates are percentages.
+
+\begin{tbl}{rrrrrl}
+\textbf{Extra bp} & \textbf{Mean} & \textbf{P05} & \textbf{Miss} & \textbf{Cost} & \textbf{Main decision}\\
+\midrule
+0 & 88\,756 & 78\,590 & 26.76 & 424 & Within limits\\
+1 & 88\,377 & 78\,211 & 29.49 & 803 & Within limits\\
+2 & 87\,999 & 77\,833 & 32.03 & 1\,181 & Decline\\
+10 & 84\,970 & 74\,804 & 50.39 & 4\,210 & Decline\\
+\end{tbl}
+
+One basis point leaves just 0.51 pp of headroom under the miss limit. With seeds 101, 211, 307 and 401 its miss frequencies are 29.49\%, 31.05\%, 28.52\% and 30.86\%. The original quote stays between 25.39\% and 28.91\%. Do not treat 1 bp as a reliable maximum or interpolate a binding price from four grid points.
+
+\lead{Which exposure survives an extension?} Reprice the initial curve or customer assumptions before generating any offers. Each row uses the same seed. The joint case combines the opening rate increase with deposit runoff.
+
+\begin{tbl}{lrrrr}
+& \multicolumn{2}{c}{\textbf{Mean NII}} & \multicolumn{2}{c}{\textbf{Miss frequency}}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+\textbf{Change} & 3M & 6M & 3M & 6M\\
+\midrule
+ESTR $+100$ bp & 41\,647 & 40\,974 & 99.61\% & 100.00\%\\
+ESTR $-100$ bp & 136\,529 & 136\,313 & 0.00\% & 0.00\%\\
+Retention at 60\% & 89\,032 & 88\,489 & 37.50\% & 28.32\%\\
+CPR at 10\% & 88\,537 & 88\,167 & 38.28\% & 29.88\%\\
+Rates up and runoff & 41\,534 & 40\,695 & 99.61\% & 100.00\%\\
+\end{tbl}
+
+The extension protects the April reset. A rise before the January dealing date affects the cost locked today under either policy. In the joint shock, escalate the budget, hedge alternatives and customer pricing to ALCO. Assess any swap on accrual, cash and residual exposure to curve shape.
+
+\lead{Challenge the factor assumption.} A separate \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/examples/alm/stochastic_alm.py\#L459}{level and slope callback} starts from a common flat 2.5\% curve. From April, higher inverted rates favour 6M by EUR~21\,618. Lower steepening rates favour 3M by EUR~13\,323. The three illustrative curves have no assigned probabilities. They cannot be pooled with the LGM paths.
+
+\sheet{V\quad Validation}{Numerical precision and empirical evidence}
+\section{Convergence and Numerical Accuracy Tests}\label{sec:31}
+\lead{F\quad Does more sampling change the recommendation?} Compare the 512-path study with a 4\,096-path refinement at seed 73. The reference is a finer numerical approximation. F01--F02 compare 3M mean and fifth percentile (P05). F03--F04 do the same for 6M. F07--F08 compare the 3M miss percentage and conditional EUR loss. F09--F10 repeat for 6M.
+
+\par\begingroup\footnotesize\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1.19}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrl@{}}
+\toprule ID & Reference & Observed & Abs. error & Rel. error & Limit & Status \\ \midrule
+F01 & $89152.9873$ & $89152.8964$ & $0.0909$ & $1.02\!\times\!10^{-6}$ & $20$ & PASS \\
+F02 & $64590.7298$ & $64629.3481$ & $38.6$ & $5.98\!\times\!10^{-4}$ & $2000$ & PASS \\
+F03 & $88755.9719$ & $88755.9216$ & $0.0503$ & $5.67\!\times\!10^{-7}$ & $20$ & PASS \\
+F04 & $78569.9459$ & $78589.8489$ & $19.9$ & $2.53\!\times\!10^{-4}$ & $2000$ & PASS \\
+F05 & $0.114985487$ & $0.114985487$ & $0$ & $0$ & $10^{-9}$ & PASS \\
+F06 & $-396.910423$ & $-396.974843$ & $0.0644$ & $1.62\!\times\!10^{-4}$ & $20$ & PASS \\
+F07 & $38.0371094$ & $36.71875$ & $1.32$ & $0.0347$ & $2$ & PASS \\
+F08 & $10552.354$ & $10906.9691$ & $355$ & $0.0336$ & $500$ & PASS \\
+F09 & $27.0263672$ & $26.7578125$ & $0.269$ & $9.94\!\times\!10^{-3}$ & $2$ & PASS \\
+F10 & $3721.19815$ & $3751.0355$ & $29.8$ & $8.02\!\times\!10^{-3}$ & $500$ & PASS \\
+\bottomrule\end{tabular*}\par\endgroup
+
+\lead{Decision tolerances.} Allow EUR~20 in a mean or paired change, 2\% of the EUR~1\,000 cost limit. Allow EUR~2\,000 in the tail and 2 pp in miss frequency. Each is smaller than the original 6M cushion. Allow EUR~500 in conditional loss, well below the EUR~7\,156 estimated reduction. None of these limits justifies a 1 bp surcharge near the boundary.
+
+\lead{Independent scrambles.} For each of four new seeds compute one paired mean difference $d_i$ between 6M and 3M. F05 compares the standard error function to the sample standard deviation of $d_i$ divided by two, within EUR~$10^{-9}$ for arithmetic. F06 compares the main difference to the mean of these four estimates. The latter is EUR~$-396.91$ with estimated standard error EUR~0.115.
+
+An early 128-path sample gives 3M P05 of EUR~68\,164, over EUR~3\,500 above the 4\,096-path figure. A stable mean can mask tail movement. The two outcomes in each antithetic pair are dependent. Treating individual paths as independent observations would misstate precision.
+
+\section{Statistical Validation and Backtesting}\label{sec:32}
+\textbf{NOT EXECUTED on realized outcomes.} The scenario experiment cannot establish the historical probability of a budget miss. A proposed out-of-time test should freeze each month's positions and curves, then reconcile six-month realized interest by desk. Attribute variances to balances, rates, new margins, runoff and execution timing. Use nonoverlapping horizons or explicitly account for overlapping windows. Examine coverage of the lower tail only after assigning a defensible forecasting measure.
+
+\sheet{V\quad Validation}{Software evidence and defects}
+\section{Regression and Integration Tests}\label{sec:33}
+\lead{H\quad Are boundaries observable and testable?} Inspect production prefixes of Rust sources and the Python binding. H01 counts ALM files mentioning designated framework or infrastructure tokens. H02 counts shared files with selected ALM references. H03 checks column names and order against native variants. H04 counts ALM module indexes with function or implementation bodies.
+
+\par\begingroup\footnotesize\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1.19}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrl@{}}
+\toprule ID & Reference & Observed & Abs. error & Rel. error & Limit & Status \\ \midrule
+H01 & $0$ & $0$ & $0$ & NA & $0$ & PASS \\
+H02 & $0$ & $0$ & $0$ & NA & $0$ & PASS \\
+H03 & $0$ & $0$ & $0$ & NA & $0$ & PASS \\
+H04 & $0$ & $0$ & $0$ & NA & $0$ & PASS \\
+H05 & $18$ & $18$ & $0$ & $0$ & $0$ & PASS \\
+H06 & $1$ & $1$ & $0$ & $0$ & $0$ & PASS \\
+\bottomrule\end{tabular*}\par\endgroup
+
+H05 recompiles the 15 portfolio and three market tests as external Rust consumers. Only import paths change. H06 compares raw stdout hashes for the executed notebook and a fresh script run. These are exact checks. The \href{https://github.com/jmelo11/quantsupport-mdd/blob/feat/alm-stochastic/evidence/alm/architecture.json}{source inspection} is lexical. It may miss aliases, generated code and transitive dependencies. It cannot determine whether a business rule belongs in the right module.
+
+\lead{Local execution.} All 46 selected Rust tests, five downstream example tests and 66 Python tests passed with no skips. The 18 external replays are a subset. See \jump{45} for the individual sources. The supplement has 77 additional criteria, some of which reuse these executions.
+
+\section{Official Test Execution Results}\label{sec:34}
+\textbf{NOT EXECUTED in the available official record.} The \href{https://github.com/jmelo11/quantsupport-mdd/blob/feat/alm-stochastic/evidence/alm/github-actions.json}{GitHub Actions query} at 2026-12-28 14:05:11 UTC returned no matching head-SHA runs for push, pull request, dispatch or workflow call. The \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/.github/workflows/rust.yml}{Rust} and \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/.github/workflows/build.yml}{Python} workflow definitions specify their triggers. No earlier release result is attributed to these feature revisions. Independent validation remains pending.
+
+\section{Findings and Remediation}\label{sec:35}
+The \href{https://github.com/jmelo11/quantsupport-mdd/blob/feat/alm-stochastic/evidence/alm/regressions.txt}{initial failure record} uses \href{https://github.com/jmelo11/quantsupport/tree/db44404469f03cd2ce78899f19a82ee9e1069219}{Rust parent db444044} with new test bodies. Each failure below is closed locally at the revision in \jump{1}. The separate sampling exceptions in \jump{25} require the refined sample for the stated tolerances.
+
+\begin{tbl}{P{20mm}P{55mm}P{71mm}}
+\textbf{Retest} & \textbf{Initial observation} & \textbf{Correction and residual control}\\
+\midrule
+\href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/portfolio.rs\#L1232}{R28} & A shared calendar produced four trades instead of two. & Restrict decisions and reports to each plan. Retain observations needed for fixings.\\
+\href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/hedges.rs\#L450}{R12} & A swap accepted a future reset as a known fixing. & Reject at admission. Use scenario rates for future resets.\\
+\href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/position.rs\#L1011}{R35} & A signed loan could carry a coupon different from the offer. & Check loan and deposit coupons. Also test a bullet substituted for an amortizing schedule.\\
+\end{tbl}
+\sheet{VI\quad Model governance}{Conditions for use}
+\section{Model Limitations and Weaknesses}\label{sec:36}
+\lead{Exposure coverage.} The main study is a single-currency, performing book with nondefaulting borrowers and no funding rationing. Simple term deposits and supported linear loan coupons do not represent every embedded option or reset convention. A floating-rate transition can affect an existing loan coupon. This edition does not model an additional prepayment spike triggered by that transition.
+
+\lead{Behaviour and rates.} A constant CPR, fixed sales and one retention fraction suppress interactions with pricing, borrower age, macroeconomic stress and competitor offers. The benchmark has one stochastic factor. Deterministic liquidity roll-down excludes widening funding basis during stress. A deposit outflow can coincide with a higher wholesale spread, an especially material omitted correlation.
+
+\lead{Measurement.} The horizon brings the largest shifted maturity exactly to its boundary. A July issue affects principal now and earnings later. The study measures just six months of NII. A strategy may improve that metric while increasing the cost of the following period or decreasing economic value.
+
+\section{Model Risk Assessment}\label{sec:37}
+The following qualitative priorities reflect the experiment's exposures. Each proposed control needs a named institutional owner.
+
+\begin{tbl}{P{31mm}P{55mm}P{59mm}}
+\textbf{Priority} & \textbf{Failure mode} & \textbf{Evidence required}\\
+\midrule
+High, market & Model probabilities treated as realized miss frequencies. & Backtest and challenge the measure, factors, basis and tail stability.\\
+High, treasury & Debt cannot be replaced in July at the assumed cost. & Firm capacity, collateral and a maturity ladder beyond July.\\
+High, behaviour & Retention or runoff overstates available funding or assets. & Observed cohort outcomes and joint price and volume stresses.\\
+High, operations & Wrong sign, date, missing issue or reset leakage. & Tie to trade, ledger and fixing sources. Stop on any unexplained difference.\\
+Material, numerical & Small spread decisions reverse across samples. & Replicated simulations, grid refinement and full repricing of price alternatives.\\
+\end{tbl}
+
+\section{Use Restrictions and Compensating Controls}\label{sec:38}
+Restrict the current edition to development and scenario comparison. Require finance reconciliation, independent review, a documented choice of measure and approved local controls before wider use. Where results straddle a threshold, escalate the range of outcomes and obtain a fresh executable quote. Withhold an automatic trading recommendation.
+
+\sheet{VI\quad Model governance}{Monitoring, changes and conclusion}
+\section{Ongoing Performance Monitoring}\label{sec:39}
+\begin{tbl}{P{38mm}P{111mm}}
+\textbf{Proposed owner} & \textbf{Review and response}\\
+\midrule
+Operations, each run & Reconcile counts, notional, commitments, accrued interest and reset availability by desk. Explain every rejected contract and failed market request before proceeding.\\
+Treasury, each deal & Record executable benchmark, LP, margin and size. Check principal due by date against committed lines and eligible unencumbered reserves. Escalate an uncovered bucket.\\
+Risk, each comparison & Keep common dates and scenarios. Rerun the tail with fresh scrambles and a refined sample. Report business limits with sampling ranges and downside attribution.\\
+Finance, monthly & Bridge projected to realized interest by volume, timing, margin and curve. Separate prior accrual cash, internal FTP and swap settlements. Investigate systematic residuals.\\
+Model owner, quarterly & Reassess CPR, deposit migration, overdraft use and actual funding spreads. Compare stressed and observed changes across cohorts and products. Revisit limits when the portfolio mix changes.\\
+\end{tbl}
+
+\section{Change Management and Revalidation}\label{sec:40}
+Version contracts, contexts, source commits, numerical settings, input files, seeds, time grids and outputs together. Before accepting a change, reproduce the archived decision and its exceptions, then run old and new implementations on common inputs. Separate a change of methodology from a correction to the same specification.
+
+A new rate process needs tests of initial curve reproduction, conditional observations, path dependence, chosen measure, numerical convergence and basis risk. A new product needs a signed-trade round trip, independent ledger, reset and runoff cases, and agreement between quoted and executed terms. Changes to report labels or objective definitions require a comparison of both APIs and the notebook.
+
+\section{Developer Conclusions}\label{sec:41}
+\lead{Developer conclusion.} Local evidence supports comparative analysis for the specified inputs. The bank exchanges about EUR~424 in expected earnings after liquidity for about EUR~13\,961 in lower-tail improvement. Obtain a 6M quote at FTP, check the displaced refinancing and escalate the joint shock. The example gives no basis to approve a premium on the strength of a single run.
+
+\note{Pending decisions include independent validation of methodology and code, a policy for permissible uses, assignment of a model owner and formal approval by the adopting institution. Review the nine coarse-sample breaches before selecting a production path count.}
+\sheet{VII\quad References}{Scope of guidance and supporting methods}
+\section{Regulatory Framework}\label{sec:42}
+The Basel Committee's \href{https://www.bis.org/bcbs/publ/d368.htm}{\emph{Interest rate risk in the banking book}} (April 2016) and \href{https://www.bis.org/bcbs/publ/d578.htm}{\emph{Recalibration of shocks for interest rate risk in the banking book}} (July 2024) provide international supervisory context. A bank must determine the jurisdiction, entity scope, effective date and domestic implementation applicable to its business.
+
+No jurisdiction or regulated entity is specified for the synthetic bank. EUR denomination alone does not determine the rulebook. The 100 bp scenarios, chosen customer production, budget and tenor limits are management illustrations. A regulatory assessment would need the applicable balance-sheet assumptions, prescribed shocks, reporting perimeter, horizons and an economic-value analysis alongside earnings.
+
+\section{Academic and Technical References}\label{sec:43}
+\begin{enumerate}
+\item D. Brigo and F. Mercurio (2006). \emph{Interest Rate Models---Theory and Practice}, 2nd edition, Springer. Gaussian term structures, measures and the relationship between state variables and conditional bond prices.
+\item P. Glasserman (2004). \emph{Monte Carlo Methods in Financial Engineering}, Springer. Coupled simulations, variance reduction and numerical estimation of sensitivities.
+\item A. B. Owen (1997). \href{https://doi.org/10.1137/S0036142994277468}{Monte Carlo variance of scrambled net quadrature}. \emph{SIAM Journal on Numerical Analysis}, 34(5), 1884--1910. Randomized nets and uncertainty across independent randomizations.
+\item M. Giles and P. Glasserman (2006). Smoking adjoints. \emph{Risk}, 19(1), 88--92. Reverse accumulation for many inputs and a scalar objective.
+\end{enumerate}
+
+\lead{Primary implementation references.} The specific conventions in this paper follow the reviewed source. The \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/models/lgm/lgmcomponents.rs\#L260}{state functions}, \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/models/lgm/bondpricing.rs\#L48}{bond formula}, \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/models/lgm/lgmmarketmodel.rs\#L1006}{time step} and \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/math/random/sobol.rs\#L21}{normal draws} define the rate experiment. The \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/reporting/niidistribution.rs\#L124}{distribution}, \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/simulation.rs\#L417}{sensitivity objective} and \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/examples/alm/stochastic_alm.py\#L246}{business-unit conversions} define the measures used in the decision.
+
+\lead{Independent arithmetic.} The \href{https://github.com/jmelo11/quantsupport-mdd/blob/feat/alm-stochastic/validation/alm/benchmarks.py}{reference procedures} use standard arithmetic and a normal inverse distribution for the formulas below. They access the native package only when obtaining observations. The \href{https://github.com/jmelo11/quantsupport-mdd/blob/feat/alm-stochastic/validation/alm/suites.py}{test driver} compiles the code under review and maps test functions to source lines.
+
+\note{The citations describe methods and context. They confer no approval on the implementation, parameters, business assumptions or decision limits.}
+
+\sheet{VII\quad Derivations}{Two independent solutions}
+\section{Mathematical Derivations}\label{sec:44}
+\lead{Two equal instalments.} For a unit loan with annual customer rate $k$, the first instalment is $k+q_1$. The last is $(1+k)(1-q_1)$. Equality gives $q_1=1/(2+k)$ and $q_2=1-q_1$. With flat continuous benchmark $z$ and LP zero $u$, define $D_i=e^{-iz}$ for years $i=1,2$. Then
+\[
+ A=D_1+D_2q_2,\qquad
+ b=\frac{1-D_1q_1-D_2q_2}{A}=e^z-1,\qquad
+ \ell(k)=\frac{D_1q_1(e^u-1)+D_2q_2(e^{2u}-1)}{A}.
+\]
+Thus C solves $k-b-\ell(k)-0.015=0$ independently. Both principal fractions change when the trial coupon changes. Using a principal vector supplied by the production pricer in this reference could conceal an incorrect feedback loop.
+
+\lead{A single April reset.} Set $a=90/365$, $T=181/365$, $G=300\,000$, $z=0.025$, $m=0.001$ and $R=1/D_a(T)$. Customer income less wholesale margin and the first benchmark cost is
+\[
+ F=36\,000T-G\{e^{za}-1+mT\}.
+\]
+The remaining benchmark cost is $G(R-1)$ because the second coupon uses the simple par rate for the entire second interval. Under the measure in \jump{9}, $\log R$ is normal with parameters
+\begin{align*}
+ \mu_R &= z(T-a)+\tfrac12\{H(T)^2-H(a)^2\}\zeta(a),\\
+ s_R^2 &= \{H(T)-H(a)\}^2v,\qquad
+ v=\begin{cases}
+ \sigma^2a & \text{one Euler interval},\\
+ \zeta(a) & \text{continuous state}.
+ \end{cases}
+\end{align*}
+Since $Y=F-G(R-1)$ decreases with $R$, the low tail of earnings comes from the high tail of the reciprocal discount. For standard normal distribution function $\Phi$,
+\begin{align*}
+ \EE[Y]&=F-G\{\exp(\mu_R+s_R^2/2)-1\},\\
+ Q_{0.05}(Y)&=F-G\{\exp(\mu_R+s_R\Phi^{-1}(0.95))-1\}.
+\end{align*}
+With $\lambda=0.03$ and $\sigma=0.01$ the second expression yields EUR~13\,363.35 on the grid and EUR~13\,361.09 in continuous time. More sampled paths cannot remove this EUR~2.26 difference.
+
+\note{The single-reset identity relies on a fixed gap held for the whole interval. Multiple originations, volume changes or path-dependent prepayments require a different benchmark.}
+\sheet{VII\quad Inventory}{Local execution on the identified revisions}
+\section{Test Inventory and Traceability Matrix}\label{sec:45}
+Each identifier below links to the executed test definition. All 117 passed locally on 28 December 2026. The \href{https://github.com/jmelo11/quantsupport-mdd/blob/feat/alm-stochastic/evidence/alm/test-map.csv}{test map} gives the original names, source files, lines, revisions, prior failures and public replays. The rows group assertions by the economic error they are intended to expose. The native examples use a smaller bank than the Python study.
+
+\begin{tbl}{P{60mm}P{89mm}}
+\textbf{Rust risk or control} & \textbf{Library and downstream checks}\\
+\midrule
+Account activity and reserves & \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/accounts/accountbalance.rs\#L354}{R01}\enspace \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/accounts/accountbalance.rs\#L387}{R02}\enspace \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/accounts/accountbalance.rs\#L418}{R03}\enspace \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/accounts/currentaccount.rs\#L396}{R04}\enspace \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/accounts/liquidityreserve.rs\#L590}{R05}\enspace \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/accounts/liquidityreserve.rs\#L645}{R06}\\
+Settlement and interest timing & \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/accounts/paymentstream.rs\#L57}{R07}\enspace \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/accounts/reserveprojection.rs\#L197}{R08}\enspace \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/accounts.rs\#L251}{R09}\enspace \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/accounts.rs\#L363}{R10}\enspace \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/accounts.rs\#L290}{R11}\\
+Hedge terms, resets and accrual & \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/hedges.rs\#L450}{R12}\enspace \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/hedges.rs\#L387}{R13}\enspace \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/hedges.rs\#L432}{R14}\\
+Calendar validation and anchors & \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/models/periodic.rs\#L413}{R15}\enspace \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/models/periodic.rs\#L436}{R16}\\
+Runoff, renewal and production & \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/portfolio.rs\#L627}{R17}\enspace \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/portfolio.rs\#L1336}{R18}\enspace \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/portfolio.rs\#L840}{R19}\enspace \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/portfolio.rs\#L701}{R20}\\
+Transfers and funding priority & \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/portfolio.rs\#L1064}{R21}\enspace \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/portfolio.rs\#L1136}{R22}\enspace \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/portfolio.rs\#L895}{R23}\enspace \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/portfolio.rs\#L1278}{R24}\enspace \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/portfolio.rs\#L964}{R25}\enspace \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/portfolio.rs\#L1039}{R26}\\
+Survival, calendars, commitments & \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/portfolio.rs\#L791}{R27}\enspace \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/portfolio.rs\#L1232}{R28}\enspace \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/portfolio.rs\#L916}{R29}\enspace \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/portfolio.rs\#L1374}{R30}\enspace \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/portfolio.rs\#L688}{R31}\\
+Loan resets and offer integrity & \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/position.rs\#L811}{R32}\enspace \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/position.rs\#L938}{R33}\enspace \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/position.rs\#L866}{R34}\enspace \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/position.rs\#L1011}{R35}\\
+Cube allocation and maturity bands & \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/reporting/earningscube.rs\#L446}{R36}\enspace \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/reporting/earningscube.rs\#L461}{R37}\enspace \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/reporting/earningscube.rs\#L398}{R38}\enspace \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/reporting/liquiditybands.rs\#L83}{R39}\\
+Path weights, rank and risk signs & \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/reporting/niidistribution.rs\#L263}{R40}\enspace \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/reporting/niidistribution.rs\#L250}{R41}\enspace \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/reporting/niidistribution.rs\#L238}{R42}\enspace \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/alm/reporting/niisensitivities.rs\#L61}{R43}\\
+Market substitution and calendars & \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/simulations/marketmodel.rs\#L443}{R44}\enspace \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/simulations/marketmodel.rs\#L403}{R45}\enspace \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/src/simulations/marketmodel.rs\#L493}{R46}\\
+External examples and repricing & \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/examples/alm/src/bin/portfolio.rs\#L109}{X01}\enspace \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/examples/alm/src/lib.rs\#L341}{X02}\enspace \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/examples/alm/src/lib.rs\#L228}{X03}\enspace \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/examples/alm/src/lib.rs\#L294}{X04}\enspace \href{https://github.com/jmelo11/quantsupport/blob/69fd1c1bc218423b7e976ac27fed22aa4f898dbd/examples/alm/src/bin/nii-sensitivities/main.rs\#L33}{X05}\\
+\midrule
+\textbf{Python risk or control} & \textbf{Public binding checks}\\
+\midrule
+Reporting and portfolio admission & \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm.py\#L177}{P01}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm.py\#L153}{P02}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm.py\#L25}{P03}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm.py\#L85}{P04}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm.py\#L42}{P05}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm.py\#L56}{P06}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm.py\#L68}{P07}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm.py\#L31}{P08}\\
+Market context and account limits & \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm.py\#L115}{P09}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm.py\#L131}{P10}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm.py\#L93}{P11}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_accounts.py\#L49}{P12}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_accounts.py\#L69}{P13}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_accounts.py\#L85}{P14}\\
+Debt and contractual funding & \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_funding.py\#L129}{P15}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_funding.py\#L142}{P16}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_funding.py\#L151}{P17}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_funding.py\#L23}{P18}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_funding.py\#L90}{P19}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_funding.py\#L72}{P20}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_funding.py\#L42}{P21}\\
+External curve responses & \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_market_model.py\#L101}{P22}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_market_model.py\#L122}{P23}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_market_model.py\#L85}{P24}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_market_model.py\#L62}{P25}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_market_model.py\#L23}{P26}\\
+Customer pricing and schedules & \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_origination.py\#L63}{P27}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_origination.py\#L29}{P28}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_origination.py\#L51}{P29}\\
+Delivery, LP and model snapshots & \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_origination.py\#L81}{P30}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_origination.py\#L270}{P31}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_origination.py\#L282}{P32}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_origination.py\#L148}{P33}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_origination.py\#L293}{P34}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_origination.py\#L332}{P35}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_origination.py\#L250}{P36}\\
+Renewals, volumes and trade terms & \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_origination.py\#L319}{P37}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_origination.py\#L183}{P38}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_origination.py\#L227}{P39}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_origination.py\#L112}{P40}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_origination.py\#L200}{P41}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_origination.py\#L214}{P42}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_origination.py\#L240}{P43}\\
+Reset basis and CPR calendars & \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_prepayment.py\#L204}{P44}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_prepayment.py\#L184}{P45}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_prepayment.py\#L25}{P46}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_prepayment.py\#L43}{P47}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_prepayment.py\#L146}{P48}\\
+Mixed inventory and refinancing & \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_prepayment.py\#L80}{P49}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_prepayment.py\#L92}{P50}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_prepayment.py\#L120}{P51}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_prepayment.py\#L58}{P52}\\
+Sensitivities and bridge risk & \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_sensitivities.py\#L31}{P53}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_sensitivities.py\#L126}{P54}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_sensitivities.py\#L102}{P55}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_sensitivities.py\#L70}{P56}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_sensitivities.py\#L145}{P57}\\
+Accounts, reserves and swaps & \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_treasury.py\#L194}{P58}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_treasury.py\#L88}{P59}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_treasury.py\#L124}{P60}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_treasury.py\#L149}{P61}\\
+Thresholds, timing and cash ledger & \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_validation.py\#L129}{P62}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_validation.py\#L114}{P63}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_validation.py\#L158}{P64}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_validation.py\#L85}{P65}\enspace \href{https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/tests/test_alm_validation.py\#L47}{P66}\\
+\end{tbl}
+
+\note{R17--R31 and R44--R46 were repeated outside the crate. R12, R28 and R35 have prior failure evidence. NA in the prior column means no paired earlier assertion was recorded. No focused test was skipped.}
+
+\sheet{VII\quad Reproduction}{Checks, provenance and release record}
+\lead{Supplement index.} The \href{https://github.com/jmelo11/quantsupport-mdd/blob/feat/alm-stochastic/evidence/alm/inventory.csv}{77-row inventory} gives units, reference, observed value, signed and absolute error, relative error, limit, decision, prior status and procedure. The \href{https://github.com/jmelo11/quantsupport-mdd/blob/feat/alm-stochastic/evidence/alm/run.json}{manifest} identifies the local run at 2026-12-28 14:23:23 UTC and the digests of the measured data, procedures and example inputs.
+
+\begin{tbl}{llP{92mm}}
+\textbf{Cases} & \textbf{Sections} & \textbf{Reference or control}\\
+\midrule
+A01--A08 & 23, 28, 29 & Bullet balance, full payoff and analytical CPR risk\\
+B01--B14 & 24, 25, 29, 30 & Simple-rate ledger, weights, gap and invalid markets\\
+C01--C06 & 27 & Independent two-payment coupon solution\\
+D01--D08 & 28 & Central differences on the 3M bank\\
+E01--E10 & 26 & Path aggregation, attribution and maturity\\
+F01--F10 & 31 & Refined grid of paths and paired scrambles\\
+G01--G08 & 30 & Spread acceptance, stress and repeated breaches\\
+H01--H06 & 33 & Dependency checks, public consumers and notebook\\
+I01--I07 & 25, 44 & Closed-form reset distribution and sample refinement\\
+\end{tbl}
+
+\section{Reproduction Instructions}\label{sec:46}
+From the MDD repository root, recompute decisions from the archive using Python 3.12. To rebuild and verify the paper also install the repository's PDF requirements and TeX Live with Latin Modern and TikZ.
+
+{\small\begin{verbatim}
+python3 validation/alm/run.py --verify
+python3 tools/build.py 39
+python3 tools/verify.py
+\end{verbatim}}
+
+To measure again, place clean sibling checkouts of \texttt{quantsupport} and \texttt{quantsupport-python} at the two revisions in \jump{1}. Use Rust and Cargo 1.101.0, a Python 3.12 virtual environment and the \href{https://github.com/jmelo11/quantsupport-mdd/blob/feat/alm-stochastic/validation/alm/requirements.txt}{validation requirements}. Run the following commands. The second writes into \texttt{build/alm/replay} and leaves the published run intact.
+
+{\small\begin{verbatim}
+python3 -m pip install -r validation/alm/requirements.txt
+python3 validation/alm/run.py
+\end{verbatim}}
+
+\section{Version History}\label{sec:47}
+\textbf{0.1, 28 December 2026.} First ALM edition. Local test ledger, architecture review, fixes to policy dates, swap resets and quoted terms, retained sampling failures, refined one-reset benchmark and executable treasury study. The base validation register and its code revision are unchanged.
+\label{last}
+\end{document}

@@ -1,0 +1,80 @@
+\sheet{II\quad Economics}{Stocks, flows and information}
+\Sec{6}
+Date 0 is the close of the opening inventory. Contract, dealing and report dates form an ordered union. A reporting cell represents one portfolio over one interval on one path. Closing amounts are stocks. Movements and accruals are flows.
+
+\begin{tbl}{P{31mm}P{118mm}}
+\textbf{Symbol} & \textbf{Meaning in this document}\\
+\midrule
+$t,s,T_i$ & Decision date, settlement date and payment dates. Times in formulas are year fractions measured from the opening date.\\
+$B_i,q_i,\delta_i$ & Outstanding principal after payment $i$, scheduled repayment per unit originally advanced and coupon accrual fraction.\\
+$D_t(u),L_t(u)$ & Benchmark and liquidity discount factors observed at $t$ for maturity $u$. $L$ describes only the liquidity component.\\
+$b,\ell,m,k$ & Annual benchmark, liquidity premium (LP), signed commercial margin and contractual customer rate. Their sum $b+\ell+m$ equals $k$ for a quoted fixed-rate issue.\\
+$c,\rho,G_t$ & Annual conditional prepayment rate (CPR), retained share at maturity and residual principal funding requirement.\\
+$Y_j,Z_j,w_j$ & Scenario $j$ consolidated NII, earnings after liquidity and hedges, and its nonnegative probability weight. Weights sum to one.\\
+\end{tbl}
+
+\Sec{7}
+An accrual measures interest earned or owed for elapsed time. Cash moves on the payment date. A six-month asset can therefore contribute NII in April without a coupon receipt. Opening accrued interest affects later receipts but belongs to the prior period. A refinancing changes future accruals from its settlement date.
+
+Funds transfer pricing (FTP) assigns the cost of obtaining funds for each contractual repayment. It separates the market benchmark from the cost of carrying liquidity to maturity. A commercial margin determines the final rate paid or received. Internal FTP reallocates performance between desks and treasury.
+
+\Sec{8}
+The example assumes full performance, no defaults, no credit losses, no fees or taxes, no early redemption of wholesale debt, capacity for all required new funding and immediate customer acceptance of the specified volumes. Behaviour is exogenous. The same 4\% CPR applies across eligible loans and renewal demand is independent of the offered rate. Each assumption can materially alter the adverse tail.
+
+\note{A basis point (bp) is $10^{-4}$ in decimal rate units. A percentage point (pp) is $10^{-2}$. Monetary amounts are EUR unless a table explicitly uses thousands or millions.}
+
+\sheet{II\quad Specification}{From a signed contract to a new offer}
+\Sec{9}
+\Sub{1}
+Register every possible issue date and the future maturities needed to quote each template. At $t$ use only fixings already published and conditional discounts observed at $t$. A two-year loan delivered in June needs discount factors for June payments two years later, even though the income projection stops in July. Registering these requests commits no principal.
+
+At each date, settle existing positions, including any signed advance starting that day. On decision dates run customer production and renewals, then treasury. On report dates reconcile internal transfers, record closing stocks and clear interval flows. A horizon issue enters the balance sheet with zero elapsed interest.
+
+\Sub{2}
+For a receiving loan with opening balance $B$, annual rate $k$ and elapsed coupon fraction $\delta$, interest is $Bk\delta$. Let $S$ be scheduled principal due and $u$ the elapsed years since exposure began or the previous CPR review. On a review date,
+\[
+ P=(B-S)\{1-(1-c)^u\},\qquad B'=B-S-P.
+\]
+Without a review, $P=0$. Future scheduled amounts scale with surviving exposure. A full payoff releases carried interest once. Partial prepayment alone does not trigger a coupon. The receiving side collects principal, while a paying trade reverses the cash sign. A contractual floating coupon uses its own reset calendar.
+
+\Sub{3}
+Write $D_i=D_t(T_i)$ and $L_i=L_t(T_i)$. For unit initial principal use $B_0=1$, $B_i=B_{i-1}-q_i$ and $\sum_i q_i=1$ before behavioural runoff. Equating the present value of scheduled principal and benchmark coupons to the advance gives
+\[
+ A=\sum_i D_i B_{i-1}\delta_i,\qquad
+ b=\frac{D_t(s)-\sum_i D_iq_i}{A}.
+\]
+Carry each slice until it returns, then express its cost per unit of annuity,
+\[
+ \ell=\frac{\sum_i D_i q_i\{L_t(s)/L_i-1\}}{A},
+ \qquad k=b+\ell+m .
+\]
+A level-instalment loan has $q_i=q_i(k)$. Solve for a consistent schedule at the final coupon. Price the contracted schedule first and apply future behavioural assumptions in projection. The shared \Source{rust}{src/pricers/ftp/pricing.rs}{321}{FTP calculation} also prices the deposit templates.
+
+\sheet{II\quad Specification}{From sales targets to borrowing}
+\Sub{4}
+A rule belongs to the portfolio receiving its trades. For period length $\Delta$ in years, $B$ denotes surviving principal when the period quantity is determined. A product mix allocates that quantity to individual makers and pricing rules with weights summing to one.
+
+\begin{tbl}{P{39mm}P{110mm}}
+\textbf{Rule} & \textbf{Production or renewal amount}\\
+\midrule
+Fixed volume & A specified gross amount per production period.\\
+Target balance & $(B^*-B)^+$, the positive amount needed to reach target $B^*$.\\
+Growth factor & $B\{(1+g)^\Delta-1\}$ with nonnegative annual growth $g$.\\
+Lognormal sales & $V_n=V_{n-1}\exp\{(\mu-\nu^2/2)\Delta+\nu\sqrt{\Delta}\,\epsilon_n\}$ with standard normal $\epsilon_n$, annual drift $\mu$ and volatility $\nu$.\\
+Renewal & $\rho M$ at maturity, where $M$ is actual final principal after earlier runoff. Coupons and voluntary prepayments do not renew.\\
+\end{tbl}
+
+The production calendar sets the volume period. A finer delivery calendar splits the amount over the scheduled dates. Deterministic production uses equal weights. For lognormal production, use a Brownian bridge $W^0$ pinned to zero at both ends of the period and normalize positive weights,
+\[
+ v_i=V_n\frac{\exp(\nu W^0_{u_i})}{\sum_h\exp(\nu W^0_{u_h})}.
+\]
+The complete period sums to $V_n$. Only disbursed amounts enter the book before a partial horizon. A change to daily delivery also changes the time exposed to rates. Equal monthly volume does not imply equal accrued income.
+
+\Sub{5}
+For outstanding receiving principal $A_t$, drawn overdrafts $O_t$, paying term principal $K_t$ including existing wholesale debt, and sight deposits $S_t$,
+\[
+ G_t=(A_t+O_t-K_t-S_t)^+ .
+\]
+A rolling rule issues $G_t$ at the selected tenor mix. Matched funding instead takes successive positive net principal receipts, earliest first, up to the remaining gap. A EUR~70 gap facing EUR~40 and EUR~60 of receipts uses EUR~40 and EUR~30 of debt. A surplus causes no new draw. A future shortfall is assessed again at the next decision.
+
+\note{The gap omits coupons, swaps, undrawn facilities and segregated reserves. A treasury desk also needs a cash forecast and committed facilities. A zero principal gap cannot establish liquidity adequacy.}

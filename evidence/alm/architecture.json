@@ -1,0 +1,116 @@
+{
+  "alm_files": 22,
+  "data_frame_columns": [
+    [
+      "loans",
+      "Loans"
+    ],
+    [
+      "deposits",
+      "Deposits"
+    ],
+    [
+      "originations",
+      "Originations"
+    ],
+    [
+      "renewals",
+      "Renewals"
+    ],
+    [
+      "redemptions",
+      "Redemptions"
+    ],
+    [
+      "ordinary_prepayment",
+      "OrdinaryPrepayment"
+    ],
+    [
+      "drawn",
+      "Drawn"
+    ],
+    [
+      "undrawn",
+      "Undrawn"
+    ],
+    [
+      "income",
+      "Income"
+    ],
+    [
+      "benchmark_funding",
+      "BenchmarkFunding"
+    ],
+    [
+      "liquidity_premium",
+      "LiquidityPremium"
+    ],
+    [
+      "transfer_charge",
+      "TransferCharge"
+    ],
+    [
+      "hedge_accrual",
+      "HedgeAccrual"
+    ],
+    [
+      "hedge_cash",
+      "HedgeCash"
+    ],
+    [
+      "borrowing",
+      "Borrowing"
+    ],
+    [
+      "net_cash",
+      "NetCash"
+    ],
+    [
+      "reserve_cash",
+      "ReserveCash"
+    ],
+    [
+      "reserve_securities",
+      "ReserveSecurities"
+    ],
+    [
+      "eligible_reserve",
+      "EligibleReserve"
+    ]
+  ],
+  "framework_references": [],
+  "import_roots": [
+    "crate",
+    "currentaccount",
+    "num_traits",
+    "rand",
+    "rayon",
+    "reserveprojection",
+    "std",
+    "super"
+  ],
+  "measure_order": [
+    "Loans",
+    "Deposits",
+    "Originations",
+    "Renewals",
+    "Redemptions",
+    "OrdinaryPrepayment",
+    "Drawn",
+    "Undrawn",
+    "Income",
+    "BenchmarkFunding",
+    "LiquidityPremium",
+    "TransferCharge",
+    "HedgeAccrual",
+    "HedgeCash",
+    "Borrowing",
+    "NetCash",
+    "ReserveCash",
+    "ReserveSecurities",
+    "EligibleReserve"
+  ],
+  "module_implementations": [],
+  "reverse_references": [],
+  "shared_files": 196
+}

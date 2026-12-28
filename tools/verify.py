@@ -22,6 +22,7 @@ from build import (
     TITLES,
     document,
     file_stem,
+    paper_records,
 )
 from evidence import ROOT, inventory
 
@@ -152,6 +153,11 @@ def verify(record):
         re.I,
     )
     assert "{,}" not in tex
+    if key == "39":
+        from alm import verify as verify_alm
+        with fitz.open(DOCS / (stem + ".pdf")) as pdf:
+            verify_alm(pdf, check_page)
+            return len(pdf)
     if key == "26":
         from hullwhite import verify as verify_hullwhite
         with fitz.open(DOCS / (stem + ".pdf")) as pdf:
@@ -188,13 +194,13 @@ def verify(record):
 
 
 def main():
-    records = inventory()
+    records = paper_records()
     indexed = [key for group in SUBJECTS.values() for key in group]
     assert Counter(indexed) == Counter(r["id"] for r in records)
     names = {file_stem(key) for key in indexed}
     assert {path.stem for path in DOCS.glob("*.pdf")} == names
     assert {path.stem for path in LATEX.glob("*-*.tex")} == names | {"Validation-register"}
-    verify_run(records)
+    verify_run(inventory())
     pages = 0
     for record in records:
         try:
@@ -203,7 +209,7 @@ def main():
             raise AssertionError(f"Document {record['id']} needs review: {error}") from error
     print(
         f"{len(records)} separate papers, {pages} pages. "
-        f"Verified {len(REFERENCES)} baseline unit-test references and MDD-26 evidence."
+        f"Verified {len(REFERENCES)} baseline unit-test references and the MDD-26 and MDD-39 supplements."
     )
 
 

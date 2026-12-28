@@ -1,0 +1,62 @@
+\sheet{V\quad Validation}{Reporting and customer pricing}
+\Sec{26}
+\lead{E\quad Can a second analyst reconstruct the decision?} Read the 512 \File{evidence/alm/study/scenarios.csv}{path totals}, independently sort each tenor and count strict misses. For 3M (E01--E04) and 6M (E05--E08) compare mean EUR, rank 26 in EUR, percent below EUR~85\,000 and average EUR loss on those paths. E09 sums desk changes against the 3M tail less mean. E10 verifies the EUR increment in opening principal due in July.
+
+\Results{E01 E02 E03 E04 E05 E06 E07 E08 E09 E10}
+
+This checks aggregation and attribution using separate code. Both calculations consume the same engine paths. Vendor-to-vendor reconciliation and independent customer data are \textbf{NOT EXECUTED}. The ledgers in \jump{23}--\jump{25} address shared-engine risk for smaller books.
+
+\Sec{27}
+\lead{C\quad Does the coupon finance its own schedule?} Price a two-year loan with two equal annual instalments on exact one-year periods. Use flat annual continuous zeros of 2.5\% and 0.5\%, plus 150 bp margin. Independently bisect the customer-rate equation over $[-0.25,0.25]$ for 64 steps using \jump{44}.
+
+\Results{C01 C02 C03 C04 C05 C06}
+
+C01--C03 give benchmark, LP and customer rate as annual decimals. C04 and C05 give first-year and total principal per unit. C06 changes the benchmark zero to $-1\%$. A positive final customer rate can coexist with a negative benchmark. The loan repays 48.89\% in year one. Treating it as a bullet would change both liquidity cost and funding dates.
+
+\sheet{V\quad Validation}{Mean income risk in business units}
+\Sec{28}
+\lead{A04\quad Analytical derivative.} Differentiate A03 with respect to the annual CPR $c$ before scaling to a one percentage point increase. Since the second quarter earns on the surviving balance $U$, the independent reference is
+\[
+ 0.01\,\frac{\partial Y}{\partial c}
+ =-0.01\,(0.04)d\,a\,\frac{U}{1-c}.
+\]
+\Results{A04}
+
+\lead{D\quad Which prices or behaviours drive the budget?} For each of eight inputs rerun the 3M bank twice with seed 73. Compare reverse AD with the central repricing estimate in EUR per displayed shock $h$,
+\[
+ h\,\partial_\theta\bar Y
+ \quad\text{against}\quad
+ h\,\frac{\bar Y(\theta+\epsilon)-\bar Y(\theta-\epsilon)}{2\epsilon}.
+\]
+Use $\epsilon=0.0001$ for every decimal parameter and EUR~100 for volume. Shift all five pillars together for a parallel curve move. Keep the signed back book fixed and reprice future production. The reference column is the finite difference.
+
+\Results{D01 D02 D03 D04 D05 D06 D07 D08}
+
+\begin{tbl}{P{34mm}P{115mm}}
+\textbf{ID and shock} & \textbf{Interpretation for this bank}\\
+\midrule
+D01--D02, $+1$ bp & A benchmark shift costs EUR~474. LP costs EUR~93 through customer offers. The extra wholesale LP charge sits outside NII.\\
+D03, $+1$ bp & Rate volatility has a small local effect on mean income. A tail measure must be repriced to evaluate dispersion.\\
+D04--D05, $+1$ bp & Lending margin earns EUR~7 on new loans. Funding margin costs EUR~379 on a much larger amount. The exposures differ even when the shocks match.\\
+D06--D07, $+1$ pp & Faster CPR costs EUR~100. Higher retention earns EUR~6 at unchanged deposit pricing. A campaign that pays more changes both inputs.\\
+D08, $+$EUR~10\,000 & Additional monthly lending earns EUR~237 for the horizon before credit losses, capital or acquisition costs.\\
+\end{tbl}
+
+\note{The largest error is about EUR~$2.40\times10^{-7}$ on CPR. This is a local derivative check. It cannot certify discontinuous policy changes or validate the assumed response of customers.}
+
+\sheet{V\quad Validation}{Limits, rejection and stress decisions}
+\Sec{29}
+\lead{Full payoff and zero CPR.} Set the single review in A to 100\%. The bank must collect principal and accrued interest once (A06) and earn nothing thereafter (A07). With zero CPR, interest runs on the full balance for 181 days (A08). All amounts are EUR.
+
+\Results{A06 A07 A08 B13 B14}
+
+\lead{Invalid observations.} Replace each conditional discount in B with a nonfinite value, zero or $-0.5$. Require all three errors to identify the first path and request (B13). Restore the valid inputs and require unchanged EUR NII (B14). An error must not contaminate the next projection.
+
+\lead{One-sided response.} \Test{P62} sets production at the EUR~100\,000 deposit balance. The next euro requires borrowing, the previous euro does not. The difference between slopes equals the new funding benchmark plus margin times $91/365$. AD follows one branch. Averaging the two slopes obscures that cost. \Test{P64} separately checks zero interest and margin risk for a loan first drawn on the horizon.
+
+\Sec{30}
+\lead{B12 and G\quad Does the decision respond to protection costs?} The 6M borrowing in B saves EUR~3\,365.75 on the highest April reset. For the larger worked bank reprice every 6M issue at the tested surcharge. G01--G04 are acceptance flags at 0, 1, 2 and 10 bp under the limits in \jump{21}. A zero means the offer should be declined.
+
+\Results{B12 G01 G02 G03 G04 G05 G06 G07 G08}
+
+G05 and G06 require both plans to breach the 30\% miss limit when the opening ESTR curve rises 100 bp and retention falls to 60\%. G07 counts breaches in four independent repeats at the original 6M quote. G08 expects at least one breach with a 1 bp surcharge. A flag of one on G05, G06 or G08 denotes a breach, unlike the acceptance flags above.

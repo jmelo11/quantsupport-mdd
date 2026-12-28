@@ -1,0 +1,93 @@
+Protect EUR 85,000 NII from 2026-01-15 to 2026-07-15. Allow at most 30% of paths below budget.
+Opening annual zero rates in percent
+       benchmark  liquidity
+tenor
+0D           2.3       0.30
+6M           2.4       0.33
+1Y           2.5       0.35
+2Y           2.6       0.40
+3Y           2.7       0.43
+Opening loans EUR 12,000,000 less savings EUR 5,000,000 leave EUR 7,000,000 to borrow.
+Signed but still undrawn EUR 100,000 starts in April.
+Today's two-year loan offer is 2.5306% benchmark + 0.3636% LP + 1.5000% margin = 4.3942% customer coupon.
+512 scenarios, 8,704 signed issues, 4,608 reporting rows.
+Expected six-month earnings by desk in EUR
+              income  benchmark_funding        nii  liquidity_premium   after_LP
+portfolio
+Funding         0.00           91315.61  -91315.61           12543.71 -103859.32
+Lending    227186.46               0.00  227186.46               0.00  227186.46
+Savings    -46717.95               0.00  -46717.95               0.00  -46717.95
+Bank       180468.51           91315.61   89152.90           12543.71   76609.19
+Mean EUR 89,153, fifth percentile EUR 64,629 on path 390, mean minus fifth percentile EUR 24,524.
+188 of 512 paths miss budget (36.7%).
+Average gap given a miss EUR 10,907. Average gap across all paths EUR 4,005.
+Contributions to the adverse path versus mean NII in EUR
+                mean    adverse    change
+portfolio
+Funding    -91315.61 -107996.94 -16681.33
+Lending    227186.46  227512.41    325.95
+Savings    -46717.95  -54886.12  -8168.17
+April ESTR 3.17% versus 2.37% on average. Treasury refinances EUR 8,034,476 at 3.62%.
+Local change in mean six-month NII, scaled to each displayed shock
+                      shock    AD_EUR central_EUR abs_error
+parameter
+benchmark_shift       +1 bp -474.4105   -474.4105  6.28e-08
+liquidity_shift       +1 bp  -92.8714    -92.8714  1.30e-08
+rate_volatility       +1 bp   -0.7655     -0.7655  9.63e-10
+lending_margin        +1 bp    7.0592      7.0592  1.16e-09
+funding_margin        +1 bp -378.6014   -378.6014  6.82e-13
+annual_cpr            +1 pp -100.1994   -100.1994  2.40e-07
+savings_retention     +1 pp    6.0494      6.0494  2.59e-10
+monthly_lending    +EUR 10k  236.6054    236.6054  3.25e-10
+Funding tenor comparison in EUR, miss rate in percent
+    mean_NII       p05  miss_pct  loss_if_miss  after_LP  cost_vs_3M  meets_limits
+3M  89152.90  64629.35     36.72      10906.97  76609.19        0.00         False
+6M  88755.92  78589.85     26.76       3751.04  76185.17      424.01          True
+Six-month funding beats three-month funding on 47.5% of paths.
+Independent repeats of the funding decision (6M less 3M, EUR)
+      change_mean  change_p05  miss_6M_pct  miss_extra_bp_pct
+seed
+101       -396.87    14219.53        27.34              29.49
+211       -396.95    14489.14        27.93              31.05
+307       -397.19    13454.79        25.39              28.52
+401       -396.63    14009.42        28.91              30.86
+Mean paired NII change EUR -396.91 with estimated standard error EUR 0.11.
+Fully repriced scenarios in EUR, miss rate in percent
+                          mean_NII        p05  miss_pct  loss_if_miss   after_LP
+stress            tenor
+ESTR +100 bp      3M      41647.21   17053.49     99.61      43524.74   29103.38
+                  6M      40973.60   30767.32    100.00      44026.40   28402.72
+ESTR -100 bp      3M     136529.42  112075.82      0.00     no misses  123985.84
+                  6M     136313.40  126187.35      0.00     no misses  123742.77
+Retention 60%     3M      89031.91   64511.06     37.50      10798.51   75627.90
+                  6M      88489.25   78319.13     28.32       3807.96   75039.30
+CPR 10%           3M      88536.99   64397.22     38.28      10843.52   76155.36
+                  6M      88167.46   78386.44     29.88       3656.53   75762.35
+Rates up + runoff 3M      41533.98   16945.04     99.61      43637.96   28129.84
+                  6M      40695.29   30481.85    100.00      44304.71   27245.22
+Six-month quotes against all three limits
+          mean_NII       p05  miss_pct  loss_if_miss  after_LP  cost_vs_3M  meets_limits
+extra_bp
+0         88755.92  78589.85     26.76       3751.04  76185.17      424.01          True
+1         88377.32  78211.25     29.49       3764.71  75806.57      802.61          True
+2         87998.72  77832.64     32.03       3830.28  75427.97     1181.22         False
+10        84969.91  74803.82     50.39       4800.50  72399.16     4210.03         False
+Maturity of the opening wholesale borrowing in EUR
+                  3M        6M
+maturity
+2026-04-15 7,000,000         0
+2026-07-15         0 7,000,000
+Take the 6M quote to ALCO. It lifts fifth-percentile NII by EUR 13,961 at a mean cost after LP of EUR 424.
+The highest tested extra spread within limits on seed 73 is 1 bp.
+The 1 bp surcharge breaches the miss limit on a repeat. Seek the quoted rate without a surcharge.
+Confirm July refinancing capacity. Reassess the budget under the joint rate and runoff shock.
+Alternative curve shapes from April, EUR per scenario
+                         3M        6M   gain_6M
+Flat               85173.79  84878.24   -295.55
+Higher, inverted   48313.02  69930.84  21617.82
+Lower, steeper    106848.02  93525.03 -13322.99
+Same gross sales, different timing of first-month lending interest in EUR
+          monthly_sales  daily_sales  interest_monthly  interest_daily
+scenario
+0              62941.25     62941.25               0.0          110.21
+1              64808.96     64808.96               0.0          121.17

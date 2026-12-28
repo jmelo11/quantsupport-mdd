@@ -1,0 +1,53 @@
+\sheet{II\quad Specification}{From rates to the distribution of income}
+\Sub{6}
+The native example evolves one ESTR factor under the driftless LGM numeraire measure. With mean reversion $\lambda$, absolute volatility $\sigma$ and Brownian motion $W$,
+\[
+ H(t)=\frac{1-e^{-\lambda t}}{\lambda},\qquad
+ dx_t=\sigma e^{\lambda t}\,dW_t,\qquad
+ \zeta(t)=\int_0^t\sigma^2 e^{2\lambda u}\,du.
+\]
+Use $x_0=0$ and $H(t)=t$ at zero mean reversion. With $\Delta H=H(T)-H(t)$ the model maps this state to a conditional discount,
+\[
+ D_t(T)=\frac{D_0(T)}{D_0(t)}
+ \exp\!\left[-\Delta H\,x_t-\tfrac12\{H(T)^2-H(t)^2\}\zeta(t)\right].
+\]
+The simulation uses the left endpoint for each diffusion increment. The discount formula uses integrated variance. Their difference matters on coarse grids (\jump{25}). Liquidity rolls down deterministically as $L_0(T)/L_0(t)$. A separate market implementation may supply conditional curves under another measure. The user must specify and validate its economic interpretation.
+
+\Sub{7}
+For a reporting cell let $I$ be signed income, $F$ external benchmark expense, $C$ external liquidity expense and $J$ swap accrual. Sum over portfolios $p$ and reporting intervals $d$ before ranking any path,
+\[
+ Y_j=\sum_{p,d}(I-F)_{jpd},\qquad
+ Z_j=Y_j+\sum_{p,d}(J-C)_{jpd},\qquad
+ \bar Y=\sum_j w_jY_j .
+\]
+For budget $K$, let $\mathcal M=\{j:Y_j<K\}$. The miss probability is $p_K=\sum_{\mathcal M} w_j$. The conditional shortfall is $\sum_{\mathcal M}w_j(K-Y_j)/p_K$ when $p_K>0$. With no misses the conditional amount is undefined. The unconditional expected gap equals $\sum_jw_j(K-Y_j)^+$, including zeros.
+
+\Sub{8}
+Reverse-mode automatic differentiation (AD) accumulates $\sum_j\partial_\theta Y_j/N$ over $N$ equally weighted paths, following the decisions taken. Multiply by a shock $h$ in input units to obtain the local EUR change. The objective excludes separately reported liquidity expense and swap accrual. An LP shift can still change $Y$ through customer offers.
+
+\note{The model produces a distribution conditional on its measure. An expectation of accounting accruals under pricing dynamics is not automatically a real-world income forecast.}
+
+\sheet{II\quad Interpretation}{What a change in NII means}
+\Sec{10}
+An extra report splits accrued interest over the same contractual interval. On identical market observations it should leave total NII unchanged. A change to the actual booking date can alter interest and funding. Changing a simulated time grid can change the random coordinates even with a fixed seed. Use a shared prepared grid or verify equal observations when comparing policies.
+
+Prepayment reduces opening principal for later accruals. Its net effect depends on interest lost, any reinvestment and the cost of funding released. If existing debt cannot be repaid early, the immediate benefit of lower funding may be zero. A larger CPR need not have the same income effect in every portfolio.
+
+\Sec{11}
+A signed trade contributes its full contractual coupon when it has no projected FTP quote. A newly quoted customer trade contributes the full customer rate. A separate internal benchmark and LP charge or credit is offset at treasury. A newly issued wholesale trade contributes its signed margin to $I$, benchmark expense to $F$ and liquidity cost to $C$.
+
+\begin{tbl}{P{54mm}rrr}
+\textbf{Illustration for half a year} & \textbf{NII} & \textbf{LP cost} & \textbf{After LP}\\
+\midrule
+Loan 100\,000 at 4.00\% & 2\,000 & 0 & 2\,000\\
+Funding at 2.50\% + 0.30\% LP + 0.10\% margin & $-1\,300$ & 150 & $-1\,450$\\
+\midrule
+Bank, before credit costs & 700 & 150 & 550\\
+\end{tbl}
+
+\Sec{12}
+For level $\alpha$, sort scenario earnings and select the first value whose cumulative weight reaches $\alpha$. Retain its path number for investigation. The distance $\bar Y-Q_{0.05}(Y)$ measures downside relative to mean. The budget shortfall in \jump{9} instead uses an agreed business threshold. It is not expected shortfall beyond a quantile.
+
+\lead{Policy comparison.} Calculate $\EE[Z_{\rm 3M}]-\EE[Z_{\rm 6M}]$ for the cost of protection. Compare the two marginal fifth percentiles. This difference generally differs from the fifth percentile of paired gains. For each trade-off report the price, tail benefit and new maturity exposure.
+
+\lead{Risk limits.} Use full repricing for tenor switches, finite stresses, loss frequencies and percentiles. Check both one-sided bumps at a binding target or a zero funding gap. The gradient of mean NII alone cannot resolve those decisions.
