@@ -1,13 +1,13 @@
 \sheet{V\quad Validation}{Reconstructing the earnings distribution}
 \Sec{26}
-\lead{E\quad Rebuild the annual decision.} Sum each scenario across both portfolios and all reporting intervals. Use rank 52 of 1\,024. From the \File{evidence/alm/study/scenarios.csv}{annual totals}, recompute mean, P05, strict miss frequency in percentage points and average loss on a miss. E01--E04 cover the plan and E07--E10 the rate stress. E05 checks the original scenario number. E06 tests mean earnings after LP. All monetary values are EUR.
+\lead{E\quad Rebuild the annual decision.} Sum each scenario across both portfolios and all reporting intervals. Use rank 52 of 1\,024. From the \File{evidence/alm/study/scenarios.csv}{annual totals}, recompute mean, P05, strict miss frequency in percentage points and average loss on a miss. E01--E04 cover the plan and E07--E10 the rate stress. E05 checks the original scenario number. E06 tests mean earnings after LP. With no misses, E04 stores zero as an empty-sample flag. Conditional loss is undefined.
 
 \Results{E01 E02 E03 E04 E05 E06 E07 E08 E09 E10}
 
-\lead{K\quad Reconstruct the path cone.} Rank the \File{evidence/alm/study/nii_paths.csv}{cumulative paths} independently at each date. The bands cover P05--P95 and P25--P75. The end-of-year P05 path can lie inside or outside these bands at earlier dates.
+\lead{K\quad Reconstruct the path cone.} Rank the \File{evidence/alm/study/nii_paths.csv}{cumulative paths} independently at each date. Subtract each date's cumulative mean to see the P05--P95 and P25--P75 bands. The dashed line follows path 910. It ends EUR~2\,805 below the mean.
 
 \begin{center}
-\begin{tikzpicture}[x=1.00cm,y=.016cm,font=\footnotesize]
+\begin{tikzpicture}[x=.98cm,y=.49cm,font=\footnotesize]
 @cone@
 \end{tikzpicture}
 \end{center}
@@ -17,20 +17,20 @@
 K01 reconciles terminal paths. K02 covers 65 percentiles, 13 means and the selected path. K03 checks every path before and after liquidity. K04 compares the six signed \File{evidence/alm/study/waterfall.csv}{waterfall steps}. Errors are in EUR.
 
 \sheet{V\quad Validation}{Borrower cash flows and reporting controls}
-\lead{Contract reconstruction.} Use the \File{evidence/alm/study/production.csv}{production records}, \File{evidence/alm/study/monthly_book.csv}{monthly balances} and \File{evidence/alm/study/buckets.csv}{bucket observations}. K05 checks principal, funding and issue totals. K06 verifies CPR on eligible balances. K07 checks expected lognormal sales. K08 measures the largest error in allocation shares.
+\lead{Contract reconstruction.} From \File{evidence/alm/study/production.csv}{production}, \File{evidence/alm/study/monthly_book.csv}{balances} and \File{evidence/alm/study/buckets.csv}{buckets}, check principal, funding and issues (K05), CPR on eligible balances (K06), expected lognormal sales (K07) and allocation shares (K08).
 
-\Results{K05 K06 K07 K08 K09 K10 K11 K12 K13 K14 K15 K16 K17 K18 K19 K20 K21 K22}
+\Results{K05 K06 K07 K08 K09 K10 K11 K12 K13 K14 K15 K16 K17 K18 K19 K20 K21 K22 K23 K24}
 
-K09--K11 assign dated amounts to nine calendar buckets with inclusive upper ends. Check both five-date maps and all path totals. K12--K15 recover customer, funding, LP and offer rates. K16 separates opening and later resets. K17 checks run-off and extra NII, LP and debt. K18 prices opening debt from the two three-month zeros. Monetary errors are in EUR. Rates and shares are decimals.
+K09--K11 check both five-date maps and all path totals in nine buckets with inclusive upper ends. K12--K15 recover customer, funding, LP and offer rates. K16 checks resets. K17 reconciles incremental NII, LP and debt against run-off. K18 prices terms and resets from both opening curves.
 
-K19--K22 rebuild all 100 opening balances, first-month interest and both maps. Use contractual annuities to opening, then recast at the latest fixing. Assign each principal slice to its payment date for funding and the earlier of payment and reset for interest rate risk.
+K19--K22 reconstruct 100 opening balances, first-month interest and both maps. K23--K24 check \File{evidence/alm/study/matching.csv}{4\,713\,472 path and maturity pairs} at 13 reports before bucketing. Both gaps stayed below EUR~$10^{-9}$.
 
 \Sec{27}
 \lead{C\quad Customer quote.} Price two equal annual instalments with continuous zeros of 2.5\% and 0.5\%, plus 150 bp margin. Bisect the coupon equation in \jump{44} over $[-0.25,0.25]$ for 64 steps.
 
 \Results{C01 C02 C03 C04 C05 C06}
 
-C01--C03 give benchmark, LP and customer rate as annual decimals. C04--C05 give first-year and total principal per unit. C06 retains a positive coupon at a $-1\%$ benchmark zero.
+C01--C03 give annual benchmark, LP and customer rates. C04--C05 give first-year and total principal per unit. C06 retains a positive coupon at a $-1\%$ benchmark zero.
 
 \sheet{V\quad Validation}{Mean income risk in business units}
 \Sec{28}
@@ -63,7 +63,7 @@ D01--D04 move Euribor by 10 bp, LP by 1 bp, absolute rate volatility by 10 bp an
 
 \lead{Invalid observations.} Replace each conditional discount in B with a nonfinite value, zero or $-0.5$. Require all three errors to identify the first path and request (B13). Restore the valid inputs and require unchanged EUR NII (B14). An error must not contaminate the next projection.
 
-\lead{One-sided response.} \Test{P71} sets production at the EUR~100\,000 deposit balance. Each extra euro requires borrowing. The slopes differ by the funding benchmark plus margin times $91/365$. AD follows one branch. \Test{P73} checks zero interest and margin risk for a loan first drawn on the horizon.
+\lead{Crossing zero.} \Test{P80} moves production one euro either side of EUR~100\,000 in deposits. A placement gives way to a draw at the same rate. Both slopes agree with AD. \Test{P77} checks zero interest and margin risk for a loan drawn at the horizon.
 
 \Sec{30}
 \lead{B12 and G\quad Full repricing.} The six-month borrowing in B saves EUR~3\,365.75 on the highest April reset. G01--G05 compare full 1\,024-path changes with 128-path local estimates for monthly volume, CPR, sales volatility, rate volatility and Euribor, in that order. The EUR~10 comparison is a screen for a material difference in this example. D checks derivatives on identical paths.

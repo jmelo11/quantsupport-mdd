@@ -30,9 +30,9 @@
     "C06": 0.010087605592943022
   },
   "convergence": {
-    "base_se": 5.502358717621462,
-    "change_se": 0.024943371662350396,
-    "stress_se": 5.481519455057158
+    "base_se": 7.356816949116956,
+    "change_se": 0.026382342826237172,
+    "stress_se": 7.330510399974486
   },
   "reset": {
     "4096": {
@@ -131,11 +131,11 @@
     }
   },
   "stdout_sha256": {
-    "notebook": "5db90bcb91d4b4c440b1c52300f6c6686951c80acb3085fe9cd6d13c6a898c78",
-    "script": "5db90bcb91d4b4c440b1c52300f6c6686951c80acb3085fe9cd6d13c6a898c78"
+    "notebook": "ae97c0851c16d291be781227c189abe810c99a61ae3fb4b1c67bdd7a1e8920bc",
+    "script": "ae97c0851c16d291be781227c189abe810c99a61ae3fb4b1c67bdd7a1e8920bc"
   },
   "study_source_sha256": {
-    "notebook": "f957f260b1a6a9e06ce3fc79b3f4240d9ea3737d6366a6e12f091640d137a2fe",
-    "script": "f957f260b1a6a9e06ce3fc79b3f4240d9ea3737d6366a6e12f091640d137a2fe"
+    "notebook": "57afa7673aa33a097253e42fa997edf5b5bbfdacdb757f6774f6b7d907a499b5",
+    "script": "57afa7673aa33a097253e42fa997edf5b5bbfdacdb757f6774f6b7d907a499b5"
   }
 }

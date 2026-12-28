@@ -10,8 +10,8 @@ import zipfile
 from pathlib import Path
 
 
-TEST_COUNTS = {"R": 74, "P": 76, "Y": 6}
-PUBLIC_MODULES = {"alm/portfolio": 17, "alm/simulation": 5, "simulations/marketmodel": 3}
+TEST_COUNTS = {"R": 84, "P": 81, "Y": 6}
+PUBLIC_MODULES = {"alm/portfolio": 23, "alm/simulation": 5, "simulations/marketmodel": 3}
 
 
 def command(folder, *arguments):
@@ -106,7 +106,8 @@ def execute_suites(engine, bindings, versions, work, destination):
     """Reject missing, duplicate, skipped and failed tests in the pinned inventories."""
     native = command(engine, "cargo", "test", "--locked", "-p", "quantsupport", "--lib",
                      "--", "alm::", "pricers::ftp::pricing::tests::", "simulations::marketmodel::tests::",
-                     "simulations::projectionschedule::tests::", "simulations::ratemarket::tests::")
+                     "simulations::projectionschedule::tests::", "simulations::ratemarket::tests::",
+                     "simulations::scenariomarket::tests::", "math::compensatedsum::tests::")
     adapter = command(bindings, "cargo", "test", "--locked", "--lib", "--", "alm::")
     annual = command(engine, "cargo", "run", "--release", "--locked", "--quiet", "-p", "alm")
     (destination / "rust-study.txt").write_text(annual)
@@ -181,7 +182,7 @@ def inspect_layers(engine, bindings):
     assert exported[-2:] == ["nii", "after_liquidity_and_hedges"]
     native_names = {name: variant for variant, name in declaration}
     columns = [[name, native_names.get(name, "MISSING")] for name in exported[3:-2]]
-    assert len(measures) == len(native_names) == len(columns) == 19
+    assert len(measures) == len(native_names) == len(columns) == 21
     pricing = {file.relative_to(bindings).as_posix(): production_prefix(file)
                for file in sorted((bindings / "src/pricing").rglob("*.rs"))}
     adapter_backwards = re.compile(r"\balm\s*(?:::|;|,|\})|\bPortfolioInputs\b")

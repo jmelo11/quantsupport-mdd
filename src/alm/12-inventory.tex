@@ -1,6 +1,6 @@
 \sheet{VII\quad Inventory}{Local execution on the identified revisions}
 \Sec{45}
-All 156 named tests passed locally on 28 December 2026. Each ID links to its test definition. The \File{evidence/alm/test-map.csv}{test map} gives original names, locations, revisions, earlier failures and external replays. The controls use smaller fixtures than the walkthrough.
+All 171 named tests passed locally on 28 December 2026. Each ID links to its test definition. The \File{evidence/alm/test-map.csv}{test map} gives original names, locations, revisions, earlier failures and external replays. The controls use smaller fixtures than the walkthrough.
 
 \begin{tbl}{P{60mm}P{89mm}}
 \textbf{Rust risk or control} & \textbf{Library and downstream checks}\\
@@ -9,41 +9,43 @@ Account activity and reserves & \Tests{R01-06}\\
 Settlement and interest timing & \Tests{R07-11}\\
 Hedge terms, resets and accrual & \Tests{R12-14}\\
 Delivery allocation and calendars & \Tests{R15-17}\\
-Runoff, custom offer and settlement & \Tests{R18-21}\\
-Delivery, transfers and priority & \Tests{R22-27}\\
-Matching, renewal and commitments & \Tests{R28-34}\\
-Loan resets and offer integrity & \Tests{R35-39}\\
-Cube allocation and path identity & \Tests{R40-46}\\
-Buckets and risk signs & \Tests{R47-48}\\
-Policies, paths and repricing & \Tests{R49-53}\\
-FTP, indexed and mixed offers & \Tests{R54-60}\\
-Market substitution & \Tests{R61-63}\\
-Merged observations and fixings & \Tests{R64-70}\\
-Rate selection and calibration & \Tests{R71-74}\\
+Funding, runoff and settlement & \Tests{R18-24}\\
+Delivery, transfers and priority & \Tests{R25-30}\\
+Matching, renewal and commitments & \Tests{R31-40}\\
+Loan resets and offer integrity & \Tests{R41-45}\\
+Cube allocation and path identity & \Tests{R46-52}\\
+Buckets and risk signs & \Tests{R53-54}\\
+Policies, paths and repricing & \Tests{R55-59}\\
+Compensated balances and AD & \Tests{R60-61}\\
+FTP, indexed and mixed offers & \Tests{R62-68}\\
+Market substitution & \Tests{R69-71}\\
+Merged observations and fixings & \Tests{R72-78}\\
+Rate selection and calibration & \Tests{R79-82}\\
+Publication and curve risk & \Tests{R83-84}\\
 Native binding contracts & \Tests{Y01-06}\\
 \midrule
 \textbf{Python risk or control} & \textbf{Public binding checks}\\
 \midrule
-Reports and admission & \Tests{P01-07}\\
-Snapshots and active market & \Tests{P08-13}\\
+Reports and admission & \Tests{P01-08}\\
+Snapshots and active market & \Tests{P09-13}\\
 Accounts and funding priority & \Tests{P14-19}\\
-Borrowing and signed issues & \Tests{P20-23}\\
-External market substitution & \Tests{P24-29}\\
-Offer pricing and schedules & \Tests{P30-32}\\
-Mortgages, fixing and conversion & \Tests{P33-37}\\
-Delivery, LP and model snapshots & \Tests{P38-43}\\
-Renewals, volumes and terms & \Tests{P44-51}\\
-Reset basis and CPR calendars & \Tests{P52-56}\\
-Mixed inventory and refinancing & \Tests{P57-60}\\
-Sensitivities and bridge risk & \Tests{P61-65}\\
-Accounts, reserves and swaps & \Tests{P66-69}\\
-Order, thresholds and cash ledger & \Tests{P70-76}\\
+Borrowing and signed issues & \Tests{P20-28}\\
+External market substitution & \Tests{P29-34}\\
+Offer pricing and schedules & \Tests{P35-37}\\
+Mortgages, fixing and conversion & \Tests{P38-42}\\
+Delivery, LP and model snapshots & \Tests{P43-48}\\
+Renewals, volumes and terms & \Tests{P49-56}\\
+Reset basis and CPR calendars & \Tests{P57-61}\\
+Mixed inventory and refinancing & \Tests{P62-65}\\
+Sensitivities and bridge risk & \Tests{P66-70}\\
+Accounts, reserves and swaps & \Tests{P71-74}\\
+Order, thresholds and cash ledger & \Tests{P75-81}\\
 \end{tbl}
 
-\note{R18--R34, R49--R53 and R61--R63 also ran as external consumers. R12, R31 and R39 have prior failure evidence. NA indicates no prior assertion.}
+\note{R18--R40, R55--R59 and R69--R71 also ran as external consumers. R12, R37 and R45 have prior failure evidence. NA indicates no prior assertion.}
 
 \sheet{VII\quad Reproduction}{Checks, provenance and release record}
-\lead{Supplement index.} The \File{evidence/alm/inventory.csv}{126-row inventory} gives units, reference, observed value, signed and absolute error, relative error, limit, decision, prior status and procedure. The \File{evidence/alm/run.json}{manifest} identifies the local run at @clock@ UTC and the digests of the measured data, procedures and example inputs.
+\lead{Supplement index.} The \File{evidence/alm/inventory.csv}{130-row inventory} gives units, reference, observed value, signed and absolute error, relative error, limit, decision, prior status and procedure. The \File{evidence/alm/run.json}{manifest} identifies the local run at @clock@ UTC and the digests of the measured data, procedures and example inputs.
 
 \begin{tbl}{llP{92mm}}
 \textbf{Cases} & \textbf{Sections} & \textbf{Reference or control}\\
@@ -58,8 +60,8 @@ G01--G10 & 30 & Full shocks, floor outcomes and precision\\
 H01--H08 & 33 & Dependency checks, public consumers and notebook\\
 I01--I07 & 25, 44 & Closed-form reset distribution and sample refinement\\
 J01--J04 & 33 & Six registration orders and a bullet annuity\\
-K01--K22 & 26 & Income cone, runoff, coupons, ladders and LP\\
-L01--L10 & 33 & Rust and Python agreement at printed precision\\
+K01--K24 & 26 & Income cone, runoff, coupons, ladders and LP\\
+L01--L12 & 33 & Rust and Python agreement at printed precision\\
 \end{tbl}
 
 \Sec{46}
@@ -79,6 +81,6 @@ python3 validation/alm/run.py
 \end{verbatim}}
 
 \Sec{47}
-\textbf{0.2, 28 December 2026.} Mortgages with annual resets, dated CPR, sales risk and shared market and reporting definitions. Users calculate distributions. Added independent maps, order and language checks. Version 0.1 recorded the first ALM review and the one-reset benchmark. The base register is unchanged.
+\textbf{0.3, 28 December 2026.} Added signed matching of principal and benchmark, dated residual tests and the placement ledger. Version 0.2 introduced the mortgage study and user-calculated distributions. Version 0.1 recorded the first ALM review.
 \label{last}
 \end{document}

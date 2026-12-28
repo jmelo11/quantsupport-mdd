@@ -30,15 +30,15 @@ STORE = ROOT / "evidence/alm"
 ENGINE = ROOT.parent / "quantsupport"
 BINDINGS = ROOT.parent / "quantsupport-python"
 VERSIONS = {
-    "rust": "48463b859f410ddacab247504e1138eb239ea324",
-    "python": "1bfbf409d2bf6e2be67bf6c342b32c4f487835ca",
+    "rust": "d07fca527965db9a9704806d9a34ab95f0cb241d",
+    "python": "d8f21c8214b1a490a654d7c52f7598273f186975",
 }
 STUDY = BINDINGS / "examples/alm/stochastic_alm.py"
 PATH_COUNTS = (4096, 65536)
 SEEDS = (73, 101, 211, 307, 401)
 CASE_COUNTS = {
     "A": 8, "B": 14, "C": 6, "D": 17, "E": 10, "F": 10, "G": 10, "H": 8,
-    "I": 7, "J": 4, "K": 22, "L": 10,
+    "I": 7, "J": 4, "K": 24, "L": 12,
 }
 PROCEDURES = sorted(path for path in (ROOT / "validation/alm").iterdir()
                     if path.suffix in {".py", ".rs", ".txt"})
@@ -86,7 +86,7 @@ def architecture_cases(directory):
         url = f"https://github.com/jmelo11/{repo}/blob/{VERSIONS[key]}/{row['path']}#L{row['line']}"
         assert row["url"] == url
     assert {row["finding"] for row in tests if row["prior"] == "FAIL"} == set(HISTORY.values())
-    assert len(layers["measure_order"]) == len(layers["data_frame_columns"]) == 19
+    assert len(layers["measure_order"]) == len(layers["data_frame_columns"]) == 21
     assert layers["alm_files"] == 21 and layers["shared_files"] == 197 and layers["pricing_files"] == 9
     yield "H01", 33, "Prohibited framework references in ALM", "files", 0, 0, len(layers["framework_references"])
     yield "H02", 33, "Reverse references in shared Rust modules", "files", 0, 0, len(layers["reverse_references"])
@@ -241,6 +241,11 @@ def execute(directory):
         (directory / "test-map.csv").write_text(csv_text(tests))
         write_json(directory / "architecture.json", inspect_layers(ENGINE, BINDINGS))
         print("Running contract controls, the decision study and path-count refinements.", flush=True)
+        # Retain two open market review observations separately from the acceptance checks.
+        review = io.StringIO()
+        with redirect_stdout(review):
+            run_path(str(ROOT / "validation/alm/market_review.py"), run_name="__main__")
+        (directory / "market-review.txt").write_text(review.getvalue())
         contracts = loan_observations() | treasury_observations() | offer_observations()
         os.environ["MPLBACKEND"] = "Agg"
         # Numerical dependencies and the extension are needed only for a live run.
@@ -263,7 +268,7 @@ def execute(directory):
         assert sum("image/png" in out.get("data", {}) for out in outputs) == 6
         saved = "".join("".join(out["text"]) for out in outputs if out.get("name") == "stdout")
         additional = collect_evidence(study, directory / "study")
-        assert len(list((directory / "study").glob("*.csv"))) == 15
+        assert len(list((directory / "study").glob("*.csv"))) == 16
         (directory / "study/market.json").write_bytes((STUDY.parent / "data/market.json").read_bytes())
         print("Checking the analytical one-reset distribution at both path counts.", flush=True)
         write_json(directory / "measurements.json", {

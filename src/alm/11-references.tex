@@ -2,7 +2,7 @@
 \Sec{42}
 The Basel Committee's \href{https://www.bis.org/bcbs/publ/d368.htm}{\emph{Interest rate risk in the banking book}} (April 2016) and \href{https://www.bis.org/bcbs/publ/d578.htm}{\emph{Recalibration of shocks for interest rate risk in the banking book}} (July 2024) provide international supervisory context. A bank must determine the jurisdiction, entity scope, effective date and domestic implementation applicable to its business.
 
-No jurisdiction or regulated entity is specified for the synthetic bank. EUR denomination alone does not determine the rulebook. The 100 bp scenarios, chosen customer production, budget and tenor limits are management illustrations. A regulatory assessment would need the applicable balance-sheet assumptions, prescribed shocks, reporting perimeter, horizons and an economic-value analysis alongside earnings.
+No jurisdiction or regulated entity is specified for the synthetic bank. EUR denomination alone does not determine the rulebook. The 10 bp curve stress, chosen customer production, budget and tenor limits are management illustrations. A regulatory assessment would need the applicable balance-sheet assumptions, prescribed shocks, reporting perimeter, horizons and an economic-value analysis alongside earnings.
 
 \Sec{43}
 \begin{enumerate}
@@ -12,7 +12,7 @@ No jurisdiction or regulated entity is specified for the synthetic bank. EUR den
 \item M. Giles and P. Glasserman (2006). Smoking adjoints. \emph{Risk}, 19(1), 88--92. Reverse accumulation for many inputs and a scalar objective.
 \end{enumerate}
 
-\lead{Primary implementation references.} The specific conventions in this paper follow the reviewed source. The \Source{rust}{src/models/lgm/lgmcomponents.rs}{323}{state functions}, \Source{rust}{src/models/lgm/bondpricing.rs}{48}{bond formula}, \Source{rust}{src/models/lgm/lgmmarketmodel.rs}{1006}{time step} and \Source{rust}{src/math/random/sobol.rs}{21}{normal draws} define the rate experiment. The \Source{python}{examples/alm/stochastic_alm.py}{308}{user aggregation}, \Source{rust}{src/alm/simulation.rs}{448}{sensitivity objective} and \Source{python}{examples/alm/stochastic_alm.py}{587}{business-unit conversions} define the measures used in the decision.
+\lead{Primary implementation references.} The specific conventions in this paper follow the reviewed source. The \Source{rust}{src/models/lgm/lgmcomponents.rs}{323}{state functions}, \Source{rust}{src/models/lgm/bondpricing.rs}{48}{bond formula}, \Source{rust}{src/models/lgm/lgmmarketmodel.rs}{1006}{time step} and \Source{rust}{src/math/random/sobol.rs}{21}{normal draws} define the rate experiment. The \Source{python}{examples/alm/stochastic_alm.py}{319}{user aggregation}, \Source{rust}{src/alm/simulation.rs}{448}{sensitivity objective} and \Source{python}{examples/alm/stochastic_alm.py}{608}{business-unit conversions} define the measures used in the decision.
 
 \lead{Independent arithmetic.} The \File{validation/alm/benchmarks.py}{reference procedures} use standard arithmetic and a normal inverse distribution for the formulas below. They access the native package only when obtaining observations. The \File{validation/alm/suites.py}{test driver} compiles the code under review and maps test functions to source lines.
 

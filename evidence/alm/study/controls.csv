@@ -1,2 +1,2 @@
-ad_paths,ad_income,downside_path,already_indexed,conversions,extra_debt,max_quote_error,opening_debt_rate,opening_lp,borrowing_count,sales_count,reported_runoff,extra_nii,extra_lp
-128,126574.78442542387,201,16,14,2890803.075161986,6.938893903907228e-18,0.024235838151544207,0.001775736504156633,13312,36864,98894.09785396852,27610.830946020815,3748.771740935906
+ad_paths,ad_income,downside_path,already_indexed,conversions,extra_debt,max_quote_error,sales_count,reported_runoff,extra_nii,extra_lp
+128,122207.10502944065,910,16,14,2890806.7854158077,6.938893903907228e-18,36864,99505.42350388037,22657.478195567262,7191.636534517922

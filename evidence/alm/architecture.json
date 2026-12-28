@@ -62,6 +62,14 @@
       "Borrowing"
     ],
     [
+      "placements",
+      "Placements"
+    ],
+    [
+      "benchmark_adjustment",
+      "BenchmarkAdjustment"
+    ],
+    [
       "net_cash",
       "NetCash"
     ],
@@ -81,10 +89,8 @@
   "framework_references": [],
   "import_roots": [
     "crate",
-    "currentaccount",
     "rand",
     "rayon",
-    "reserveprojection",
     "std",
     "super"
   ],
@@ -104,6 +110,8 @@
     "HedgeAccrual",
     "HedgeCash",
     "Borrowing",
+    "Placements",
+    "BenchmarkAdjustment",
     "NetCash",
     "ReserveCash",
     "ReserveSecurities",

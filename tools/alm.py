@@ -32,11 +32,11 @@ def check_evidence():
         [sys.executable, ROOT / "validation/alm/run.py", "--verify"],
         check=True, stdout=subprocess.PIPE,
     )
-    assert len(ROWS) == 126 and all(row["result"] == "PASS" for row in ROWS.values())
+    assert len(ROWS) == 130 and all(row["result"] == "PASS" for row in ROWS.values())
     assert {key for key, row in ROWS.items() if row["prior_result"] == "FAIL"} == {"I04", "I06", "I07", "J02", "J03", "J04"}
     prior = records("precision.csv")
     assert len([r for r in prior if r["paths"] == "4096" and r["result"] == "FAIL"]) == 9
-    assert len(TESTS) == 156 and all(row["status"] == "PASS" for row in TESTS.values())
+    assert len(TESTS) == 171 and all(row["status"] == "PASS" for row in TESTS.values())
     history = (DATA / "regressions.txt").read_text()
     regressions = [row for row in TESTS.values() if row["prior"] == "FAIL"]
     assert len(regressions) == 3
@@ -66,14 +66,15 @@ def test_links(match):
 
 
 def distribution_chart():
-    """Evaluate the empirical distribution of all paths on a EUR 1,000 display grid."""
+    """Evaluate the empirical distribution of all paths on a EUR 100 display grid."""
     paths = records("study/scenarios.csv")
     assert len(paths) == 1024
     lines = []
     for field, style in [("nii_plan", "semithick"), ("nii_stress", "very thick,dashed")]:
         income = sorted(float(row[field]) / 1000 for row in paths)
-        assert -20 < income[0] and income[-1] < 260 and 110 not in income
-        coords = [f"({x},{100 * bisect_right(income, x) / len(paths):.7f})" for x in range(-20, 261)]
+        assert 105 < income[0] and income[-1] < 130 and 110 not in income
+        grid = (tenths / 10 for tenths in range(1050, 1301))
+        coords = [f"({x},{100 * bisect_right(income, x) / len(paths):.7f})" for x in grid]
         lines.append(r"\draw[" + style + "] plot coordinates {")
         for first in range(0, len(coords), 6):
             lines.append("    " + " ".join(coords[first:first + 6]))
@@ -82,26 +83,32 @@ def distribution_chart():
 
 
 def earnings_cone():
-    """Use one set of cumulative portfolio totals per date for both percentile bands."""
+    """Center each date at the mean to show the spread of a closely matched book."""
     dates = records("study/nii_cone.csv")
     assert len(dates) == 13
 
+    def deviation(row, field):
+        return (float(row[field]) - float(row["Mean"])) / 1000
+
     def points(field, reverse=False):
-        coords = [f"({month},{float(row[field]) / 1000:.7f})" for month, row in enumerate(dates)]
+        coords = [f"({month},{deviation(row, field):.7f})" for month, row in enumerate(dates)]
         return " -- ".join(reversed(coords) if reverse else coords)
 
-    lines = [r"\node[anchor=west,font=\small\bfseries] at (-.4,226) {Cumulative NII in thousands of EUR};"]
-    for lower, upper, shade in [("P05", "P95", 13), ("P25", "P75", 32)]:
+    lines = [r"\node[anchor=west,font=\small\bfseries] at (-.4,4.35) "
+             r"{Cumulative NII less the mean across paths, EUR thousands};"]
+    for lower, upper, shade in [("P05", "P95", 16), ("P25", "P75", 34)]:
         lines.append(r"\fill[black!" + str(shade) + "] " + points(lower) + " -- "
                      + points(upper, True) + " -- cycle;")
-    for amount in (0, 50, 100, 150, 200):
-        lines.append(r"\draw[black!30] (0," + str(amount) + ") -- (12," + str(amount) + ");")
-        lines.append(r"\node[anchor=east] at (0," + str(amount) + ") {" + str(amount) + "};")
+    for amount in (-3, -2, -1, 0, 1, 2, 3):
+        style = "black" if amount == 0 else "black!24,thin"
+        lines.append(rf"\draw[{style}] (0,{amount}) -- (12,{amount});")
+        lines.append(rf"\node[anchor=east] at (0,{amount}) {{${amount}$}};")
     for month, name in [(0, "Jan 26"), (3, "Apr"), (6, "Jul"), (9, "Oct"), (12, "Jan 27")]:
-        lines.append(r"\node[anchor=north] at (" + str(month) + ",0) {" + name + "};")
-    lines.append(r"\draw[thick] " + points("Mean") + ";")
-    for field in ("P05", "Mean", "P95"):
-        lines.append(r"\node[anchor=west] at (12," + str(float(dates[-1][field]) / 1000) + ") {" + field + "};")
+        lines.append(rf"\node[anchor=north] at ({month},-3.1) {{{name}}};")
+    lines.append(r"\draw[thick,dashed] " + points("selected") + ";")
+    for field in ("P05", "P25", "Mean", "P75", "P95"):
+        endpoint = deviation(dates[-1], field)
+        lines.append(rf"\node[right] at (12,{endpoint:.7f}) {{{field}}};")
     return "\n".join(lines)
 
 

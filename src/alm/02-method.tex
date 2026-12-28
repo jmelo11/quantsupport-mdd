@@ -77,8 +77,10 @@ The complete period sums to $V_n$. Only disbursed amounts enter the book before 
 \Sub{5}
 For outstanding receiving principal $A_t$, drawn overdrafts $O_t$, paying term principal $K_t$ including existing wholesale debt, and sight deposits $S_t$,
 \[
- G_t=(A_t+O_t-K_t-S_t)^+ .
+ G_t=A_t+O_t-K_t-S_t .
 \]
-A rolling rule issues $G_t$ at the selected tenor mix. Matched funding instead takes successive positive net principal receipts, earliest first, up to the remaining gap. A EUR~70 gap facing EUR~40 and EUR~60 of receipts uses EUR~40 and EUR~30 of debt. A surplus causes no new draw. A future shortfall is assessed again at the next decision.
+Rolling funding borrows a positive $G_t$ or places its absolute value if negative. This clears today's stock only. For matched funding, let $P_u$ denote net principal receipts at each future date $u$. Assign each signed payment to the earlier of repayment and its next unpublished fixing to obtain repricing amounts $R_u$. Include live treasury positions and prior benchmark adjustments.
+
+At each decision borrow $P_u$ to $u$ (place if negative), then pay benchmark only on $R_u-P_u$ (receive if negative). Recompute both ladders and reject material residuals by date. A loan of 100 due in three years fixing in six months requires one three-year borrowing. Receive the three-year benchmark and pay the six-month benchmark on 100. LP continues for three years (\Test{R39}). \Test{R31} covers equal stock across opposite dates. \Test{R32} covers prepayment.
 
 \note{The gap omits coupons, swaps, undrawn facilities and segregated reserves. A treasury desk also needs a cash forecast and committed facilities. A zero principal gap cannot establish liquidity adequacy.}

@@ -20,16 +20,23 @@ First maturity 2026-01-16  |  Last maturity 2056-01-15
 2026-11-15             256536.01             8.5
 2026-12-15             258228.38             8.5
 2027-01-15             259988.90             8.5
-Mean NII            €126,505
-Fifth percentile    €55,030  (scenario 201)
-Below €110,000      361 of 1,024 paths (35.3%)
-Average gap on a miss  €31,113
-Expected annual contribution after LP  €91,897
-NII from existing business   €98,894
-Extra NII from production    €27,611
-Extra LP on its funding      €3,749
-Extra debt at year end       €2,890,803
-Mean NII for the 128-path sensitivity run  €126,575
+Mean NII            €122,163
+Fifth percentile    €119,358  (scenario 910)
+Below €110,000      0 of 1,024 paths (0.0%)
+Expected annual contribution after LP  €60,931
+NII from existing business     €99,505.42
+Extra NII from production      €22,657.48
+Extra LP on its funding        €7,191.64
+Extra income after LP          €15,465.84
+Extra net funding at year end  €2,890,807
+Largest absolute gap after Treasury, across all scenarios and buckets
+            IR (€)  Funding (€)
+2026-01-15     0.0          0.0
+2026-04-15     0.0          0.0
+2026-07-15     0.0          0.0
+2026-10-15     0.0          0.0
+2027-01-15     0.0          0.0
+Mean NII for the 128-path sensitivity run  €122,207
               Mean NII (€)  P05 NII (€)  Below budget (%)
-Plan             126504.93     55029.76             35.25
-Rates +10 bp     118025.52     46555.68             43.16
+Plan             122162.90    119357.99              0.00
+Rates +10 bp     113491.87    110696.94              1.95

@@ -15,9 +15,9 @@ The \Source{python}{examples/alm/data/mortgages.json}{1}{100 contracts} have rem
 Interpolate zero rates linearly on Actual/365 time. Use simple ACT/360 interest, unadjusted monthly dates and no fixing lag. Review prepayment on the 15th using Actual/365 after scheduled principal. The opening report and twelve subsequent reports fall on that day. One fixed mortgage matures on 16 January 2026. Include just one day of its interest.
 
 \Sec{15}
-Use $\lambda=0.03$, $\sigma=0.01$ and rate seed 73. The \Source{python}{examples/alm/stochastic_alm.py}{183}{sales plan} starts at EUR~240\,000 monthly with 8\% drift, 15\% volatility and seed 41. New mortgages mature in 25 years. Floating, fixed and five-year introductory offers receive 30, 20 and 50\% of each draw with margins of 115, 120 and 110 bp. Treasury pays a 10 bp margin on three-month bullet loans.
+Use $\lambda=0.03$, $\sigma=0.01$ and rate seed 73. The \Source{python}{examples/alm/stochastic_alm.py}{188}{sales plan} starts at EUR~240\,000 monthly with 8\% drift, 15\% volatility and seed 41. New mortgages mature in 25 years. Floating, fixed and five-year introductory offers receive 30, 20 and 50\% of each draw with margins of 115, 120 and 110 bp. Treasury uses \Source{python}{examples/alm/stochastic_alm.py}{275}{matched funding} at benchmark plus LP with zero margin on both sides.
 
-The \Source{python}{examples/alm/stochastic_alm.py}{233}{annual CPR} on all surviving mortgages is 3, 4.5, 6 and 8.5\% from January, April, July and October respectively. A change at an interval start first affects the following review.
+The \Source{python}{examples/alm/stochastic_alm.py}{235}{annual CPR} on all surviving mortgages is 3, 4.5, 6 and 8.5\% from January, April, July and October respectively. A change at an interval start first affects the following review.
 
 \Sec{16}
 \textbf{NA for estimation here.} This experiment fixes the parameters. A live study needs a choice of measure, fitted rate dynamics, observed borrower behaviour, executable borrowing quotes and a separate evaluation sample.

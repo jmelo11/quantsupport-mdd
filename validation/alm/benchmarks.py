@@ -354,7 +354,7 @@ def study_cases(directory, convergence):
         losses = [BUDGET - value for value in income if value < BUDGET]
         for offset, (field, unit, expected) in enumerate([
             ("mean_NII", "EUR", mean(income)), ("p05", "EUR", p05),
-            ("miss_pct", "pp", 100 * len(losses) / len(income)), ("loss_if_miss", "EUR", mean(losses)),
+            ("miss_pct", "pp", 100 * len(losses) / len(income)), ("loss_if_miss", "EUR", mean(losses) if losses else 0.0),
         ]):
             yield f"E{start+offset:02}", 26, label + " " + field, unit, expected, 1e-8, float(row[field])
         if column == "nii_plan":
@@ -463,6 +463,48 @@ def contractual_payments(principal, rate, dates):
     return payments
 
 
+def opening_bullet_rates(market, start):
+    """Price a unit annual-pay bullet from the two quoted continuous zero curves."""
+    quotes = {item["identifier"]: item["mid"] for item in market["quotes"]["quotes"]}
+
+    def pillar(identifier):
+        tenor = identifier.split("_")[-1]
+        if tenor == "0D":
+            return start
+        return add_months(start, int(tenor[:-1]) * {"M": 1, "Y": 12}[tenor[-1]])
+
+    def discount_curve(curve):
+        assert curve["day_counter"] == "Actual365" and curve["interpolator"] == "Linear"
+        nodes = [(pillar(key), quotes[key]) for key in curve["quotes"]]
+
+        def discount(payment):
+            for (left, first), (right, second) in zip(nodes, nodes[1:]):
+                if left <= payment <= right:
+                    fraction = (payment - left).days / (right - left).days
+                    rate = first + fraction * (second - first)
+                    return exp(-rate * (payment - start).days / 365)
+            raise ValueError(f"No independent zero-rate interval for {payment}")
+
+        return discount
+
+    benchmark, premium = map(discount_curve, market["curves"])
+    rates = {}
+
+    def price(maturity):
+        if maturity not in rates:
+            dates = [start]
+            while dates[-1] < maturity:
+                dates.append(min(maturity, add_months(dates[-1], 12)))
+            annuity = fsum(benchmark(end) * (end - prior).days / 360
+                           for prior, end in zip(dates, dates[1:]))
+            redemption = benchmark(maturity)
+            rates[maturity] = ((1 - redemption) / annuity,
+                               redemption * (1 / premium(maturity) - 1) / annuity)
+        return rates[maturity]
+
+    return price
+
+
 def opening_reference(directory):
     """Rebuild the loan tape's opening exposure without any QuantSupport pricing functions."""
     mortgages = read_table(directory, "mortgages")
@@ -471,6 +513,8 @@ def opening_reference(directory):
     ends = [add_months(start, n) for n in (1, 3, 6, 12, 24, 60, 120, 240, 360)]
     assets, repricing, funding = {}, [0.0] * len(ends), [0.0] * len(ends)
     discrepancies, first_accruals, one_day = [], [], []
+    bullet = opening_bullet_rates(market, start)
+    first_benchmark, first_lp, term_benchmark = [], [], []
     already_indexed = 0
     conversions = 0
 
@@ -513,19 +557,19 @@ def opening_reference(directory):
         for due, amount in zip(dates[paid + 1:], payments, strict=True):
             assign(funding, due, amount)
             assign(repricing, min(reset, due), amount)
+            # The first period has one overnight maturity. All other payments,
+            # rate resets, prepayments and new business occur at or after its end.
+            capital_years = amount * (min(first, due) - start).days / 360
+            first_benchmark.append(capital_years * bullet(min(reset, due))[0])
+            first_lp.append(capital_years * bullet(due)[1])
+            term_benchmark.append(capital_years * bullet(due)[0])
     for profile, count in (("Floating", 30), ("Fixed", 20), ("Mixed", 50)):
         assert len(assets[profile]) == count
         assert abs(fsum(assets[profile]) - count * 120_000) <= 0.01
-    borrowed = fsum(fsum(group) for group in assets.values())
-    for ladder in (funding, repricing):
-        assign(ladder, ends[1], -borrowed)
-    quotes = {item["identifier"]: item["mid"] for item in market["quotes"]["quotes"]}
-    days = (ends[1] - start).days
-    benchmark = expm1(quotes["ZeroRate_EUR_EURIBOR12m_3M"] * days / 365) * 360 / days
-    premium = expm1(quotes["ZeroRate_EUR_OTHER:EUR-LP_3M"] * days / 365) * 360 / days
     return {
         "repricing": repricing, "funding": funding, "first_interest": fsum(first_accruals),
-        "one_day": fsum(one_day), "debt": benchmark + premium + 0.001, "lp": premium,
+        "one_day": fsum(one_day), "benchmark": fsum(first_benchmark), "lp": fsum(first_lp),
+        "adjustment": fsum(first_benchmark) - fsum(term_benchmark),
         "max_balance_error": max(discrepancies), "already_indexed": already_indexed, "conversions": conversions,
     }
 
@@ -539,8 +583,7 @@ def rates_by_date(directory, sample, one_day):
         observation = end["date"]
         days = (date.fromisoformat(observation) - date.fromisoformat(previous["date"])).days
         rates = {"date": observation, "client_New offers": float(end["offered_interest"]) /
-                 float(end["plan_originations"]), "funding_New draw": float(end["draw_rate"]),
-                 "lp_New draw": float(end["draw_lp"])}
+                 float(end["plan_originations"])}
         for group in ("Existing", "New"):
             if group == "New" and observation == REPORTS[1]:
                 continue
@@ -553,6 +596,8 @@ def rates_by_date(directory, sample, one_day):
             if group == "Existing" and observation == REPORTS[1]:
                 asset_days -= one_day * (days - 1)
             debt_days = amount(previous, "debt") * days
+            if group == "Existing" and observation == REPORTS[1]:
+                debt_days -= one_day * (days - 1)
             all_in = fsum(amount(end, column) for column in ("benchmark", "debt_spread", "lp"))
             rates["client_" + group] = 360 * amount(end, "income") / asset_days
             rates["funding_" + group] = 360 * all_in / debt_days
@@ -589,19 +634,22 @@ def reporting_cases(directory):
                        abs(income - float(row["lp"]) - float(row["after_lp"]))])
     yield "K03", 26, "NII and after-LP on each path", "EUR", 0, 1e-7, max(errors)
     steps = read_table(directory, "waterfall")
-    components = ["Borrowers", "Benchmark", "Debt spread", "NII", "Liquidity", "After LP"]
+    components = ["Borrowers", "Term rate", "Reset effect", "NII", "Liquidity", "After LP"]
     assert [row["component"] for row in steps] == components
-    expected = [sign * mean(float(row[key]) for row in scenarios) for key, sign in [
-        ("income", 1), ("benchmark", -1), ("debt_spread", -1), ("nii_plan", 1),
-        ("lp", -1), ("after_lp", 1),
-    ]]
-    yield ("K04", 26, "Waterfall components and signs", "EUR", 0, 1e-7,
-           max(abs(float(row["EUR"]) - value) for row, value in zip(steps, expected, strict=True)))
+    averages = {key: mean(float(row[key]) for row in scenarios)
+                for key in ("income", "benchmark", "adjustment", "nii_plan", "lp", "after_lp")}
+    expected = [
+        averages["income"], -averages["benchmark"] + averages["adjustment"],
+        -averages["adjustment"], averages["nii_plan"], -averages["lp"], averages["after_lp"],
+    ]
+    components_error = max(abs(float(row["EUR"]) - value) for row, value in zip(steps, expected, strict=True))
+    spread_error = max(abs(float(item["debt_spread"])) for item in scenarios)
+    yield ("K04", 26, "Waterfall amounts, signs and zero Treasury margin", "EUR", 0, 1e-7,
+           max(components_error, spread_error))
 
     production = read_table(directory, "production")
     assert [row["date"] for row in production] == REPORTS[1:]
     assert int(controls["sales_count"]) == 3 * 12 * 1024
-    assert int(controls["borrowing_count"]) == 13 * 1024
     yield ("K05", 26, "Roll-forward and borrowing residual across paths", "EUR", 0, 1e-7,
            max(float(row[key]) for row in production for key in ("stock_error", "funding_error", "sales_error")))
     early, sales, weights = [], [], []
@@ -623,10 +671,10 @@ def reporting_cases(directory):
 
     buckets = read_table(directory, "buckets")
     snapshot = {(r["date"], r["measure"], r["sample"]): r for r in buckets}
-    assert len(buckets) == len(snapshot) == 20
+    assert len(buckets) == len(snapshot) == 40
     gaps = {}
     for number, name in enumerate(("repricing", "funding"), 9):
-        rows = read_table(directory, name + "_gap_mean")
+        rows = read_table(directory, name + "_mortgages")
         assert [row["date"] for row in rows] == REPORTS[::3]
         gaps[name] = rows[0]
         errors = [abs(float(row[term]) - float(snapshot[row["date"], name, "mean"][term]))
@@ -660,17 +708,24 @@ def reporting_cases(directory):
     yield ("K17", 26, "Run-off, incremental NII, liquidity and debt", "EUR", 0, 1e-7, max(
         abs(float(controls["reported_runoff"]) - run_off), abs(float(controls["extra_nii"]) - increment),
         abs(float(controls["extra_lp"]) - extra_lp), abs(float(controls["extra_debt"]) - extra_debt)))
-    yield ("K18", 26, "Opening bullet rate and liquidity charge", "rate", 0, 1e-11, max(
-        abs(opening["debt"] - float(controls["opening_debt_rate"])),
-        abs(opening["lp"] - float(controls["opening_lp"])),
-        abs(opening["debt"] - float(plotted[0]["funding_New draw"])),
-        abs(opening["lp"] - float(plotted[0]["lp_New draw"]))))
+    yield ("K18", 26, "First-month benchmark, interest adjustment and LP by cash flow", "EUR", 0, 1e-7,
+           max(abs(opening[field] - float(monthly[1]["plan_" + field]))
+               for field in ("benchmark", "adjustment", "lp")))
     yield "K19", 26, "Rebuild 100 French balances", "EUR", 0, 1e-7, opening["max_balance_error"]
     yield "K20", 26, "First-month mortgage interest", "EUR", opening["first_interest"], 1e-7, float(monthly[1]["plan_income"])
     for number, name in enumerate(("repricing", "funding"), 21):
         errors = [abs(float(gaps[name][term]) - amount) for term, amount in zip(BUCKETS, opening[name], strict=True)]
         yield f"K{number:02}", 26, "Opening " + name + " from contracts", "EUR", 0, 1e-6, max(errors)
 
+    matching = read_table(directory, "matching")
+    assert [row["date"] for row in matching] == REPORTS
+    for month, row in enumerate(matching):
+        dates = 360 - month + int(month == 0)  # Monthly repayments plus the one-day maturity.
+        assert int(row["paths"]) == 1024 and int(row["observations"]) == 1024 * dates
+        assert float(row["max_funding"]) >= 0 and float(row["max_repricing"]) >= 0
+    for number, name in enumerate(("funding", "repricing"), 23):
+        worst = max(abs(float(row["max_" + name])) for row in matching)
+        yield f"K{number:02}", 26, f"Maximum {name} gap by scenario, report and exact date", "EUR", 0, 1e-7, worst
 
 
 def language_cases(directory):
@@ -688,11 +743,13 @@ def language_cases(directory):
         errors = [abs(float(actual) - float(row[field])) for field, actual in zip(fields, observations, strict=True)]
         yield f"L{number:02}", 33, row["case"] + " rounding", "EUR or pp", 0, 0.005, max(errors)
     runoff, extra = re.search(r"Run-off NII ([\d.]+) \| Extra NII from production ([\d.]+)", report).groups()
-    shortfall = re.search(r"Mean shortfall on a miss EUR ([\d.]+)", report).group(1)
     baseline = read_table(directory, "stresses")[0]
-    yield ("L07", 33, "Run-off, additional NII and conditional loss", "EUR", 0, 0.005, max(
+    shortfalls = re.findall(r"Mean shortfall on a miss EUR ([\d.]+)", report)
+    assert len(shortfalls) == int(float(baseline["miss_pct"]) > 0)
+    shortfall = float(shortfalls[0]) if shortfalls else 0.0
+    yield ("L07", 33, "Run-off, additional NII and conditional loss if applicable", "EUR", 0, 0.005, max(
         abs(float(runoff) - float(controls["reported_runoff"])), abs(float(extra) - float(controls["extra_nii"])),
-        abs(float(shortfall) - float(baseline["loss_if_miss"]))))
+        abs(shortfall - float(baseline["loss_if_miss"]))))
     one_day = opening_reference(directory)["one_day"]
     entries = rates_by_date(directory, "selected", one_day)
     lines = re.findall(r"^(\d{4}-\d\d-\d\d)\s+(-?[\d.]+%)\s+(-?[\d.]+%)\s+(-?[\d.]+bp)\s+(\S+)\s+(\S+)$",
@@ -711,10 +768,12 @@ def language_cases(directory):
             errors.append(abs(float(printed.removesuffix(unit)) - row[field] * scale) / half_tick)
     yield "L08", 33, "Selected scenario rates and LP", "half ticks", 0, 1, max(errors)
     buckets = read_table(directory, "buckets")
-    for number, name in enumerate(("Repricing", "Funding"), 9):
+    maps = [("Mortgage IR", "repricing"), ("Mortgage principal", "funding"),
+            ("Net IR", "net_repricing"), ("Net funding", "net_funding")]
+    for number, (name, measure) in enumerate(maps, 9):
         pattern = r"^(\d{4}-\d\d-\d\d) " + name + r" +([\d. -]+)$"
         lines = re.findall(pattern, report, re.M)
-        expected = [r for r in buckets if r["sample"] == "selected" and r["measure"] == name.lower()]
+        expected = [r for r in buckets if r["sample"] == "selected" and r["measure"] == measure]
         errors = []
         for (day, values), row in zip(lines, expected, strict=True):
             assert day == row["date"]

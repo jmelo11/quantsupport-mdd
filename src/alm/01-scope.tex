@@ -11,7 +11,7 @@
 \titlespacing*{\section}{0pt}{11pt}{4pt}
 \titleformat{\subsection}{\normalfont\large\bfseries}{\thesubsection}{.7em}{}
 \titlespacing*{\subsection}{0pt}{10pt}{3pt}
-\fancyfoot[L]{\small\itshape Draft for independent validation\quad\textnormal{\textbar}\quad Version 0.2}
+\fancyfoot[L]{\small\itshape Draft for independent validation\quad\textnormal{\textbar}\quad Version 0.3}
 \fancyfoot[R]{\small\thepage\enspace/\enspace\pageref*{last}}
 \newcommand{\sheet}[2]{\clearpage\noindent\toplabel{#1}\hfill{\small\itshape #2}\par\vspace{1pt}}
 \newcommand{\note}[1]{\par\medskip\hrule height .35pt\vspace{4pt}{\small #1\par}}
@@ -32,7 +32,7 @@
 \end{center}
 \Sec{1}
 \begin{tbl}{P{31mm}P{119mm}}
-Decision & Can the mortgage plan withstand higher rates on short-term debt?\\
+Decision & Does new lending earn enough after matching debt to the mortgages?\\
 Scope & Single-currency banking book, 15 January 2026 to 15 January 2027. Synthetic data, development tests and software architecture review.\\
 Rust engine & \href{https://github.com/jmelo11/quantsupport/tree/@rust@}{\texttt{@rust@}}\\
 Python bindings & \href{https://github.com/jmelo11/quantsupport-python/tree/@python@}{\texttt{@python@}}\\
@@ -40,13 +40,13 @@ Accountability & QuantSupport development evidence. Institutional model owner, i
 \end{tbl}
 
 \Sec{2}
-A bank funds EUR~12 million of mortgages with three-month wholesale loans. Some borrowers pay a fixed rate for years. Others reset annually to Euribor 12M. Treasury refinances sooner than most borrowers reprice. A rise in rates can therefore reduce net interest income (NII) even as lending grows.
+A bank holds EUR~12 million of mortgages. Some borrowers reset to Euribor 12M every year and repay principal over decades. Others pay a fixed rate. Treasury finances each instalment until repayment and matches its benchmark until the next reset or payment. Unexpected repayments leave funds to invest. The original borrowing keeps its terms.
 
-\lead{Decision in this example.} Seek quotes to extend part of the one-to-three-month refinancing gap before committing to the sales target. On 1\,024 paths, new lending contributes EUR~27\,611 to NII. A 10 basis point rise in the opening Euribor curve moves fifth-percentile NII from EUR~55\,030 to EUR~46\,556, below an illustrative EUR~50\,000 floor. The share of paths below the EUR~110\,000 budget rises from 35.25\% to 43.16\%.
+\lead{Decision in this example.} Compare the costs of expanding the book with EUR~15\,466. That is the incremental income after liquidity, before credit losses, capital and operating costs, on 1\,024 simulated paths. New business adds EUR~22\,657.48 to mean net interest income (NII) and EUR~7\,191.64 to liquidity costs. Obtain executable borrowing and placement quotes before approving sales.
 
-\lead{How firm is the signal?} All four fresh pairs of simulations show a fall in the fifth percentile. Only two show a breach. The bank can identify the refinancing risk now. A decision tied to the exact floor needs a larger sample and a choice of forecasting measure (\jump{31}).
+\lead{How firm is the signal?} A 10 basis point rise in the opening Euribor curve moves fifth-percentile NII from EUR~119\,358 to EUR~110\,697. The share of paths below the EUR~110\,000 budget rises from zero to 1.95\%. Matching principal and reset dates leaves sensitivity to the price at which cash flows are locked (\jump{31}).
 
-\lead{Evidence.} All 156 named tests and 126 final comparisons passed locally. The checks include both opening risk maps and separate repricings of 17 sensitivity directions. Earlier exceptions include a customer registration defect and insufficient tail precision on a one-reset benchmark. Predictive accuracy remains untested.
+\lead{Evidence.} All 171 named tests and 130 comparisons passed locally. The checks cover both maturity ladders and 17 sensitivity directions. Same-day fixing conventions and scenario grids remain open review issues. Predictive accuracy remains untested.
 
 \begin{tbl}{lrlr}
 \textbf{Review guide} & \textbf{Page} & \textbf{Decisions and controls} & \textbf{Page} \\
@@ -64,14 +64,14 @@ The asset and liability committee (ALCO) is assessing the mortgage sales plan. M
 \begin{tbl}{P{36mm}P{113mm}}
 \textbf{User} & \textbf{Action informed by the projection}\\
 \midrule
-Treasury & Seek firm funding quotes where contractual repayments concentrate. Check the effect of rolling existing and incremental debt.\\
+Treasury & Seek firm funding quotes where contractual repayments concentrate. Price both borrowing and the reinvestment of prepayments.\\
 Balance sheet risk & Identify the scenario at the downside threshold. Trace its repricing exposure and financing costs through time.\\
 Commercial desks & Compare the coupon offered today with the yield on outstanding mortgages. Check the margin needed to cover the cost of new funding.\\
 Finance & Bridge the chosen NII definition to the ledger. Explain liquidity charges, internal transfers and swap accrual separately.\\
 \end{tbl}
 
 \Sec{4}
-The opening portfolio contains 100 signed mortgages. Every monthly volume draw creates three receiving loans in the same portfolio. Treasury funds any shortage through ordinary paying loans. A positive interest receipt benefits the bank. Asset origination consumes cash and new borrowing supplies it.
+The opening portfolio contains 100 signed mortgages. Every monthly volume draw creates three receiving loans in the same portfolio. Treasury borrows or places cash using ordinary signed loans. A positive interest receipt benefits the bank. Asset origination consumes cash and new borrowing supplies it.
 
 The engine also handles signed commitments, term deposit renewals, sight accounts, overdrafts, eligible reserves and swap hedges. Separate fixtures exercise selected mechanics. None of those products enters the mortgage study. Its NII excludes credit losses, fees, capital and operating expenses.
 

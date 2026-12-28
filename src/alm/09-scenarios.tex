@@ -4,33 +4,33 @@
 \begin{tbl}{lrrrr}
 \textbf{Case} & \textbf{Mean} & \textbf{P05} & \textbf{Miss} & \textbf{After LP}\\
 \midrule
-Plan & 126\,505 & 55\,030 & 35.25\% & 91\,897\\
-Volume $+$EUR~10\,000 monthly & 127\,534 & 55\,884 & 34.67\% & 92\,756\\
-CPR $+1$ pp in each quarter & 125\,946 & 54\,950 & 35.55\% & 91\,513\\
-Sales volatility $+1$ pp & 126\,506 & 55\,031 & 35.25\% & 91\,897\\
-Rate volatility $+10$ bp & 126\,474 & 47\,882 & 36.91\% & 91\,866\\
-Euribor zeros $+10$ bp & 118\,026 & 46\,556 & 43.16\% & 83\,416\\
+Plan & 122\,163 & 119\,358 & 0.00\% & 60\,931\\
+Volume $+$EUR~10\,000 monthly & 123\,107 & 120\,199 & 0.00\% & 61\,576\\
+CPR $+1$ pp in each quarter & 121\,623 & 118\,643 & 0.00\% & 60\,677\\
+Sales volatility $+1$ pp & 122\,164 & 119\,200 & 0.00\% & 60\,932\\
+Rate volatility $+10$ bp & 122\,163 & 119\,298 & 0.00\% & 60\,935\\
+Euribor zeros $+10$ bp & 113\,492 & 110\,697 & 1.95\% & 52\,581\\
 \end{tbl}
 
-Increasing rate volatility costs only EUR~30.50 in mean NII, yet P05 falls by EUR~7\,148 and breaches the floor. A decision based exclusively on the expected outcome would overlook this exposure. Higher planned volume helps earnings but creates more borrowing.
+Increasing rate volatility changes mean NII by less than one euro. Raising the opening curve costs EUR~8\,671. The opening loans retain agreed rates, while the bank must fund them on the new curve. Faster prepayment reduces future borrower interest and can require reinvestment.
 
-\lead{Where is the concentration?} For each report date, bucket future principal by contractual maturity and by the earlier of payment and the next rate reset. Use calendar boundaries, open at the left and closed at the right. The table shows selected signed mean gaps in millions of EUR. Negative amounts indicate more debt than assets.
+\lead{Where is the concentration?} For each report date, bucket future principal by contractual maturity and the earlier of payment and the next unpublished fixing. Use calendar boundaries, open at the left and closed at the right. The table shows selected mean mortgage exposures before Treasury in millions of EUR.
 
 \begin{tbl}{lrrrr}
-&\multicolumn{3}{c}{\textbf{Repricing gap}} & \textbf{Funding gap}\\
-\cmidrule(lr){2-4}\cmidrule(lr){5-5}
-\textbf{As of the 15th} & 1--3 months & 6--12 months & 2--5 years & 1--3 months\\
+&\multicolumn{2}{c}{\textbf{Repricing}} & \multicolumn{2}{c}{\textbf{Repayment}}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+\textbf{As of the 15th} & 1--3 months & 6--12 months & 1--3 months & 10--20 years\\
 \midrule
-January 2026 & $-10.67$ & 3.04 & 2.29 & $-11.86$\\
-April & $-11.17$ & 3.96 & 2.60 & $-12.14$\\
-July & $-11.47$ & 4.01 & 2.69 & $-12.41$\\
-October & $-11.65$ & 3.59 & 2.98 & $-12.64$\\
-January 2027 & $-11.66$ & 3.76 & 2.91 & $-12.83$\\
+January 2026 & 1.33 & 3.04 & 0.14 & 3.83\\
+April & 1.11 & 3.96 & 0.14 & 4.00\\
+July & 1.07 & 4.01 & 0.14 & 4.18\\
+October & 1.13 & 3.59 & 0.14 & 4.37\\
+January 2027 & 1.31 & 3.76 & 0.14 & 4.53\\
 \end{tbl}
 
-\lead{Interpretation.} The full \File{evidence/alm/study/repricing_gap_mean.csv}{repricing map} places indexed principal earlier than the \File{evidence/alm/study/funding_gap_mean.csv}{funding map}. Borrowers can pay more interest after a reset while still owing the principal for years. Both maps hold the current amortization schedule at each snapshot. Future prepayment and later resets change the next snapshot. These are principal exposures, distinct from a change in NII per basis point.
+\lead{Interpretation.} The \File{evidence/alm/study/repricing_mortgages.csv}{repricing map} places indexed principal earlier than the \File{evidence/alm/study/funding_mortgages.csv}{repayment map}. Both use current amortization. After Treasury both signed ladders close to rounding on every sampled path (\jump{26}). A matched notional does not eliminate coupon basis, present value risk or uncertainty in future volumes.
 
-\lead{ALCO action.} Compare longer funding and hedging quotes against the projected EUR~23\,862 contribution after liquidity from incremental lending. Check the time and size of each replacement maturity. The desk still needs an independent assessment of capacity, credit costs and capital.
+\lead{ALCO action.} Compare quotes for borrowing and redeploying prepayments. Check whether credit, capital and servicing costs fit within EUR~15\,466 of incremental income after liquidity. Retain a capacity check across the full ladder.
 
 \sheet{V\quad Validation}{Numerical precision and empirical evidence}
 \Sec{31}
@@ -41,32 +41,32 @@ January 2027 & $-11.66$ & 3.76 & 2.91 & $-12.83$\\
 \lead{Independent repeats.} In each fresh \File{evidence/alm/study/samples.csv}{sample} use the same pair of rate and volume seeds for both projections. F08--F10 check standard errors of the mean, stressed mean and paired change. With four independent pairs, divide the sample standard deviation of each set of four estimates by two. This estimates uncertainty in the mean, with little information about P05.
 
 \begin{tbl}{lrrr}
-\textbf{Rate and volume seeds} & \textbf{Plan P05} & \textbf{Stress P05} & \textbf{Stress vs floor}\\
+\textbf{Rate and volume seeds} & \textbf{Plan P05} & \textbf{Stress P05} & \textbf{Stress vs budget}\\
 \midrule
-101 and 43 & 58\,519 & 50\,041 & $+41$\\
-211 and 47 & 57\,958 & 49\,470 & $-530$\\
-307 and 53 & 58\,123 & 49\,645 & $-355$\\
-401 and 59 & 61\,853 & 53\,401 & $+3\,401$\\
+101 and 43 & 119\,383 & 110\,723 & $+723$\\
+211 and 47 & 119\,327 & 110\,665 & $+665$\\
+307 and 53 & 119\,417 & 110\,754 & $+754$\\
+401 and 59 & 119\,328 & 110\,669 & $+669$\\
 \end{tbl}
 
-\lead{Borderline result.} Increasing the original sample to 2\,048 paths puts the plan at EUR~57\,090 and the stress at EUR~48\,594. All four fresh pairs show a decline. Only two show a breach. The estimated shift is more stable than the classification. Use more paths and validate the forecasting measure before acting on the breach.
+\lead{Sampling uncertainty.} At 2\,048 paths, P05 is EUR~119\,459 for the plan and EUR~110\,799 under stress. All four fresh pairs show a decline. The stressed distance to the EUR~110\,000 budget ranges from EUR~$+665$ to EUR~$+754$. All clear the EUR~50\,000 floor. Review the small budget cushion with more paths and a defensible forecasting measure.
 
 \Sec{32}
 \textbf{NOT EXECUTED on realized outcomes.} Freeze each month's positions and curves and reconcile the next year's realized interest by desk. Attribute variances to balances, rates, new margins, runoff and timing. Use nonoverlapping horizons or account for overlapping windows. Examine coverage of the lower tail only after assigning a defensible forecasting measure.
 
 \sheet{V\quad Validation}{Software evidence and defects}
 \Sec{33}
-\lead{H\quad Are boundaries observable and testable?} H01 counts ALM files mentioning designated infrastructure tokens. H02 counts shared Rust files with selected ALM references. H03 checks the live data frame's 19 column names and order against native variants. H04 counts ALM module indexes with function or implementation bodies.
+\lead{H\quad Are boundaries observable and testable?} H01 counts ALM files mentioning designated infrastructure tokens. H02 counts shared Rust files with selected ALM references. H03 checks the live data frame's 21 column names and order against native variants. H04 counts ALM module indexes with function or implementation bodies.
 
 \Results{H01 H02 H03 H04 H05 H06 H07 H08}
 
-H05 recompiles the 17 portfolio, five projection and three market tests as external Rust consumers. Only import paths change. H06 matches stdout of the saved notebook and fresh Python study. H07 counts references to ALM in the binding's pricing modules. H08 matches all paired code and Markdown cells, omitting only the Colab setup.
+H05 recompiles the 23 portfolio, five projection and three market tests as external Rust consumers. Only import paths change. H06 matches stdout of the saved notebook and fresh Python study. H07 counts references to ALM in the binding's pricing modules. H08 matches all paired code and Markdown cells, omitting only the Colab setup.
 
 \lead{Limits of inspection.} The \File{evidence/alm/architecture.json}{source inspection} is lexical. It may miss aliases, generated code and transitive dependencies. Check the lifecycle and extension examples in \jump{19} alongside the counts. Public tests use real portfolios and deterministic rates without a database or mocked pricing service.
 
-\lead{Local execution.} All 74 selected native tests, six binding tests in Rust and 76 Python tests passed with no skips. The 25 public replays are a subset. See \jump{45} for individual sources. The supplement has 126 additional criteria, some using these same executions.
+\lead{Local execution.} All 84 selected native tests, six binding tests in Rust and 81 Python tests passed with no skips. The 31 public replays are a subset. See \jump{45} for individual sources. The supplement has 130 additional criteria, some using these same executions.
 
-\lead{Reproduce the observations.} The \File{validation/alm/suites.py}{suite runner} builds a release wheel and imports it from a new directory. The tutorial runs the plan, run-off, a gradient and a curve shock. The \File{validation/alm/experiments.py}{experiments} add finite differences, stresses and sample refinements. The \File{validation/alm/run.py}{driver} retains 15 tables, the market, both reports, test results and input digests.
+\lead{Reproduce the observations.} The \File{validation/alm/suites.py}{suite runner} builds a release wheel and imports it from a new directory. The tutorial runs the plan, run-off, a gradient and a curve shock. The \File{validation/alm/experiments.py}{experiments} add finite differences, stresses and sample refinements. The \File{validation/alm/run.py}{driver} retains 16 tables, the market, both reports, test results and input digests.
 
 \lead{Registration order.} On 15 February one desk lends EUR~100\,000. A second lends EUR~50\,000 when the settled shortfall is below EUR~50\,000. The empty opening bank qualifies. Treasury finances both amounts. Run each of six desk orders and a fixed-volume control. The \File{evidence/alm/registration-prior.csv}{earlier run} on \href{https://github.com/jmelo11/quantsupport/tree/69fd1c1bc218423b7e976ac27fed22aa4f898dbd}{69fd1c1} lost the optional loan in three orders.
 
@@ -82,16 +82,16 @@ Both sides use a two-year monthly bullet. The common benchmark cancels. With ben
  150\,000\,\frac{7}{365}
  \left[0.015-0.002+\frac{e^{-0.06}(e^{0.008}-1)}{A}\right].
 \]
-The \File{validation/alm/registration_order.rs}{public diagnostic} now gives EUR~48.62 in \File{evidence/alm/registration-order.csv}{all twelve runs}. \Test{R21} adds prepayment and a signed commitment. \Test{P70} tests matched funding and sensitivities.
+The \File{validation/alm/registration_order.rs}{diagnostic} gives EUR~48.62 in \File{evidence/alm/registration-order.csv}{all twelve runs}. \Test{R24} adds prepayment and a signed commitment. \Test{P75} tests matched funding and sensitivities.
 
-\lead{L\quad Language agreement.} Compare \File{evidence/alm/rust-study.txt}{Rust} and Python on the six cases (L01--L06) and run-off, incremental NII and conditional loss (L07). Allow 0.005 EUR or percentage points. On path 201, L08 divides the monthly offer, debt rate and LP errors by half the last printed unit (0.005 bp). L09--L10 compare both maps within EUR~500.
+\lead{L\quad Language agreement.} Compare \File{evidence/alm/rust-study.txt}{Rust} and Python in six cases (L01--L06), run-off, extra NII and conditional loss (L07) within 0.005 EUR or percentage points. L08 scales monthly offer, debt and LP errors on path 910 by half a printed unit (0.005 bp). L09--L12 allow EUR~500 on each rounded map.
 
-\Results{L01 L02 L03 L04 L05 L06 L07 L08 L09 L10}
+\Results{L01 L02 L03 L04 L05 L06 L07 L08 L09 L10 L11 L12}
 
 \Sec{34}
-\textbf{NOT EXECUTED in the available official record.} The \File{evidence/alm/github-actions.json}{GitHub Actions query} at @queried@ returned no matching head runs for push, pull request, dispatch or workflow call. See the \href{@rustjob@}{Rust} and \href{@pythonjob@}{Python} workflows. Independent review remains pending.
+\textbf{No official result available.} At @queried@, \File{evidence/alm/github-actions.json}{GitHub Actions} listed no matching runs for the \href{@rustjob@}{Rust} or \href{@pythonjob@}{Python} revisions. Independent review remains pending.
 
 \Sec{35}
-After the \File{evidence/alm/regressions.txt}{failures} on \href{https://github.com/jmelo11/quantsupport/tree/db44404469f03cd2ce78899f19a82ee9e1069219}{db444044}, \Test{R31} isolates plan dates, \Test{R12} rejects future fixings and \Test{R39} checks that signed terms match the offer.
+After the \File{evidence/alm/regressions.txt}{failures} on \href{https://github.com/jmelo11/quantsupport/tree/db44404469f03cd2ce78899f19a82ee9e1069219}{db444044}, \Test{R37} isolates plan dates, \Test{R12} rejects future fixings and \Test{R45} checks that signed terms match the offer.
 
-Customer desks now see the same settled balances (J02--J04). Mortgage resets update the instalment immediately in the ladder (\Test{R37} and \Test{P37}). See~\jump{25} for sampling breaches.
+Customer desks now see the same settled balances (J02--J04). Mortgage resets update the instalment immediately in the ladder (\Test{R43} and \Test{P42}). See~\jump{25} for sampling breaches.

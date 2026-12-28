@@ -134,8 +134,8 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(rows["K03"]["result"], "PASS")
 
     def test_altered_prepayment_and_maturity_bucket_are_detected(self):
-        for name, column in [("production", "prepaid"), ("repricing_gap_mean", "≤1m"),
-                             ("funding_gap_mean", "1–3m")]:
+        for name, column in [("production", "prepaid"), ("repricing_mortgages", "≤1m"),
+                             ("funding_mortgages", "1–3m")]:
             file = self.copy / "study" / f"{name}.csv"
             with file.open(newline="") as stream:
                 values = list(csv.DictReader(stream))
@@ -148,7 +148,7 @@ class EvidenceTests(unittest.TestCase):
 
     def test_a_one_cent_change_in_the_printed_rust_mean_fails(self):
         file = self.copy / "rust-study.txt"
-        file.write_text(file.read_text().replace("126504.93", "126504.94", 1))
+        file.write_text(file.read_text().replace("122162.90", "122162.91", 1))
         rows = self.decisions()
         self.assertEqual(rows["L01"]["result"], "FAIL")
         self.assertEqual(rows["L05"]["result"], "PASS")
@@ -184,7 +184,7 @@ class EvidenceTests(unittest.TestCase):
         file = self.copy / "study/stresses.csv"
         with file.open(newline="") as stream:
             cases = list(csv.DictReader(stream))
-        cases[-1]["clears_floor"] = "1"
+        cases[-1]["clears_floor"] = str(1 - int(cases[-1]["clears_floor"]))
         file.write_text(csv_text(cases))
         with self.assertRaisesRegex(AssertionError, "Decision disagrees"):
             self.decisions()
@@ -245,9 +245,48 @@ class EvidenceTests(unittest.TestCase):
             self.assertEqual(rows[key]["result"], "FAIL")
         self.assertEqual(rows["K19"]["result"], "PASS")
 
+    def test_a_missing_exact_maturity_is_detected_before_reconciling_balances(self):
+        file = self.copy / "study/matching.csv"
+        with file.open(newline="") as stream:
+            observations = list(csv.DictReader(stream))
+        observations[1]["observations"] = int(observations[1]["observations"]) - 1
+        file.write_text(csv_text(observations))
+        with self.assertRaises(AssertionError):
+            self.decisions()
+
+    def test_one_unbalanced_maturity_fails_despite_a_balanced_bucket(self):
+        file = self.copy / "study/matching.csv"
+        with file.open(newline="") as stream:
+            observations = list(csv.DictReader(stream))
+        observations[1]["max_funding"] = 0.01
+        observations[8]["max_repricing"] = 0.01
+        file.write_text(csv_text(observations))
+        rows = self.decisions()
+        for key in ("K23", "K24"):
+            self.assertEqual(rows[key]["result"], "FAIL")
+        for key in ("K09", "K10", "K11"):
+            self.assertEqual(rows[key]["result"], "PASS")
+
+    def test_benchmark_retiming_is_checked_separately_from_combined_interest(self):
+        file = self.copy / "study/monthly_book.csv"
+        with file.open(newline="") as stream:
+            amounts = list(csv.DictReader(stream))
+        amounts[1]["plan_adjustment"] = float(amounts[1]["plan_adjustment"]) + 0.01
+        file.write_text(csv_text(amounts))
+        rows = self.decisions()
+        self.assertEqual(rows["K18"]["result"], "FAIL")
+        self.assertEqual(rows["K03"]["result"], "PASS")
+
+    def test_one_incorrect_net_map_is_checked_after_matching(self):
+        file = self.copy / "rust-study.txt"
+        file.write_text(file.read_text().replace("Net funding          0.000", "Net funding          0.001", 1))
+        rows = self.decisions()
+        self.assertEqual(rows["L11"]["result"], "PASS")
+        self.assertEqual(rows["L12"]["result"], "FAIL")
+
     def test_selected_path_gap_is_compared_to_the_matching_python_path(self):
         file = self.copy / "rust-study.txt"
-        file.write_text(file.read_text().replace("-10.674", "-10.672", 1))
+        file.write_text(file.read_text().replace("0.883   1.326", "0.885   1.326", 1))
         rows = self.decisions()
         self.assertEqual(rows["L09"]["result"], "FAIL")
         self.assertEqual(rows["L10"]["result"], "PASS")

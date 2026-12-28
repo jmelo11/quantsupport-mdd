@@ -60,15 +60,15 @@ def reprice(study: dict[str, Any], paths: int, rate_seed: int = 73,
     mortgages.set_prepayment_model(
         qs.PrepaymentModelConfiguration.dated_annual_cpr(reviews), qs.DayCounter.Actual365, REPORTS[1:]
     )
-    borrowing = qs.RollingFundingOrigination()
+    borrowing = qs.MatchedFundingOrigination()
     borrowing.add_template(
-        1.0, study["borrowing"], qs.FTPPricing(euribor, liquidity, 0.001 + move["funding_margin"])
+        1.0, study["funding_terms"], qs.FTPPricing(euribor, liquidity, move["funding_margin"])
     )
     treasury = qs.Portfolio("Treasury", currency=study["eur"])
     treasury.set_origination(borrowing)
     forecast = qs.ALMSimulation(euribor, REPORTS[-1], reports=REPORTS[:-1], roll_down=[liquidity])
-    forecast.add_portfolio(mortgages)
-    forecast.add_portfolio(treasury)
+    forecast.add_portfolio(mortgages, keep_trades=False)
+    forecast.add_portfolio(treasury, keep_trades=False)
     with market:
         return forecast.simulate().earnings.to_frame()
 
@@ -125,7 +125,8 @@ def annual_metrics(rows: pd.DataFrame) -> dict[str, float]:
     p05 = np.quantile(income, 0.05, method="inverted_cdf")
     return {
         "mean_NII": income.mean(), "p05": p05, "miss_pct": 100 * (income < BUDGET).mean(),
-        "loss_if_miss": BUDGET - income[income < BUDGET].mean(),
+        # A zero in this field denotes an empty set of misses. Report it as N/A.
+        "loss_if_miss": BUDGET - income[income < BUDGET].mean() if (income < BUDGET).any() else 0.0,
         "after_LP": totals.after_liquidity_and_hedges.mean(), "clears_floor": int(p05 >= FLOOR),
     }
 
@@ -175,34 +176,55 @@ def sample_runs(study: dict[str, Any], stresses: pd.DataFrame) -> pd.DataFrame:
 
 
 def exposure_tables(study: dict[str, Any]) -> dict[str, pd.DataFrame]:
-    """Independently bucket the signed raw amounts using calendar search, including exact edges."""
-    checkpoints, selected = study["checkpoints"], study["downside_path"]
+    """Recover gross and net ladders and check every path before averaging or bucketing."""
+    selected = study["downside_path"]
     tables = {}
-    diagnostics = []
-    for label, field in [("repricing", "ir_gap"), ("funding", "funding_gap")]:
+    diagnostics, residuals = [], []
+    for label, field in [("repricing", "mortgage_ir"), ("funding", "mortgage_due")]:
         table = study[field]
         assert list(table.columns) == list(BUCKETS)
-        tables[label + "_gap_mean"] = (table * 1e6).rename_axis("date").reset_index()
-    for instant in checkpoints:
+        tables[label + "_mortgages"] = (table * 1e6).rename_axis("date").reset_index()
+    for instant in study["reports"]:
         bands = study["cube"].liquidity_bands(report_date=instant.date())
         dates = [instant + pd.DateOffset(months=n) for n in (1, 3, 6, 12, 24, 60, 120, 240, 360)]
         assert bands.maturity.min() > instant and bands.maturity.max() <= dates[-1]
+        exact = bands.groupby(["scenario", "maturity", "measure"]).amount.sum().unstack(fill_value=0)
+        principal = exact.contractual_inflow - exact.contractual_outflow
+        # The longest opening loan has one instalment left on each 15th
+        # through January 2056. One additional mortgage expires tomorrow.
+        expected = pd.date_range(instant, "2056-01-15", freq=pd.DateOffset(months=1))[1:]
+        if instant == study["reports"][0]:
+            expected = expected.insert(0, instant + pd.Timedelta(days=1))
+        assert exact.index.equals(pd.MultiIndex.from_product([range(study["paths"]), expected]))
+        assert np.isfinite(exact.to_numpy()).all()
+        residuals.append({
+            "date": instant, "paths": study["paths"], "observations": len(exact),
+            "max_funding": principal.abs().max(), "max_repricing": exact.repricing_gap.abs().max(),
+        })
+        if instant not in study["checkpoints"]:
+            continue
         bands["bucket"] = pd.DatetimeIndex(dates).searchsorted(bands.maturity, side="left")
-        grouped = bands.groupby(["scenario", "bucket", "measure"]).amount.sum().unstack(fill_value=0)
-        grouped["funding"] = grouped.contractual_inflow - grouped.contractual_outflow
-        grouped["repricing"] = grouped.repricing_gap
-        rows = study["earnings"]
-        closing = rows.loc[rows.date == instant].groupby("scenario")[["loans", "deposits"]].sum()
-        for label in ("repricing", "funding"):
-            totals = grouped[label].unstack(fill_value=0).reindex(columns=range(9), fill_value=0.0)
-            assert totals.index.tolist() == list(range(study["paths"]))
-            for sample, values in [("mean", totals.mean()), ("selected", totals.loc[selected])]:
-                diagnostics.append({
-                    "date": instant, "measure": label, "sample": sample,
-                    "max_balance_error": (totals.sum(axis=1) - closing.loans + closing.deposits).abs().max(),
-                    **dict(zip(BUCKETS, values, strict=True))
-                })
+        earnings = study["earnings"].loc[study["earnings"].date == instant]
+        for gross in (True, False):
+            flows = bands.loc[bands.portfolio == "Mortgages"] if gross else bands
+            rows = earnings.loc[earnings.portfolio == "Mortgages"] if gross else earnings
+            grouped = flows.groupby(["scenario", "bucket", "measure"]).amount.sum().unstack(fill_value=0)
+            closing = rows.groupby("scenario")[["loans", "deposits"]].sum()
+            net = grouped.contractual_inflow - grouped.get("contractual_outflow", 0.0)
+            for label, amounts in (("repricing", grouped.repricing_gap), ("funding", net)):
+                totals = amounts.unstack(fill_value=0).reindex(columns=range(9), fill_value=0.0)
+                assert totals.index.tolist() == list(range(study["paths"]))
+                if not gross:
+                    column = "IR (€)" if label == "repricing" else "Funding (€)"
+                    assert abs(study["largest_gap"].at[instant, column] - totals.abs().max().max()) < 1e-7
+                for sample, values in [("mean", totals.mean()), ("selected", totals.loc[selected])]:
+                    diagnostics.append({
+                        "date": instant, "measure": label if gross else "net_" + label, "sample": sample,
+                        "max_balance_error": (totals.sum(axis=1) - closing.loans + closing.deposits).abs().max(),
+                        **dict(zip(BUCKETS, values, strict=True))
+                    })
     tables["buckets"] = pd.DataFrame(diagnostics)
+    tables["matching"] = pd.DataFrame(residuals)
     return tables
 
 
@@ -210,7 +232,7 @@ def rate_tables(study: dict[str, Any]) -> dict[str, pd.DataFrame]:
     """Collect original accruals and balances for the mean and for the selected downside path."""
     result = {}
     selected = study["downside_path"]
-    sales, draws = study["sales"], study["draws"]
+    sales = study["sales"]
     tables = []
     for sample in ("mean", "selected"):
         book = pd.DataFrame(index=study["reports"])
@@ -221,17 +243,17 @@ def rate_tables(study: dict[str, Any]) -> dict[str, pd.DataFrame]:
             debt = rows.loc[rows.portfolio == "Treasury"].groupby("date").mean(numeric_only=True)
             for column in ["loans", "originations", "redemptions", "ordinary_prepayment", "income"]:
                 book[f"{name}_{column}"] = loans[column]
-            book[f"{name}_debt"] = debt.deposits
+            book[f"{name}_debt"] = debt.deposits - debt.loans
+            book[f"{name}_gross_debt"] = debt.deposits
+            book[f"{name}_invested"] = debt.loans
+            book[f"{name}_adjustment"] = debt.benchmark_adjustment
             book[f"{name}_debt_spread"] = -debt.income
             book[f"{name}_benchmark"] = debt.benchmark_funding
             book[f"{name}_lp"] = debt.liquidity_premium
         issued = sales if sample == "mean" else sales.loc[sales.scenario == selected]
-        debt = draws if sample == "mean" else draws.loc[draws.scenario == selected]
         book["offered_interest"] = (issued.principal * issued.customer_rate).groupby(issued.date).sum()
         if sample == "mean":
             book["offered_interest"] /= study["paths"]
-        book["draw_rate"] = debt.groupby("date").customer_rate.mean()
-        book["draw_lp"] = debt.groupby("date").liquidity_premium.mean()
         book["sample"] = sample
         tables.append(book.rename_axis("date").reset_index())
     result["monthly_book"] = pd.concat(tables, ignore_index=True)
@@ -260,7 +282,7 @@ def production_table(study: dict[str, Any]) -> pd.DataFrame:
     totals["sales_error"] = totals.sales - loans.originations
     totals["allocation_error"] = (shares - [0.30, 0.20, 0.50]).abs().max(axis=1)
     totals["stock_error"] = loans.loans - stock + loans.redemptions + loans.ordinary_prepayment - loans.originations
-    totals["funding_error"] = debt.deposits - loans.loans
+    totals["funding_error"] = debt.deposits - debt.loans - loans.loans
     totals["prepaid"] = loans.ordinary_prepayment
     totals["eligible"] = stock - loans.redemptions
     errors = [name for name in totals if name.endswith("_error")]
@@ -278,6 +300,7 @@ def reporting_tables(study: dict[str, Any]) -> dict[str, pd.DataFrame]:
         "nii_runoff": study["existing_rows"].groupby("scenario").nii.sum(),
         "income": study["lending"].groupby("scenario").income.sum(),
         "benchmark": study["funding"].groupby("scenario").benchmark_funding.sum(),
+        "adjustment": study["funding"].groupby("scenario").benchmark_adjustment.sum(),
         "debt_spread": -study["funding"].groupby("scenario").income.sum(),
         "lp": study["funding"].groupby("scenario").liquidity_premium.sum(),
         "after_lp": study["earnings"].groupby("scenario").after_liquidity_and_hedges.sum(),
@@ -295,13 +318,11 @@ def reporting_tables(study: dict[str, Any]) -> dict[str, pd.DataFrame]:
     ]
     deals = study["issues"]
     error = deals.customer_rate - deals.benchmark - deals.liquidity_premium - deals.margin
-    first = study["draws"].iloc[0]
     stats = pd.DataFrame([{
         "ad_paths": study["risk_paths"], "ad_income": study["risk"].income,
         "downside_path": study["downside_path"], "already_indexed": study["already_indexed"],
         "conversions": study["conversions"], "extra_debt": study["extra_debt"],
-        "max_quote_error": error.abs().max(), "opening_debt_rate": first.customer_rate,
-        "opening_lp": first.liquidity_premium, "borrowing_count": len(study["draws"]),
+        "max_quote_error": error.abs().max(),
         "sales_count": len(study["sales"]), "reported_runoff": study["stock"].nii.sum(),
         "extra_nii": study["growth"].nii.sum(), "extra_lp": study["growth"].liquidity_premium.sum(),
     }])
@@ -318,13 +339,18 @@ def collect_evidence(study: dict[str, Any], directory: Path) -> pd.DataFrame:
     assert study["dates"] == REPORTS and study["paths"] == 1024 and study["risk_paths"] == 128
     assert study["budget"] == BUDGET and list(study["buckets"]) == list(BUCKETS)
     tables = reporting_tables(study)
-    # Each new repricing starts from the original signed book and input curves.
-    print("Checking 17 local shocks at 128 paths.", flush=True)
-    tables["sensitivities"] = sensitivity_checks(study)
-    print("Repricing the six annual cases from the Rust walkthrough.", flush=True)
-    tables["stresses"] = stress_runs(study)
-    print("Measuring path-count and randomization effects.", flush=True)
-    tables["samples"] = sample_runs(study, tables["stresses"])
     for name, table in tables.items():
         table.to_csv(directory / f"{name}.csv", index=False, date_format="%Y-%m-%d")
-    return tables["samples"]
+    # Release the full dated ladder before running up to 2,048 new paths.
+    # Repricing needs the original signed contracts, curves and assumptions.
+    del study["cube"], study["bands"]
+    print("Checking 17 local shocks at 128 paths.", flush=True)
+    sensitivities = sensitivity_checks(study)
+    sensitivities.to_csv(directory / "sensitivities.csv", index=False)
+    print("Repricing the six annual cases from the Rust walkthrough.", flush=True)
+    stresses = stress_runs(study)
+    stresses.to_csv(directory / "stresses.csv", index=False)
+    print("Measuring path-count and randomization effects.", flush=True)
+    samples = sample_runs(study, stresses)
+    samples.to_csv(directory / "samples.csv", index=False)
+    return samples

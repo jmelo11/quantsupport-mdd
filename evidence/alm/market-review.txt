@@ -1,0 +1,18 @@
+Publication    Pricer EUR      ALM EUR    Difference EUR
+Absent        2275.503416  2275.503416         +0.000000
+0%            2275.503416     0.000000      -2275.503416
+6%            2275.503416  6083.333333      +3807.829917
+
+Rate volatility 0%
+Same 32 bookings and amounts    True
+First offer benchmark             2.428812%  2.428812%
+Mean NII in EUR                  966.275783  966.275783
+Largest offer move in bp         0.000000
+Largest path NII change in EUR   0.000000
+
+Rate volatility 1%
+Same 32 bookings and amounts    True
+First offer benchmark             2.710583%  2.294993%
+Mean NII in EUR                  967.600595  967.611928
+Largest offer move in bp         96.464983
+Largest path NII change in EUR   104.643987

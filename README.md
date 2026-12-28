@@ -1,6 +1,6 @@
 # QuantSupport · Model development documents
 
-ALM MDD-39 v0.2 · Hull–White MDD-26 v0.5 · Base register v0.4 · 28 December 2026 · Draft for independent validation
+ALM MDD-39 v0.3 · Hull–White MDD-26 v0.5 · Base register v0.4 · 28 December 2026 · Draft for independent validation
 
 This repository contains 38 model development documents and one contract specification in English. Each PDF stands on its own. For products with alternative valuation methods, the product and the method together identify the document. MDD-39 identifies its two feature revisions separately. The base papers refer to [QuantSupport revision cf113f7f](https://github.com/jmelo11/quantsupport/tree/cf113f7fb3a077482f9bd4e3616cb0431cce926f).
 
@@ -8,13 +8,13 @@ The inventory covers the 20 trade types in the reference implementation, scripte
 
 ## Asset and liability management
 
-[Net interest income simulation and sensitivities (PDF)](docs/MDD-39-asset-and-liability-management-net-interest-income-simulation-and-sensitivities.pdf) · [Procedures and reproduction](validation/alm/) · [126 checks](evidence/alm/inventory.csv) · [156 named tests](evidence/alm/test-map.csv) · [Executed notebook](https://github.com/jmelo11/quantsupport-python/blob/1bfbf409d2bf6e2be67bf6c342b32c4f487835ca/examples/alm/stochastic_alm.ipynb)
+[Net interest income simulation and sensitivities (PDF)](docs/MDD-39-asset-and-liability-management-net-interest-income-simulation-and-sensitivities.pdf) · [Procedures and reproduction](validation/alm/) · [130 checks](evidence/alm/inventory.csv) · [171 named tests](evidence/alm/test-map.csv) · [Executed notebook](https://github.com/jmelo11/quantsupport-python/blob/d8f21c8214b1a490a654d7c52f7598273f186975/examples/alm/stochastic_alm.ipynb)
 
-**Can the mortgage plan withstand higher rates?** The synthetic book contains EUR 12 million across 100 mortgages with monthly payments. At 1,024 paths, raising Euribor 10 bp takes fifth-percentile NII from EUR 55,030 to EUR 46,556, below an illustrative EUR 50,000 minimum. At 2,048 paths the stressed estimate is EUR 48,594. Two of four fresh samples clear the minimum. The direction is more stable than the threshold decision.
+**Does the mortgage plan earn enough after funding?** Treasury borrows or places cash against each signed repayment. The benchmark ends at the earlier of the next fixing and repayment. Liquidity runs to repayment. On the synthetic EUR 12 million book, new production contributes EUR 15,465.84 after liquidity. On 1,024 paths, raising Euribor 10 bp lowers fifth-percentile NII from EUR 119,358 to EUR 110,697. Twenty stressed paths miss the EUR 110,000 budget. At 2,048 paths the stressed fifth percentile is EUR 110,799. Across four fresh seed pairs it clears budget by [EUR 665 to EUR 754](evidence/alm/study/samples.csv).
 
-The walkthrough compares the plan with run-off, separates the cost of funding new production and maps repricing and refinancing at five dates. User code calculates the distribution from the scenario rows. The [validation procedure](validation/alm/experiments.py) runs additional stresses, finite differences and randomizations, retaining [unrounded results](evidence/alm/study/). Sections 18–20 review dependency direction, coupling, simplicity and testability. Sections 22–35 report all 126 final comparisons, the [registration-order correction](evidence/alm/registration-order.csv) and three [earlier regressions](evidence/alm/regressions.txt). The separate one-reset benchmark had [nine breaches at 4,096 paths](evidence/alm/precision.csv) and none at 65,536 with unchanged limits.
+The walkthrough compares the plan with run-off, separates the cost of funding new production and maps repricing and refinancing at five dates. User code calculates the distribution from the scenario rows. The [validation procedure](validation/alm/experiments.py) runs additional stresses, finite differences and randomizations, retaining [unrounded results](evidence/alm/study/). Sections 18–20 review dependency direction, coupling, simplicity and testability. Sections 22–35 report all 130 final comparisons, the [registration-order correction](evidence/alm/registration-order.csv) and three [earlier regressions](evidence/alm/regressions.txt). The separate one-reset benchmark had [nine breaches at 4,096 paths](evidence/alm/precision.csv) and none at 65,536 with unchanged limits.
 
-All 156 named tests passed locally. No official workflow result was available for these revisions at the [recorded query time](evidence/alm/github-actions.json). Live calibration, out-of-time tests and independent validation remain open.
+All 171 named tests passed locally. The [dated checks](evidence/alm/study/matching.csv) reconcile both ladders before bucketing. The [market review](evidence/alm/market-review.txt) documents two outstanding issues with same-day fixing availability and grid changes between runs. No official workflow result was available for these revisions at the [recorded query time](evidence/alm/github-actions.json). Live calibration, out-of-time tests and independent validation remain open.
 
 ## Hull–White model review
 

@@ -13,7 +13,7 @@ The following qualitative priorities reflect the experiment's exposures. Each pr
 \textbf{Priority} & \textbf{Failure mode} & \textbf{Evidence required}\\
 \midrule
 High, market & Model probabilities treated as realized miss frequencies. & Backtest and challenge the measure, factors, basis and tail stability.\\
-High, treasury & Quarterly borrowing cannot roll at the assumed cost. & Firm capacity, collateral and a maturity ladder past the horizon.\\
+High, treasury & Matched terms or symmetric placement rates are unavailable. & Firm capacity, collateral and a maturity ladder past the horizon.\\
 High, behaviour & Volumes or runoff overstate mortgage principal. & Observed cohort outcomes and joint price and volume stresses.\\
 High, operations & Wrong sign, date, missing issue or reset leakage. & Tie to trade, ledger and fixing sources. Stop on any unexplained difference.\\
 Material, numerical & Small spread decisions reverse across samples. & Replicated simulations, grid refinement and full repricing of price alternatives.\\
@@ -37,9 +37,9 @@ Model owner, quarterly & Reassess CPR near resets, sales by rate type and wholes
 \Sec{40}
 Version contracts, contexts, source commits, numerical settings, input files, seeds, time grids and outputs together. Before accepting a change, reproduce the archived decision and its exceptions, then run old and new implementations on common inputs. Separate a change of methodology from a correction to the same specification.
 
-A new rate process needs tests of initial curve reproduction, conditional observations, path dependence, chosen measure, numerical convergence and basis risk. A new product needs a signed-trade round trip, independent ledger, reset and runoff cases, and agreement between quoted and executed terms. Changes to report labels or objective definitions require a comparison of both APIs and the notebook.
+Two \File{evidence/alm/market-review.txt}{market review cases} remain open. The \Source{rust}{src/pricers/fixedincome/loanpricer.rs}{160}{loan pricer} and \Source{rust}{src/simulations/scenariomarket.rs}{95}{projection} can disagree on a fixing published today. Also, a report can change random draws if it expands the model grid. Require one publication convention and compare policies on a common observation grid before drawing pricing conclusions.
 
 \Sec{41}
-\lead{Developer conclusion.} Local evidence supports comparative analysis for the specified inputs. At 2\,048 paths the stressed fifth percentile is EUR~48\,594. Two of four fresh samples clear the EUR~50\,000 floor. Repricing exposure remains concentrated in one to three months. Ask treasury for executable term quotes, reprice the full plan and report the uncertainty to ALCO before any commitment.
+\lead{Developer conclusion.} Local evidence supports comparative analysis for the specified inputs. Both principal and repricing close by date, including during runoff. A 10 bp higher curve costs EUR~8\,671 of mean NII. Obtain firm quotes for both sides and validate contractual rates and timing before committing to the production plan.
 
 \note{Pending decisions include independent validation of methodology and code, a policy for permissible uses, assignment of a model owner and formal approval by the adopting institution. Review the nine coarse-sample breaches before selecting a production path count.}

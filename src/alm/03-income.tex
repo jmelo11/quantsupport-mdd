@@ -31,10 +31,10 @@ Reverse-mode automatic differentiation (AD) accumulates $\sum_j\partial_\theta Y
 \Sec{10}
 An extra report splits accrued interest over the same contractual interval. On identical market observations it should leave total NII unchanged. A change to the actual booking date can alter interest and funding. Changing a simulated time grid can change the random coordinates even with a fixed seed. Use a shared prepared grid or verify equal observations when comparing policies.
 
-Prepayment reduces opening principal for later accruals. Its net effect depends on interest lost, any reinvestment and the cost of funding released. If existing debt cannot be repaid early, the immediate benefit of lower funding may be zero. A larger CPR need not have the same income effect in every portfolio.
+Prepayment reduces opening principal for later accruals. Its net effect depends on interest lost, any reinvestment and the cost of funding released. Treasury places released funds at current terms while the original debt continues to accrue. A larger CPR need not have the same income effect in every portfolio.
 
 \Sec{11}
-A signed trade contributes its full contractual coupon when it has no projected FTP quote. A newly quoted customer trade contributes the full customer rate. A separate internal benchmark and LP charge or credit is offset at treasury. A newly issued wholesale trade contributes its signed margin to $I$, benchmark expense to $F$ and liquidity cost to $C$.
+A signed trade contributes its full contractual coupon when it has no projected FTP quote. A newly quoted customer trade contributes the full customer rate. A separate internal benchmark and LP charge or credit is offset at treasury. A newly issued wholesale trade contributes its signed margin to $I$, benchmark expense to $F$ and liquidity cost to $C$. A placement reverses those signs. The benchmark adjustment is already in $F$. It exchanges no principal and incurs no LP.
 
 \begin{tbl}{P{54mm}rrr}
 \textbf{Illustration for half a year} & \textbf{NII} & \textbf{LP cost} & \textbf{After LP}\\
@@ -46,8 +46,8 @@ Bank, before credit costs & 700 & 150 & 550\\
 \end{tbl}
 
 \Sec{12}
-The engine returns the earnings rows for each scenario. The \Source{python}{examples/alm/stochastic_alm.py}{308}{user calculation} sums those rows within paths, chooses weights and selects the first ranked total covering probability $\alpha$. With equal weights use rank $\lceil N\alpha\rceil$. Retain the path identifier. A loss conditional on missing a budget differs from a lower-tail expected shortfall.
+The engine returns the earnings rows for each scenario. The \Source{python}{examples/alm/stochastic_alm.py}{323}{user calculation} sums those rows within paths, chooses weights and selects the first ranked total covering probability $\alpha$. With equal weights use rank $\lceil N\alpha\rceil$. Retain the path identifier. A loss conditional on missing a budget differs from a lower-tail expected shortfall.
 
-\lead{Funding attribution.} Run the same book with new production disabled. Subtract that run-off case from the business plan to obtain incremental borrowing and cost. Divide mean period cost by mean principal-days and multiply by 360. Show the rate only for positive exposure. All-in debt cost includes benchmark, margin and LP.
+\lead{Funding attribution.} Run the same book with new production disabled. Subtract that run-off case from the business plan to obtain incremental net borrowing and cost. Divide mean period cost by mean principal-days and multiply by 360. Show the rate only for positive exposure. All-in debt cost includes benchmark, margin and LP.
 
 \lead{Risk limits.} Use full repricing for tenor switches, finite stresses, loss frequencies and percentiles. Check both one-sided bumps at a binding target or a zero funding gap. The gradient of mean NII alone cannot resolve those decisions.
