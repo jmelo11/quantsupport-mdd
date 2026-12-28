@@ -199,6 +199,30 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(rows["K08"]["result"], "FAIL")
         self.assertEqual(rows["K07"]["result"], "PASS")
 
+    def test_a_switch_on_the_opening_date_belongs_to_the_indexed_book(self):
+        # Alter both reports consistently. A check of total switches alone would pass.
+        file = self.copy / "study/controls.csv"
+        with file.open(newline="") as stream:
+            (counts,) = csv.DictReader(stream)
+        counts["already_indexed"], counts["conversions"] = 15, 15
+        file.write_text(csv_text([counts]))
+        report = self.copy / "rust-study.txt"
+        report.write_text(report.read_text().replace("16 mixed mortgages", "15 mixed mortgages")
+                          .replace("14 fixed-to-floating", "15 fixed-to-floating"))
+        rows = self.decisions()
+        self.assertEqual(rows["K16"]["result"], "FAIL")
+        self.assertEqual(rows["K17"]["result"], "PASS")
+
+    def test_a_wrong_year_end_funding_increment_is_detected(self):
+        file = self.copy / "study/controls.csv"
+        with file.open(newline="") as stream:
+            (totals,) = csv.DictReader(stream)
+        totals["extra_debt"] = float(totals["extra_debt"]) + 0.01
+        file.write_text(csv_text([totals]))
+        rows = self.decisions()
+        self.assertEqual(rows["K17"]["result"], "FAIL")
+        self.assertEqual(rows["E01"]["result"], "PASS")
+
     def test_bad_funding_rate_or_liquidity_premium_cannot_hide_behind_total_nii(self):
         file = self.copy / "study/rates.csv"
         with file.open(newline="") as stream:

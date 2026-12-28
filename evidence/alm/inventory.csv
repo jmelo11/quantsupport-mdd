@@ -108,8 +108,8 @@ K12,26,client annual rates by vintage,rate,0,0.0,0.0,0.0,NA,1e-11,PASS,validatio
 K13,26,funding annual rates by vintage,rate,0,3.469446951953614e-18,3.469446951953614e-18,3.469446951953614e-18,NA,1e-11,PASS,validation/alm/benchmarks.py#reporting_cases,K,NA
 K14,26,lp annual rates by vintage,rate,0,0.0,0.0,0.0,NA,1e-11,PASS,validation/alm/benchmarks.py#reporting_cases,K,NA
 K15,26,All quotes vs benchmark plus LP and margin,rate,0,6.938893903907228e-18,6.938893903907228e-18,6.938893903907228e-18,NA,1e-12,PASS,validation/alm/benchmarks.py#reporting_cases,K,NA
-K16,26,Mixed loan conversions after opening,loans,14,14,0,0,0.0,0,PASS,validation/alm/benchmarks.py#reporting_cases,K,NA
-K17,26,"Run-off, additional NII and liquidity expense",EUR,0,1.4551915228366852e-11,1.4551915228366852e-11,1.4551915228366852e-11,NA,1e-07,PASS,validation/alm/benchmarks.py#reporting_cases,K,NA
+K16,26,Mixed mortgages indexed at opening and converting later,loans,0,0,0,0,NA,0,PASS,validation/alm/benchmarks.py#reporting_cases,K,NA
+K17,26,"Run-off, incremental NII, liquidity and debt",EUR,0,1.4551915228366852e-11,1.4551915228366852e-11,1.4551915228366852e-11,NA,1e-07,PASS,validation/alm/benchmarks.py#reporting_cases,K,NA
 K18,26,Opening bullet rate and liquidity charge,rate,0,4.3389770942869887e-16,4.3389770942869887e-16,4.3389770942869887e-16,NA,1e-11,PASS,validation/alm/benchmarks.py#reporting_cases,K,NA
 K19,26,Rebuild 100 French balances,EUR,0,1.9063008949160576e-09,1.9063008949160576e-09,1.9063008949160576e-09,NA,1e-07,PASS,validation/alm/benchmarks.py#reporting_cases,K,NA
 K20,26,First-month mortgage interest,EUR,32067.420383984077,32067.420383984077,0.0,0.0,0.0,1e-07,PASS,validation/alm/benchmarks.py#reporting_cases,K,NA

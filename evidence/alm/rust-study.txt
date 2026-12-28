@@ -1,4 +1,5 @@
 2026-01-15 to 2027-01-15 | 100 mortgages | EUR 12000000.00 outstanding | 1024 paths
+16 mixed mortgages already pay Euribor at opening
 14 fixed-to-floating switches after opening through 2027-01-15
 Base plan                mean 126504.93 | change +0.00 | P05 55029.76 | below budget 35.25% | after LP 91896.75
 Run-off NII 98894.10 | Extra NII from production 27610.83

@@ -8,7 +8,7 @@ The inventory covers the 20 trade types in the reference implementation, scripte
 
 ## Asset and liability management
 
-[Net interest income simulation and sensitivities (PDF)](docs/MDD-39-asset-and-liability-management-net-interest-income-simulation-and-sensitivities.pdf) · [Procedures and reproduction](validation/alm/) · [126 checks](evidence/alm/inventory.csv) · [156 named tests](evidence/alm/test-map.csv) · [Executed notebook](https://github.com/jmelo11/quantsupport-python/blob/3365bb996551dc403f58e2fe95a97fec5c2f156d/examples/alm/stochastic_alm.ipynb)
+[Net interest income simulation and sensitivities (PDF)](docs/MDD-39-asset-and-liability-management-net-interest-income-simulation-and-sensitivities.pdf) · [Procedures and reproduction](validation/alm/) · [126 checks](evidence/alm/inventory.csv) · [156 named tests](evidence/alm/test-map.csv) · [Executed notebook](https://github.com/jmelo11/quantsupport-python/blob/1bfbf409d2bf6e2be67bf6c342b32c4f487835ca/examples/alm/stochastic_alm.ipynb)
 
 **Can the mortgage plan withstand higher rates?** The synthetic book contains EUR 12 million across 100 mortgages with monthly payments. At 1,024 paths, raising Euribor 10 bp takes fifth-percentile NII from EUR 55,030 to EUR 46,556, below an illustrative EUR 50,000 minimum. At 2,048 paths the stressed estimate is EUR 48,594. Two of four fresh samples clear the minimum. The direction is more stable than the threshold decision.
 

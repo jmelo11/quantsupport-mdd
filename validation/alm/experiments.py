@@ -298,7 +298,8 @@ def reporting_tables(study: dict[str, Any]) -> dict[str, pd.DataFrame]:
     first = study["draws"].iloc[0]
     stats = pd.DataFrame([{
         "ad_paths": study["risk_paths"], "ad_income": study["risk"].income,
-        "downside_path": study["downside_path"], "conversions": study["conversions"],
+        "downside_path": study["downside_path"], "already_indexed": study["already_indexed"],
+        "conversions": study["conversions"], "extra_debt": study["extra_debt"],
         "max_quote_error": error.abs().max(), "opening_debt_rate": first.customer_rate,
         "opening_lp": first.liquidity_premium, "borrowing_count": len(study["draws"]),
         "sales_count": len(study["sales"]), "reported_runoff": study["stock"].nii.sum(),

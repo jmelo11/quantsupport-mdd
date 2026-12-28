@@ -471,6 +471,7 @@ def opening_reference(directory):
     ends = [add_months(start, n) for n in (1, 3, 6, 12, 24, 60, 120, 240, 360)]
     assets, repricing, funding = {}, [0.0] * len(ends), [0.0] * len(ends)
     discrepancies, first_accruals, one_day = [], [], []
+    already_indexed = 0
     conversions = 0
 
     def assign(buckets, due, value):
@@ -497,6 +498,7 @@ def opening_reference(directory):
             first_index = add_months(origin, int(loan["fixed_months"]))
             if profile == "Mixed":
                 assert loan["switch"] == first_index.isoformat()
+                already_indexed += first_index <= start
                 conversions += start < first_index <= date.fromisoformat(REPORTS[-1])
             reset = first_index
             if reset <= start:
@@ -524,7 +526,7 @@ def opening_reference(directory):
     return {
         "repricing": repricing, "funding": funding, "first_interest": fsum(first_accruals),
         "one_day": fsum(one_day), "debt": benchmark + premium + 0.001, "lp": premium,
-        "max_balance_error": max(discrepancies), "conversions": conversions,
+        "max_balance_error": max(discrepancies), "already_indexed": already_indexed, "conversions": conversions,
     }
 
 
@@ -648,14 +650,16 @@ def reporting_cases(directory):
                         errors.append(abs(float(value) - values[key]))
         yield f"K{number:02}", 26, prefix.rstrip("_") + " annual rates by vintage", "rate", 0, 1e-11, max(errors)
     yield "K15", 26, "All quotes vs benchmark plus LP and margin", "rate", 0, 1e-12, float(controls["max_quote_error"])
-    yield "K16", 26, "Mixed loan conversions after opening", "loans", opening["conversions"], 0, int(controls["conversions"])
+    yield ("K16", 26, "Mixed mortgages indexed at opening and converting later", "loans", 0, 0,
+           max(abs(int(controls[field]) - opening[field]) for field in ("already_indexed", "conversions")))
     monthly = [r for r in read_table(directory, "monthly_book") if r["sample"] == "mean"]
     run_off = mean(float(row["nii_runoff"]) for row in scenarios)
     increment = mean(float(row["nii_plan"]) - float(row["nii_runoff"]) for row in scenarios)
     extra_lp = fsum(float(row["plan_lp"]) - float(row["runoff_lp"]) for row in monthly)
-    yield ("K17", 26, "Run-off, additional NII and liquidity expense", "EUR", 0, 1e-7, max(
+    extra_debt = float(monthly[-1]["plan_debt"]) - float(monthly[-1]["runoff_debt"])
+    yield ("K17", 26, "Run-off, incremental NII, liquidity and debt", "EUR", 0, 1e-7, max(
         abs(float(controls["reported_runoff"]) - run_off), abs(float(controls["extra_nii"]) - increment),
-        abs(float(controls["extra_lp"]) - extra_lp)))
+        abs(float(controls["extra_lp"]) - extra_lp), abs(float(controls["extra_debt"]) - extra_debt)))
     yield ("K18", 26, "Opening bullet rate and liquidity charge", "rate", 0, 1e-11, max(
         abs(opening["debt"] - float(controls["opening_debt_rate"])),
         abs(opening["lp"] - float(controls["opening_lp"])),
@@ -673,6 +677,7 @@ def language_cases(directory):
     """Compare rendered Rust numbers with unrounded Python values at the same path IDs."""
     report = (directory / "rust-study.txt").read_text()
     controls, = read_table(directory, "controls")
+    assert f"{controls['already_indexed']} mixed mortgages already pay Euribor at opening" in report
     assert f"{controls['conversions']} fixed-to-floating switches" in report
     assert f"P05 scenario {controls['downside_path']}" in report
     for number, row in enumerate(read_table(directory, "stresses"), 1):

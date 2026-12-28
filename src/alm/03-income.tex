@@ -46,7 +46,7 @@ Bank, before credit costs & 700 & 150 & 550\\
 \end{tbl}
 
 \Sec{12}
-The engine returns the earnings rows for each scenario. The \Source{python}{examples/alm/stochastic_alm.py}{300}{user calculation} sums those rows within paths, chooses weights and selects the first ranked total covering probability $\alpha$. With equal weights use rank $\lceil N\alpha\rceil$. Retain the path identifier. A loss conditional on missing a budget differs from a lower-tail expected shortfall.
+The engine returns the earnings rows for each scenario. The \Source{python}{examples/alm/stochastic_alm.py}{308}{user calculation} sums those rows within paths, chooses weights and selects the first ranked total covering probability $\alpha$. With equal weights use rank $\lceil N\alpha\rceil$. Retain the path identifier. A loss conditional on missing a budget differs from a lower-tail expected shortfall.
 
 \lead{Funding attribution.} Run the same book with new production disabled. Subtract that run-off case from the business plan to obtain incremental borrowing and cost. Divide mean period cost by mean principal-days and multiply by 360. Show the rate only for positive exposure. All-in debt cost includes benchmark, margin and LP.
 

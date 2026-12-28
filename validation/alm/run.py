@@ -30,8 +30,8 @@ STORE = ROOT / "evidence/alm"
 ENGINE = ROOT.parent / "quantsupport"
 BINDINGS = ROOT.parent / "quantsupport-python"
 VERSIONS = {
-    "rust": "c691e6858e1059309275f878b72aa9af255878f8",
-    "python": "3365bb996551dc403f58e2fe95a97fec5c2f156d",
+    "rust": "48463b859f410ddacab247504e1138eb239ea324",
+    "python": "1bfbf409d2bf6e2be67bf6c342b32c4f487835ca",
 }
 STUDY = BINDINGS / "examples/alm/stochastic_alm.py"
 PATH_COUNTS = (4096, 65536)

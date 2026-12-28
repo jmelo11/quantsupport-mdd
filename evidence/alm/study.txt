@@ -5,6 +5,7 @@ Fixed        20      2400000.0       20.0
 Floating     30      3600000.0       30.0
 Mixed        50      6000000.0       50.0
 First maturity 2026-01-16  |  Last maturity 2056-01-15
+16 mixed mortgages already pay Euribor at opening
 14 fixed-to-floating switches after opening through 2027-01-15
             Expected sales (EUR)  Annual CPR (%)
 2026-02-15             241636.24             3.0
@@ -27,6 +28,7 @@ Expected annual contribution after LP  €91,897
 NII from existing business   €98,894
 Extra NII from production    €27,611
 Extra LP on its funding      €3,749
+Extra debt at year end       €2,890,803
 Mean NII for the 128-path sensitivity run  €126,575
               Mean NII (€)  P05 NII (€)  Below budget (%)
 Plan             126504.93     55029.76             35.25
