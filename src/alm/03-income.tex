@@ -1,6 +1,6 @@
 \sheet{II\quad Specification}{From rates to the distribution of income}
 \Sub{6}
-The native example evolves one ESTR factor under the driftless LGM numeraire measure. With mean reversion $\lambda$, absolute volatility $\sigma$ and Brownian motion $W$,
+The native example evolves one Euribor 12M factor under the driftless LGM numeraire measure. With mean reversion $\lambda$, absolute volatility $\sigma$ and Brownian motion $W$,
 \[
  H(t)=\frac{1-e^{-\lambda t}}{\lambda},\qquad
  dx_t=\sigma e^{\lambda t}\,dW_t,\qquad
@@ -46,8 +46,8 @@ Bank, before credit costs & 700 & 150 & 550\\
 \end{tbl}
 
 \Sec{12}
-For level $\alpha$, sort scenario earnings and select the first value whose cumulative weight reaches $\alpha$. Retain its path number for investigation. The distance $\bar Y-Q_{0.05}(Y)$ measures downside relative to mean. The budget shortfall in \jump{9} instead uses an agreed business threshold. It is not expected shortfall beyond a quantile.
+The engine returns the earnings rows for each scenario. The \Source{python}{examples/alm/stochastic_alm.py}{300}{user calculation} sums those rows within paths, chooses weights and selects the first ranked total covering probability $\alpha$. With equal weights use rank $\lceil N\alpha\rceil$. Retain the path identifier. A loss conditional on missing a budget differs from a lower-tail expected shortfall.
 
-\lead{Policy comparison.} Calculate $\EE[Z_{\rm 3M}]-\EE[Z_{\rm 6M}]$ for the cost of protection. Compare the two marginal fifth percentiles. This difference generally differs from the fifth percentile of paired gains. For each trade-off report the price, tail benefit and new maturity exposure.
+\lead{Funding attribution.} Run the same book with new production disabled. Subtract that run-off case from the business plan to obtain incremental borrowing and cost. Divide mean period cost by mean principal-days and multiply by 360. Show the rate only for positive exposure. All-in debt cost includes benchmark, margin and LP.
 
 \lead{Risk limits.} Use full repricing for tenor switches, finite stresses, loss frequencies and percentiles. Check both one-sided bumps at a binding target or a zero funding gap. The gradient of mean NII alone cannot resolve those decisions.

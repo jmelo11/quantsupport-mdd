@@ -1,6 +1,6 @@
 # QuantSupport · Model development documents
 
-ALM MDD-39 v0.1 · Hull–White MDD-26 v0.5 · Base register v0.4 · 28 December 2026 · Draft for independent validation
+ALM MDD-39 v0.2 · Hull–White MDD-26 v0.5 · Base register v0.4 · 28 December 2026 · Draft for independent validation
 
 This repository contains 38 model development documents and one contract specification in English. Each PDF stands on its own. For products with alternative valuation methods, the product and the method together identify the document. MDD-39 identifies its two feature revisions separately. The base papers refer to [QuantSupport revision cf113f7f](https://github.com/jmelo11/quantsupport/tree/cf113f7fb3a077482f9bd4e3616cb0431cce926f).
 
@@ -8,11 +8,13 @@ The inventory covers the 20 trade types in the reference implementation, scripte
 
 ## Asset and liability management
 
-[Net interest income simulation and sensitivities (PDF)](docs/MDD-39-asset-and-liability-management-net-interest-income-simulation-and-sensitivities.pdf) · [Procedures and reproduction](validation/alm/) · [77 checks](evidence/alm/inventory.csv) · [117 named tests](evidence/alm/test-map.csv) · [Executed notebook](https://github.com/jmelo11/quantsupport-python/blob/f1ae3cbf6e830c84930fc14a0caa2567f613cc8a/examples/alm/stochastic_alm.ipynb)
+[Net interest income simulation and sensitivities (PDF)](docs/MDD-39-asset-and-liability-management-net-interest-income-simulation-and-sensitivities.pdf) · [Procedures and reproduction](validation/alm/) · [126 checks](evidence/alm/inventory.csv) · [156 named tests](evidence/alm/test-map.csv) · [Executed notebook](https://github.com/jmelo11/quantsupport-python/blob/3365bb996551dc403f58e2fe95a97fec5c2f156d/examples/alm/stochastic_alm.ipynb)
 
-**Should treasury fix EUR 7 million for six months?** The illustrative bank gives up EUR 424 of mean earnings after liquidity and improves fifth-percentile NII by EUR 13,961. The six-month quote at the transfer rate meets the three limits. One extra basis point breaches the budget-miss limit on two repeats. Confirm July capacity and escalate the joint rate and deposit stress. The [path results](evidence/alm/study/) let a reviewer investigate the drivers.
+**Can the mortgage plan withstand higher rates?** The synthetic book contains EUR 12 million across 100 mortgages with monthly payments. At 1,024 paths, raising Euribor 10 bp takes fifth-percentile NII from EUR 55,030 to EUR 46,556, below an illustrative EUR 50,000 minimum. At 2,048 paths the stressed estimate is EUR 48,594. Two of four fresh samples clear the minimum. The direction is more stable than the threshold decision.
 
-Sections 18–20 review dependency direction, coupling, simplicity and testability. Sections 22–35 report all 77 final comparisons and the three [corrected regressions](evidence/alm/regressions.txt). The separate one-reset benchmark had [nine breaches at 4,096 paths](evidence/alm/precision.csv) and none at 65,536 with unchanged limits. All 117 named tests passed locally. No official workflow result was available for these revisions at the [recorded query time](evidence/alm/github-actions.json). Live calibration, out-of-time tests and independent validation remain open.
+The walkthrough compares the plan with run-off, separates the cost of funding new production and maps repricing and refinancing at five dates. User code calculates the distribution from the scenario rows. The [validation procedure](validation/alm/experiments.py) runs additional stresses, finite differences and randomizations, retaining [unrounded results](evidence/alm/study/). Sections 18–20 review dependency direction, coupling, simplicity and testability. Sections 22–35 report all 126 final comparisons, the [registration-order correction](evidence/alm/registration-order.csv) and three [earlier regressions](evidence/alm/regressions.txt). The separate one-reset benchmark had [nine breaches at 4,096 paths](evidence/alm/precision.csv) and none at 65,536 with unchanged limits.
+
+All 156 named tests passed locally. No official workflow result was available for these revisions at the [recorded query time](evidence/alm/github-actions.json). Live calibration, out-of-time tests and independent validation remain open.
 
 ## Hull–White model review
 
@@ -127,7 +129,7 @@ The list groups alternatives by product. The document identifiers remain stable 
 
 ## Reading a model document
 
-The [model development standard](src/standard/README.md) defines 47 sections and a maximum of 30 pages including annexes. MDD-26 has 26 pages and 16 mathematical subsections. MDD-39 has 28 pages and eight mathematical subsections. The PDF bookmarks link to every heading. NA indicates an inapplicable item with a reason. NOT EXECUTED indicates an applicable test without execution evidence.
+The [model development standard](src/standard/README.md) defines 47 sections and a maximum of 30 pages including annexes. MDD-26 has 26 pages and 16 mathematical subsections. MDD-39 has 30 pages and eight mathematical subsections. The PDF bookmarks link to every heading. NA indicates an inapplicable item with a reason. NOT EXECUTED indicates an applicable test without execution evidence.
 
 The remaining papers use the earlier outline below.
 
@@ -279,4 +281,4 @@ python3 tools/inventory.py
 python3 tools/verify.py
 ~~~
 
-The verifier checks source digests, recalculates pass and fail decisions from full-precision values and reconciles every CSV row with the JSON report. It checks the rounded measurements and decisions in the register and each standalone PDF. It also checks the applicable outline, LaTeX source, hyperlinks and monochrome rendering. MDD-26 has additional checks for the page limit, all 63 bookmarks, every reported local decision and the official test links. The MDD-39 verifier separately checks the two feature revisions, the 55 bookmarks, the 77 printed decisions, the retained precision exceptions and all 117 test links. Successfully verifying a report means that it faithfully records its results. Open exceptions still require investigation.
+The verifier checks source digests, recalculates pass and fail decisions from full-precision values and reconciles every CSV row with the JSON report. It checks the rounded measurements and decisions in the register and each standalone PDF. It also checks the applicable outline, LaTeX source, hyperlinks and monochrome rendering. MDD-26 has additional checks for the page limit, all 63 bookmarks, every reported local decision and the official test links. The MDD-39 verifier separately checks the two feature revisions, the 55 bookmarks, the 126 printed decisions, the retained precision exceptions and all 156 test links. Successfully verifying a report means that it faithfully records its results. Open exceptions still require investigation.

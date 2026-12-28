@@ -19,23 +19,27 @@ An accrual measures interest earned or owed for elapsed time. Cash moves on the 
 Funds transfer pricing (FTP) assigns the cost of obtaining funds for each contractual repayment. It separates the market benchmark from the cost of carrying liquidity to maturity. A commercial margin determines the final rate paid or received. Internal FTP reallocates performance between desks and treasury.
 
 \Sec{8}
-The example assumes full performance, no defaults, no credit losses, no fees or taxes, no early redemption of wholesale debt, capacity for all required new funding and immediate customer acceptance of the specified volumes. Behaviour is exogenous. The same 4\% CPR applies across eligible loans and renewal demand is independent of the offered rate. Each assumption can materially alter the adverse tail.
+The example assumes full performance, no defaults, no credit losses, no fees or taxes, no early redemption of wholesale debt, capacity for all required new funding and immediate customer acceptance of the specified volumes. Borrowers follow one dated CPR curve. Lognormal sales volumes are independent of the price offered and of the simulated rate factor. Each assumption can materially alter the adverse tail.
 
 \note{A basis point (bp) is $10^{-4}$ in decimal rate units. A percentage point (pp) is $10^{-2}$. Monetary amounts are EUR unless a table explicitly uses thousands or millions.}
 
 \sheet{II\quad Specification}{From a signed contract to a new offer}
 \Sec{9}
 \Sub{1}
-Register every possible issue date and the future maturities needed to quote each template. At $t$ use only fixings already published and conditional discounts observed at $t$. A two-year loan delivered in June needs discount factors for June payments two years later, even though the income projection stops in July. Registering these requests commits no principal.
+Register every possible issue date and the future maturities needed to quote each template. At $t$ use only fixings already published and conditional discounts observed at $t$. A 25-year mortgage sold in January 2027 requires discounts through January 2052 and a schedule of possible index observations. Registering these requests commits no principal.
 
-At each date, settle existing positions, including any signed advance starting that day. On decision dates run customer production and renewals, then treasury. On report dates reconcile internal transfers, record closing stocks and clear interval flows. A horizon issue enters the balance sheet with zero elapsed interest.
+At each date, settle existing positions, including any signed advance starting that day. Customer rules observe the same settled balances before discretionary issues. Treasury sees the residual after all customer loans and renewals. On report dates reconcile internal transfers, record closing stocks and clear interval flows. A horizon issue has zero elapsed interest.
 
 \Sub{2}
 For a receiving loan with opening balance $B$, annual rate $k$ and elapsed coupon fraction $\delta$, interest is $Bk\delta$. Let $S$ be scheduled principal due and $u$ the elapsed years since exposure began or the previous CPR review. On a review date,
 \[
  P=(B-S)\{1-(1-c)^u\},\qquad B'=B-S-P.
 \]
-Without a review, $P=0$. Future scheduled amounts scale with surviving exposure. A full payoff releases carried interest once. Partial prepayment alone does not trigger a coupon. The receiving side collects principal, while a paying trade reverses the cash sign. A contractual floating coupon uses its own reset calendar.
+Without a review, $P=0$. Future instalments scale with surviving exposure. A full payoff releases carried interest once. At a reset, let $k'$ be the new annual rate and $n$ the number of remaining payments. Recalculate the level instalment for a French mortgage as
+\[
+ \text{Instalment} = \frac{B'}{\displaystyle\sum_{i=1}^{n}\prod_{h=1}^{i}(1+k'\delta_h)^{-1}} .
+\]
+This payment uses the latest fixing until the next reset or partial prepayment.
 
 \Sub{3}
 Write $D_i=D_t(T_i)$ and $L_i=L_t(T_i)$. For unit initial principal use $B_0=1$, $B_i=B_{i-1}-q_i$ and $\sum_i q_i=1$ before behavioural runoff. Equating the present value of scheduled principal and benchmark coupons to the advance gives
@@ -48,7 +52,7 @@ Carry each slice until it returns, then express its cost per unit of annuity,
  \ell=\frac{\sum_i D_i q_i\{L_t(s)/L_i-1\}}{A},
  \qquad k=b+\ell+m .
 \]
-A level-instalment loan has $q_i=q_i(k)$. Solve for a consistent schedule at the final coupon. Price the contracted schedule first and apply future behavioural assumptions in projection. The shared \Source{rust}{src/pricers/ftp/pricing.rs}{321}{FTP calculation} also prices the deposit templates.
+For a mixed mortgage compute $b$ through conversion, assigning the remaining balance at par to that date. For a floating offer use the published initial fixing or the forward over its index tenor. Compute $\ell$ over the whole loan. Each reset replaces $b$ with the new index and retains $\ell+m$. Solve the \Source{rust}{src/pricers/ftp/pricing.rs}{258}{initial coupon} jointly with $q_i(k)$ before applying prepayment.
 
 \sheet{II\quad Specification}{From sales targets to borrowing}
 \Sub{4}

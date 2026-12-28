@@ -1,0 +1,36 @@
+2026-01-15 to 2027-01-15 | 100 mortgages | EUR 12000000.00 outstanding | 1024 paths
+14 fixed-to-floating switches after opening through 2027-01-15
+Base plan                mean 126504.93 | change +0.00 | P05 55029.76 | below budget 35.25% | after LP 91896.75
+Run-off NII 98894.10 | Extra NII from production 27610.83
+Budget EUR 110000 | P05 scenario 201
+Mean shortfall on a miss EUR 31112.55
+Scenario 201 | existing and incremental funding, annual rates
+Period end    New mortgage rate   Existing debt   Existing LP   Extra debt   Extra LP
+2026-02-15              4.469%          2.424%       17.76bp            —          —
+2026-03-15              4.879%          2.424%       17.76bp       2.843%    20.19bp
+2026-04-15              4.781%          2.424%       17.76bp       3.111%    21.57bp
+2026-05-15              5.128%          3.271%       25.61bp       3.213%    24.16bp
+2026-06-15              5.377%          3.271%       25.61bp       3.404%    25.60bp
+2026-07-15              5.441%          3.271%       25.61bp       3.564%    26.72bp
+2026-08-15              5.386%          4.022%       29.03bp       3.946%    28.52bp
+2026-09-15              5.497%          4.022%       29.03bp       3.999%    29.28bp
+2026-10-15              5.369%          4.022%       29.03bp       4.033%    30.13bp
+2026-11-15              5.481%          3.988%       33.96bp       4.008%    33.12bp
+2026-12-15              5.205%          3.988%       33.96bp       4.035%    33.67bp
+2027-01-15              4.960%          3.988%       33.96bp       3.976%    33.85bp
+Adverse path | EUR millions |       1M      3M      6M      1Y      2Y      5Y     10Y     20Y     30Y
+2026-01-15 Repricing            0.883 -10.674   1.649   3.036   1.148   2.289   0.873   0.698   0.098
+2026-01-15 Funding              0.073 -11.857   0.207   0.413   0.793   2.228   3.453   3.825   0.865
+2026-04-15 Repricing            0.442 -11.194   1.438   3.959   1.011   2.598   0.878   0.727   0.140
+2026-04-15 Funding             -0.051 -12.167   0.207   0.419   0.785   2.233   3.508   4.020   1.046
+2026-07-15 Repricing            0.132 -11.510   1.679   4.030   1.143   2.705   0.876   0.762   0.184
+2026-07-15 Funding             -0.200 -12.441   0.207   0.409   0.781   2.227   3.559   4.225   1.234
+2026-10-15 Repricing            0.172 -11.669   2.314   3.596   0.723   2.984   0.863   0.796   0.221
+2026-10-15 Funding             -0.307 -12.656   0.208   0.387   0.779   2.202   3.551   4.410   1.426
+2027-01-15 Repricing            0.506 -11.624   1.681   3.745   0.870   2.895   0.846   0.826   0.254
+2027-01-15 Funding             -0.401 -12.802   0.194   0.377   0.773   2.180   3.541   4.577   1.561
+Monthly volume +10k      mean 127534.34 | change +1029.41 | P05 55884.10 | below budget 34.67% | after LP 92755.91
+All CPR points +1 pp     mean 125945.87 | change -559.06 | P05 54949.98 | below budget 35.55% | after LP 91512.96
+Sales volatility +1 pp   mean 126505.78 | change +0.85 | P05 55030.82 | below budget 35.25% | after LP 91897.41
+Rate volatility +10 bp   mean 126474.43 | change -30.50 | P05 47881.78 | below budget 36.91% | after LP 91866.27
+Euribor curve +10 bp     mean 118025.52 | change -8479.41 | P05 46555.68 | below budget 43.16% | after LP 83415.85

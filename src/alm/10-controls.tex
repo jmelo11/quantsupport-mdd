@@ -1,10 +1,10 @@
 \sheet{VI\quad Model governance}{Conditions for use}
 \Sec{36}
-\lead{Exposure coverage.} The main study is a single-currency, performing book with nondefaulting borrowers and no funding rationing. Simple term deposits and supported linear loan coupons do not represent every embedded option or reset convention. A floating-rate transition can affect an existing loan coupon. This edition does not model an additional prepayment spike triggered by that transition.
+\lead{Exposure coverage.} The study assumes a performing mortgage book and sufficient wholesale funding. Fourteen loans exit their introductory rate after opening. The transition changes the coupon and instalment. No additional event-driven prepayment spike is assumed.
 
-\lead{Behaviour and rates.} A constant CPR, fixed sales and one retention fraction suppress interactions with pricing, borrower age, macroeconomic stress and competitor offers. The benchmark has one stochastic factor. Deterministic liquidity roll-down excludes widening funding basis during stress. A deposit outflow can coincide with a higher wholesale spread, an especially material omitted correlation.
+\lead{Behaviour and rates.} Dated CPR and lognormal sales omit dependence on price, age, macroeconomic stress and competitor offers. Euribor 12M is a single-factor proxy for lending and wholesale borrowing. Deterministic liquidity roll-down excludes stress widening. A live treasury curve and a separate index basis may change the result materially.
 
-\lead{Measurement.} The horizon brings the largest shifted maturity exactly to its boundary. A July issue affects principal now and earnings later. The study measures just six months of NII. A strategy may improve that metric while increasing the cost of the following period or decreasing economic value.
+\lead{Measurement.} The opening balance uses the initial amortization rate. Replace it with actual servicing balances and payment history before forecasting. A final-day sale earns no interest in this projection. An apparent income gain can displace cost into the next period or reduce economic value.
 
 \Sec{37}
 The following qualitative priorities reflect the experiment's exposures. Each proposed control needs a named institutional owner.
@@ -13,8 +13,8 @@ The following qualitative priorities reflect the experiment's exposures. Each pr
 \textbf{Priority} & \textbf{Failure mode} & \textbf{Evidence required}\\
 \midrule
 High, market & Model probabilities treated as realized miss frequencies. & Backtest and challenge the measure, factors, basis and tail stability.\\
-High, treasury & Debt cannot be replaced in July at the assumed cost. & Firm capacity, collateral and a maturity ladder beyond July.\\
-High, behaviour & Retention or runoff overstates available funding or assets. & Observed cohort outcomes and joint price and volume stresses.\\
+High, treasury & Quarterly borrowing cannot roll at the assumed cost. & Firm capacity, collateral and a maturity ladder past the horizon.\\
+High, behaviour & Volumes or runoff overstate mortgage principal. & Observed cohort outcomes and joint price and volume stresses.\\
 High, operations & Wrong sign, date, missing issue or reset leakage. & Tie to trade, ledger and fixing sources. Stop on any unexplained difference.\\
 Material, numerical & Small spread decisions reverse across samples. & Replicated simulations, grid refinement and full repricing of price alternatives.\\
 \end{tbl}
@@ -31,7 +31,7 @@ Operations, each run & Reconcile counts, notional, commitments, accrued interest
 Treasury, each deal & Record executable benchmark, LP, margin and size. Check principal due by date against committed lines and eligible unencumbered reserves. Escalate an uncovered bucket.\\
 Risk, each comparison & Keep common dates and scenarios. Rerun the tail with fresh scrambles and a refined sample. Report business limits with sampling ranges and downside attribution.\\
 Finance, monthly & Bridge projected to realized interest by volume, timing, margin and curve. Separate prior accrual cash, internal FTP and swap settlements. Investigate systematic residuals.\\
-Model owner, quarterly & Reassess CPR, deposit migration, overdraft use and actual funding spreads. Compare stressed and observed changes across cohorts and products. Revisit limits when the portfolio mix changes.\\
+Model owner, quarterly & Reassess CPR near resets, sales by rate type and wholesale funding spreads. Compare stressed and observed changes across cohorts and products. Revisit limits when the portfolio mix changes.\\
 \end{tbl}
 
 \Sec{40}
@@ -40,6 +40,6 @@ Version contracts, contexts, source commits, numerical settings, input files, se
 A new rate process needs tests of initial curve reproduction, conditional observations, path dependence, chosen measure, numerical convergence and basis risk. A new product needs a signed-trade round trip, independent ledger, reset and runoff cases, and agreement between quoted and executed terms. Changes to report labels or objective definitions require a comparison of both APIs and the notebook.
 
 \Sec{41}
-\lead{Developer conclusion.} Local evidence supports comparative analysis for the specified inputs. The bank exchanges about EUR~424 in expected earnings after liquidity for about EUR~13\,961 in lower-tail improvement. Obtain a 6M quote at FTP, check the displaced refinancing and escalate the joint shock. The example gives no basis to approve a premium on the strength of a single run.
+\lead{Developer conclusion.} Local evidence supports comparative analysis for the specified inputs. At 2\,048 paths the stressed fifth percentile is EUR~48\,594. Two of four fresh samples clear the EUR~50\,000 floor. Repricing exposure remains concentrated in one to three months. Ask treasury for executable term quotes, reprice the full plan and report the uncertainty to ALCO before any commitment.
 
 \note{Pending decisions include independent validation of methodology and code, a policy for permissible uses, assignment of a model owner and formal approval by the adopting institution. Review the nine coarse-sample breaches before selecting a production path count.}

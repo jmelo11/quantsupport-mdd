@@ -1,5 +1,5 @@
 {
-  "alm_files": 22,
+  "alm_files": 21,
   "data_frame_columns": [
     [
       "loans",
@@ -82,7 +82,6 @@
   "import_roots": [
     "crate",
     "currentaccount",
-    "num_traits",
     "rand",
     "rayon",
     "reserveprojection",
@@ -111,6 +110,8 @@
     "EligibleReserve"
   ],
   "module_implementations": [],
+  "pricing_files": 9,
+  "pricing_to_alm": [],
   "reverse_references": [],
-  "shared_files": 196
+  "shared_files": 197
 }

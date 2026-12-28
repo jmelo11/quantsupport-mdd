@@ -1,0 +1,13 @@
+rule,first,second,third,lending_eur,borrowing_eur,seven_day_nii_eur
+fixed,Regular,Optional,Treasury,150000.00,150000.00,48.621169476
+fixed,Regular,Treasury,Optional,150000.00,150000.00,48.621169476
+fixed,Treasury,Regular,Optional,150000.00,150000.00,48.621169476
+fixed,Optional,Regular,Treasury,150000.00,150000.00,48.621169476
+fixed,Optional,Treasury,Regular,150000.00,150000.00,48.621169476
+fixed,Treasury,Optional,Regular,150000.00,150000.00,48.621169476
+gap_limited,Regular,Optional,Treasury,100000.00,100000.00,32.414112984
+gap_limited,Regular,Treasury,Optional,100000.00,100000.00,32.414112984
+gap_limited,Treasury,Regular,Optional,100000.00,100000.00,32.414112984
+gap_limited,Optional,Regular,Treasury,150000.00,150000.00,48.621169476
+gap_limited,Optional,Treasury,Regular,150000.00,150000.00,48.621169476
+gap_limited,Treasury,Optional,Regular,150000.00,150000.00,48.621169476

@@ -12,9 +12,9 @@ B02,25,NII with April benchmark at minus 1 percent,EUR,16971.780821917808,16971.
 B03,25,NII with April benchmark at 2.5 percent,EUR,14353.972602739725,14353.972602739763,3.8198777474462986e-11,3.8198777474462986e-11,2.6611989956823545e-15,1e-07,PASS,validation/alm/benchmarks.py#treasury_observations,B,NA
 B04,25,NII with April benchmark at 6.5 percent,EUR,11362.191780821917,11362.19178082194,2.3646862246096134e-11,2.3646862246096134e-11,2.0811884451738737e-15,1e-07,PASS,validation/alm/benchmarks.py#treasury_observations,B,NA
 B05,25,High-rate contribution after LP,EUR,10618.35616438356,10618.35616438356,0.0,0.0,0.0,1e-07,PASS,validation/alm/benchmarks.py#treasury_observations,B,NA
-B06,24,Expected NII at stress weights,EUR,13979.999999999998,13980.00000000003,3.092281986027956e-11,3.092281986027956e-11,2.211932751092959e-15,1e-07,PASS,validation/alm/benchmarks.py#treasury_observations,B,NA
+B06,24,Expected NII at stress weights,EUR,13979.999999999998,13980.000000000031,3.2741809263825417e-11,3.2741809263825417e-11,2.3420464423337212e-15,1e-07,PASS,validation/alm/benchmarks.py#treasury_observations,B,NA
 B07,24,Miss probability below EUR 15000,fraction,0.8,0.8,0.0,0.0,0.0,1e-12,PASS,validation/alm/benchmarks.py#treasury_observations,B,NA
-B08,24,Conditional budget miss,EUR,1767.9452054794547,1767.9452054794217,-3.296918293926865e-11,3.296918293926865e-11,1.8648305862130852e-14,1e-07,PASS,validation/alm/benchmarks.py#treasury_observations,B,NA
+B08,24,Conditional budget miss,EUR,1767.9452054794547,1767.9452054794206,-3.410605131648481e-11,3.410605131648481e-11,1.9291350891859503e-14,1e-07,PASS,validation/alm/benchmarks.py#treasury_observations,B,NA
 B09,24,Original scenario at fifth percentile,path,2,2,0,0,0.0,0,PASS,validation/alm/benchmarks.py#treasury_observations,B,NA
 B10,25,Six-month locked income,EUR,14727.945205479451,14727.945205479473,2.1827872842550278e-11,2.1827872842550278e-11,1.482071839487109e-15,1e-07,PASS,validation/alm/benchmarks.py#treasury_observations,B,NA
 B11,24,Range of locked income across resets,EUR,0,0.0,0.0,0.0,NA,1e-07,PASS,validation/alm/benchmarks.py#treasury_observations,B,NA
@@ -27,52 +27,101 @@ C03,27,Customer coupon,rate,0.04529378896831926,0.04529378896831922,-4.163336342
 C04,27,Year-one French principal per unit,fraction,0.4889273146937081,0.4889273146937081,0.0,0.0,0.0,1e-11,PASS,validation/alm/benchmarks.py#offer_observations,C,NA
 C05,27,Lifetime principal per unit,fraction,1,1.0,0.0,0.0,0.0,1e-11,PASS,validation/alm/benchmarks.py#offer_observations,C,NA
 C06,27,Coupon on a negative benchmark curve,rate,0.010087605592943041,0.010087605592943022,-1.9081958235744878e-17,1.9081958235744878e-17,1.8916241381496907e-15,1e-11,PASS,validation/alm/benchmarks.py#offer_observations,C,NA
-D01,28,benchmark shift,EUR/bp,-474.41045162725635,-474.41045156450514,6.275121222643065e-08,6.275121222643065e-08,1.3227198517905798e-10,0.01,PASS,validation/alm/benchmarks.py#study_cases,D,NA
-D02,28,liquidity shift,EUR/bp,-92.87144694649032,-92.87144695953472,-1.3044399338468793e-08,1.3044399338468793e-08,1.4045651023381357e-10,0.01,PASS,validation/alm/benchmarks.py#study_cases,D,NA
-D03,28,rate volatility,EUR/bp,-0.7655396327972994,-0.7655396318342206,9.630788389003442e-10,9.630788389003442e-10,1.2580391630165926e-09,0.01,PASS,validation/alm/benchmarks.py#study_cases,D,NA
-D04,28,lending margin,EUR/bp,7.059177444236411,7.059177445393559,1.1571481550731733e-09,1.1571481550731733e-09,1.6392110330332425e-10,0.01,PASS,validation/alm/benchmarks.py#study_cases,D,NA
-D05,28,funding margin,EUR/bp,-378.6014261306409,-378.6014261306402,6.821210263296962e-13,6.821210263296962e-13,1.8016863626243242e-15,0.01,PASS,validation/alm/benchmarks.py#study_cases,D,NA
-D06,28,annual cpr,EUR/pp,-100.19936830722145,-100.19936806710862,2.401128256224183e-07,2.401128256224183e-07,2.3963506924136285e-09,0.01,PASS,validation/alm/benchmarks.py#study_cases,D,NA
-D07,28,savings retention,EUR/pp,6.049439618072937,6.049439618332346,2.594084946849762e-10,2.594084946849762e-10,4.2881409033323214e-11,0.01,PASS,validation/alm/benchmarks.py#study_cases,D,NA
-D08,28,monthly lending,EUR/10000,236.60544783633668,236.60544783601173,-3.24945403917809e-10,3.24945403917809e-10,1.3733639985440163e-12,0.01,PASS,validation/alm/benchmarks.py#study_cases,D,NA
-E01,26,3M mean,EUR,89152.89642816647,89152.89642816647,0.0,0.0,0.0,1e-07,PASS,validation/alm/benchmarks.py#study_cases,E,NA
-E02,26,3M fifth percentile,EUR,64629.348067753046,64629.348067753046,0.0,0.0,0.0,1e-07,PASS,validation/alm/benchmarks.py#study_cases,E,NA
-E03,26,3M budget miss frequency,percent,36.71875,36.71875,0.0,0.0,0.0,1e-12,PASS,validation/alm/benchmarks.py#study_cases,E,NA
-E04,26,3M conditional shortfall,EUR,10906.969071880369,10906.969071880369,0.0,0.0,0.0,1e-07,PASS,validation/alm/benchmarks.py#study_cases,E,NA
-E05,26,6M mean,EUR,88755.9215851557,88755.9215851557,0.0,0.0,0.0,1e-07,PASS,validation/alm/benchmarks.py#study_cases,E,NA
-E06,26,6M fifth percentile,EUR,78589.8489391867,78589.8489391867,0.0,0.0,0.0,1e-07,PASS,validation/alm/benchmarks.py#study_cases,E,NA
-E07,26,6M budget miss frequency,percent,26.7578125,26.7578125,0.0,0.0,0.0,1e-12,PASS,validation/alm/benchmarks.py#study_cases,E,NA
-E08,26,6M conditional shortfall,EUR,3751.035495117669,3751.0354951176696,4.547473508864641e-13,4.547473508864641e-13,1.212324840642967e-16,1e-07,PASS,validation/alm/benchmarks.py#study_cases,E,NA
-E09,26,Desk attribution on the adverse path,EUR,-24523.54836041342,-24523.548360413435,-1.4551915228366852e-11,1.4551915228366852e-11,5.933853867516558e-16,1e-07,PASS,validation/alm/benchmarks.py#study_cases,E,NA
-E10,26,Wholesale debt moved from April to July,EUR,7000000,7000000.0,0.0,0.0,0.0,1e-07,PASS,validation/alm/benchmarks.py#study_cases,E,NA
-F01,31,3M mean_NII at 512 versus 4096 paths,EUR,89152.98728009488,89152.89642816647,-0.09085192841303069,0.09085192841303069,1.0190564689391528e-06,20.0,PASS,validation/alm/benchmarks.py#convergence_observations,F,NA
-F02,31,3M p05 at 512 versus 4096 paths,EUR,64590.72980099103,64629.348067753046,38.61826676201599,38.61826676201599,0.0005978917854156753,2000.0,PASS,validation/alm/benchmarks.py#convergence_observations,F,NA
-F03,31,6M mean_NII at 512 versus 4096 paths,EUR,88755.97186950105,88755.9215851557,-0.050284345357795246,0.050284345357795246,5.665460509150743e-07,20.0,PASS,validation/alm/benchmarks.py#convergence_observations,F,NA
-F04,31,6M p05 at 512 versus 4096 paths,EUR,78569.94593291995,78589.8489391867,19.903006266758894,19.903006266758894,0.0002533157689041982,2000.0,PASS,validation/alm/benchmarks.py#convergence_observations,F,NA
-F05,31,Standard error of the paired change,EUR,0.11498548703110019,0.11498548703110019,0.0,0.0,0.0,1e-09,PASS,validation/alm/benchmarks.py#convergence_observations,F,NA
-F06,31,Paired mean against independent scrambles,EUR,-396.91042273616404,-396.974843010772,-0.06442027460798272,0.06442027460798272,0.00016230431582998372,20.0,PASS,validation/alm/benchmarks.py#convergence_observations,F,NA
-F07,31,3M miss_pct at 512 versus 4096 paths,percent,38.037109375,36.71875,-1.318359375,1.318359375,0.03465982028241335,2,PASS,validation/alm/benchmarks.py#convergence_observations,F,NA
-F08,31,3M loss_if_miss at 512 versus 4096 paths,EUR,10552.35397840737,10906.969071880369,354.61509347299943,354.61509347299943,0.03360530685367705,500,PASS,validation/alm/benchmarks.py#convergence_observations,F,NA
-F09,31,6M miss_pct at 512 versus 4096 paths,percent,27.0263671875,26.7578125,-0.2685546875,0.2685546875,0.00993676603432701,2,PASS,validation/alm/benchmarks.py#convergence_observations,F,NA
-F10,31,6M loss_if_miss at 512 versus 4096 paths,EUR,3721.198151517649,3751.0354951176696,29.83734360002063,29.83734360002063,0.008018208755653554,500,PASS,validation/alm/benchmarks.py#convergence_observations,F,NA
-G01,30,Accept extra 0 bp on main run,flag,1,1,0,0,0.0,0,PASS,validation/alm/benchmarks.py#study_cases,G,NA
-G02,30,Accept extra 1 bp on main run,flag,1,1,0,0,0.0,0,PASS,validation/alm/benchmarks.py#study_cases,G,NA
-G03,30,Accept extra 2 bp on main run,flag,0,0,0,0,NA,0,PASS,validation/alm/benchmarks.py#study_cases,G,NA
-G04,30,Accept extra 10 bp on main run,flag,0,0,0,0,NA,0,PASS,validation/alm/benchmarks.py#study_cases,G,NA
-G05,30,3M joint stress misses limit,flag,1,1,0,0,0.0,0,PASS,validation/alm/benchmarks.py#study_cases,G,NA
-G06,30,6M joint stress misses limit,flag,1,1,0,0,0.0,0,PASS,validation/alm/benchmarks.py#study_cases,G,NA
-G07,30,Repeat breaches at original quote,count,0,0,0,0,NA,0,PASS,validation/alm/benchmarks.py#study_cases,G,NA
-G08,30,One bp quote breaches on at least one repeat,flag,1,1,0,0,0.0,0,PASS,validation/alm/benchmarks.py#study_cases,G,NA
+D01,28,benchmark shift +10 bp,EUR,-8479.885393920995,-8479.885394876925,-9.559298632666469e-07,9.559298632666469e-07,1.1272910173431444e-10,0.0001,PASS,validation/alm/benchmarks.py#study_cases,D,NA
+D02,28,liquidity shift +1 bp,EUR,116.26980517612539,116.26980516903701,-7.0883743319427595e-09,7.0883743319427595e-09,6.096487666084326e-11,0.0001,PASS,validation/alm/benchmarks.py#study_cases,D,NA
+D03,28,rate volatility +10 bp,EUR,-26.96505483618239,-26.965054030671638,8.055107514337578e-07,8.055107514337578e-07,2.98723943387982e-08,0.0001,PASS,validation/alm/benchmarks.py#study_cases,D,NA
+D04,28,mean reversion +1 pp,EUR,-6.655427641817369,-6.655425266379767,2.3754376012874445e-06,2.3754376012874445e-06,3.569173506390634e-07,0.0001,PASS,validation/alm/benchmarks.py#study_cases,D,NA
+D05,28,monthly volume +€10k,EUR,1032.4386219872395,1032.4386219795701,-7.669314072700217e-09,7.669314072700217e-09,7.428348677946889e-12,0.0001,PASS,validation/alm/benchmarks.py#study_cases,D,NA
+D06,28,volume growth +1 pp,EUR,91.20864124270157,91.20864131747403,7.477245844711433e-08,7.477245844711433e-08,8.197957718517987e-10,0.0001,PASS,validation/alm/benchmarks.py#study_cases,D,NA
+D07,28,volume volatility +1 pp,EUR,5.4362342052627355,5.436234226103479,2.084074335328978e-08,2.084074335328978e-08,3.833672826883392e-09,0.0001,PASS,validation/alm/benchmarks.py#study_cases,D,NA
+D08,28,funding margin +1 bp,EUR,-1290.1227687339997,-1290.122768734773,-7.732978701824322e-10,7.732978701824322e-10,5.993986688113962e-13,0.0001,PASS,validation/alm/benchmarks.py#study_cases,D,NA
+D09,28,mortgage margins +1 bp,EUR,136.2714352544572,136.27143525541604,9.588347893441096e-10,9.588347893441096e-10,7.036212596966449e-12,0.0001,PASS,validation/alm/benchmarks.py#study_cases,D,NA
+D10,28,floating margin +1 bp,EUR,40.81960844850983,40.81960844805664,-4.531912622951495e-10,4.531912622951495e-10,1.1102293224267657e-11,0.0001,PASS,validation/alm/benchmarks.py#study_cases,D,NA
+D11,28,fixed margin +1 bp,EUR,27.343966387707045,27.343966388409253,7.022080694696342e-10,7.022080694696342e-10,2.5680549029102233e-11,0.0001,PASS,validation/alm/benchmarks.py#study_cases,D,NA
+D12,28,mixed margin +1 bp,EUR,68.1078604196955,68.10786041895012,-7.453735406670603e-10,7.453735406670603e-10,1.0944016389208322e-11,0.0001,PASS,validation/alm/benchmarks.py#study_cases,D,NA
+D13,28,cpr shift +1 pp,EUR,-558.090035992791,-558.0900359453542,4.743674253404606e-08,4.743674253404606e-08,8.499836849740643e-11,0.0001,PASS,validation/alm/benchmarks.py#study_cases,D,NA
+D14,28,cpr q1 +1 pp,EUR,-222.9656324198004,-222.9656323179102,1.018901798488514e-07,1.018901798488514e-07,4.569770629807748e-10,0.0001,PASS,validation/alm/benchmarks.py#study_cases,D,NA
+D15,28,cpr q2 +1 pp,EUR,-181.6710949060507,-181.67109496714312,-6.109240757723455e-08,6.109240757723455e-08,3.362802850328383e-10,0.0001,PASS,validation/alm/benchmarks.py#study_cases,D,NA
+D16,28,cpr q3 +1 pp,EUR,-120.20361624308863,-120.20361619188135,5.120728019392118e-08,5.120728019392118e-08,4.2600448966830023e-10,0.0001,PASS,validation/alm/benchmarks.py#study_cases,D,NA
+D17,28,cpr q4 +1 pp,EUR,-33.24969235109165,-33.24969246841948,-1.1732782922990737e-07,1.1732782922990737e-07,3.5286891677376755e-09,0.0001,PASS,validation/alm/benchmarks.py#study_cases,D,NA
+E01,26,Plan mean_NII,EUR,126504.92879998933,126504.92879998933,0.0,0.0,0.0,1e-08,PASS,validation/alm/benchmarks.py#study_cases,E,NA
+E02,26,Plan p05,EUR,55029.76318669072,55029.76318669072,0.0,0.0,0.0,1e-08,PASS,validation/alm/benchmarks.py#study_cases,E,NA
+E03,26,Plan miss_pct,pp,35.25390625,35.25390625,0.0,0.0,0.0,1e-08,PASS,validation/alm/benchmarks.py#study_cases,E,NA
+E04,26,Plan loss_if_miss,EUR,31112.548962887005,31112.548962887,-7.275957614183426e-12,7.275957614183426e-12,2.3385925797537976e-16,1e-08,PASS,validation/alm/benchmarks.py#study_cases,E,NA
+E05,26,Adverse path identity,path,201,201,0,0,0.0,0,PASS,validation/alm/benchmarks.py#study_cases,E,NA
+E06,26,Mean after liquidity,EUR,91896.75184169188,91896.75184169188,0.0,0.0,0.0,1e-08,PASS,validation/alm/benchmarks.py#study_cases,E,NA
+E07,26,Rates +10 bp mean_NII,EUR,118025.5172298109,118025.51722981091,1.4551915228366852e-11,1.4551915228366852e-11,1.2329465330816892e-16,1e-08,PASS,validation/alm/benchmarks.py#study_cases,E,NA
+E08,26,Rates +10 bp p05,EUR,46555.67565892053,46555.67565892053,0.0,0.0,0.0,1e-08,PASS,validation/alm/benchmarks.py#study_cases,E,NA
+E09,26,Rates +10 bp miss_pct,pp,43.1640625,43.1640625,0.0,0.0,0.0,1e-08,PASS,validation/alm/benchmarks.py#study_cases,E,NA
+E10,26,Rates +10 bp loss_if_miss,EUR,33108.31416340672,33108.314163406714,-7.275957614183426e-12,7.275957614183426e-12,2.197622499977739e-16,1e-08,PASS,validation/alm/benchmarks.py#study_cases,E,NA
+F01,31,Recorded and numeric mean on 128 paths,EUR,126574.78442542386,126574.78442542387,1.4551915228366852e-11,1.4551915228366852e-11,1.1496693669615247e-16,1e-07,PASS,validation/alm/benchmarks.py#convergence_observations,F,NA
+F02,31,0 bp mean_NII at 1024 versus 2048,EUR,126572.0254652012,126504.92879998933,-67.09666521186591,67.09666521186591,0.000530106593184866,500,PASS,validation/alm/benchmarks.py#convergence_observations,F,NA
+F03,31,0 bp p05 at 1024 versus 2048,EUR,57089.535852394554,55029.76318669072,-2059.7726657038365,2059.7726657038365,0.03607968842187463,5000,PASS,validation/alm/benchmarks.py#convergence_observations,F,NA
+F04,31,0 bp miss_pct at 1024 versus 2048,pp,34.326171875,35.25390625,0.927734375,0.927734375,0.02702702702702703,3,PASS,validation/alm/benchmarks.py#convergence_observations,F,NA
+F05,31,10 bp mean_NII at 1024 versus 2048,EUR,118092.43662337908,118025.51722981091,-66.91939356816874,66.91939356816874,0.0005666695978302858,500,PASS,validation/alm/benchmarks.py#convergence_observations,F,NA
+F06,31,10 bp p05 at 1024 versus 2048,EUR,48594.16749938231,46555.67565892053,-2038.4918404617783,2038.4918404617783,0.04194931090213018,5000,PASS,validation/alm/benchmarks.py#convergence_observations,F,NA
+F07,31,10 bp miss_pct at 1024 versus 2048,pp,41.943359375,43.1640625,1.220703125,1.220703125,0.02910360884749709,3,PASS,validation/alm/benchmarks.py#convergence_observations,F,NA
+F08,31,base se,EUR,5.502358717621462,5.502358717621462,0.0,0.0,0.0,1e-08,PASS,validation/alm/benchmarks.py#convergence_observations,F,NA
+F09,31,stress se,EUR,5.481519455057158,5.481519455057158,0.0,0.0,0.0,1e-08,PASS,validation/alm/benchmarks.py#convergence_observations,F,NA
+F10,31,change se,EUR,0.024943371662350396,0.024943371662350396,0.0,0.0,0.0,1e-08,PASS,validation/alm/benchmarks.py#convergence_observations,F,NA
+G01,30,Monthly volume +10k full change vs local,EUR,1032.4386219795701,1029.4085015403252,-3.030120439244911,3.030120439244911,0.0029349158145934515,10.0,PASS,validation/alm/benchmarks.py#study_cases,G,NA
+G02,30,All CPR points +1 pp full change vs local,EUR,-558.0900359453542,-559.0635096355982,-0.9734736902439636,0.9734736902439636,0.001744295055537028,10.0,PASS,validation/alm/benchmarks.py#study_cases,G,NA
+G03,30,Sales volatility +1 pp full change vs local,EUR,5.436234226103479,0.8477919344586553,-4.5884422916448235,4.5884422916448235,0.8440479384814282,10.0,PASS,validation/alm/benchmarks.py#study_cases,G,NA
+G04,30,Rate volatility +10 bp full change vs local,EUR,-26.965054030671638,-30.49835950488341,-3.5333054742117724,3.5333054742117724,0.13103276077966627,10.0,PASS,validation/alm/benchmarks.py#study_cases,G,NA
+G05,30,Euribor curve +10 bp full change vs local,EUR,-8479.885394876925,-8479.411570178418,0.4738246985070873,0.4738246985070873,5.5876309223865906e-05,10.0,PASS,validation/alm/benchmarks.py#study_cases,G,NA
+G06,30,Paired declines in P05,pairs,4,4,0,0,0.0,0,PASS,validation/alm/benchmarks.py#study_cases,G,NA
+G07,30,0 bp floor classification,flag,1,1,0,0,0.0,0,PASS,validation/alm/benchmarks.py#study_cases,G,NA
+G08,30,10 bp floor classification,flag,0,0,0,0,NA,0,PASS,validation/alm/benchmarks.py#study_cases,G,NA
+G09,30,0 bp worst independent mean shift,EUR,0,17.189449313562363,17.189449313562363,17.189449313562363,NA,1000,PASS,validation/alm/benchmarks.py#study_cases,G,NA
+G10,30,10 bp worst independent mean shift,EUR,0,17.123835368460277,17.123835368460277,17.123835368460277,NA,1000,PASS,validation/alm/benchmarks.py#study_cases,G,NA
 H01,33,Prohibited framework references in ALM,files,0,0,0,0,NA,0,PASS,validation/alm/run.py#architecture_cases,H,NA
 H02,33,Reverse references in shared Rust modules,files,0,0,0,0,NA,0,PASS,validation/alm/run.py#architecture_cases,H,NA
 H03,33,Inconsistent reporting column assignments,count,0,0,0,0,NA,0,PASS,validation/alm/run.py#architecture_cases,H,NA
 H04,33,Implementations in ALM module indexes,files,0,0,0,0,NA,0,PASS,validation/alm/run.py#architecture_cases,H,NA
-H05,33,Public consumer replays,count,18,18,0,0,0.0,0,PASS,validation/alm/run.py#architecture_cases,H,NA
+H05,33,Public consumer replays,count,25,25,0,0,0.0,0,PASS,validation/alm/run.py#architecture_cases,H,NA
 H06,33,Notebook and script reporting parity,flag,1,1,0,0,0.0,0,PASS,validation/alm/run.py#architecture_cases,H,NA
+H07,33,Binding pricing imports of ALM,files,0,0,0,0,NA,0,PASS,validation/alm/run.py#architecture_cases,H,NA
+H08,33,Script and notebook source parity,flag,1,1,0,0,0.0,0,PASS,validation/alm/run.py#architecture_cases,H,NA
 I01,25,Deterministic refinancing of the gap,EUR,13972.558476372184,13972.558476372204,2.000888343900442e-11,2.000888343900442e-11,1.4320128609831734e-15,1e-07,PASS,validation/alm/benchmarks.py#reset_observations,I,PASS
 I02,25,Ninety percent interval at zero volatility,EUR,0,0.0,0.0,0.0,NA,1e-07,PASS,validation/alm/benchmarks.py#reset_observations,I,PASS
-I03,25,Exact Gaussian case mean,EUR,13971.63821179834,13971.638170038268,-4.176007132628001e-05,4.176007132628001e-05,2.9889173118593745e-09,0.02,PASS,validation/alm/benchmarks.py#reset_observations,I,PASS
-I04,25,Exact Gaussian case fifth percentile,EUR,13356.519814257064,13356.15451525184,-0.36529900522509706,0.36529900522509706,2.7349864358765693e-05,2,PASS,validation/alm/benchmarks.py#reset_observations,I,FAIL
+I03,25,Exact Gaussian case mean,EUR,13971.63821179834,13971.638170038266,-4.1760073145269416e-05,4.1760073145269416e-05,2.9889174420509367e-09,0.02,PASS,validation/alm/benchmarks.py#reset_observations,I,PASS
+I04,25,Exact Gaussian case fifth percentile,EUR,13356.519814257064,13356.154515251837,-0.36529900522691605,0.36529900522691605,2.7349864358901882e-05,2,PASS,validation/alm/benchmarks.py#reset_observations,I,FAIL
 I05,25,One-step Euler mean,EUR,13971.650104374974,13971.65006353461,-4.084036481799558e-05,4.084036481799558e-05,2.9230881472766872e-09,0.02,PASS,validation/alm/benchmarks.py#reset_observations,I,PASS
 I06,25,One-step Euler fifth percentile,EUR,13363.347191437046,13362.98594550528,-0.3612459317664616,0.3612459317664616,2.7032593450684303e-05,2,PASS,validation/alm/benchmarks.py#reset_observations,I,FAIL
-I07,25,Continuous-time fifth percentile,EUR,13361.087232126487,13363.49652837037,2.409296243882636,2.409296243882636,0.00018032187067004008,5,PASS,validation/alm/benchmarks.py#reset_observations,I,FAIL
+I07,25,Continuous-time fifth percentile,EUR,13361.087232126487,13363.496528370368,2.409296243880817,2.409296243880817,0.00018032187066990396,5,PASS,validation/alm/benchmarks.py#reset_observations,I,FAIL
+J01,33,fixed lending eur,EUR,150000,150000.0,0.0,0.0,0.0,1e-08,PASS,validation/alm/benchmarks.py#registration_cases,J,PASS
+J02,33,gap limited lending eur,EUR,150000,150000.0,0.0,0.0,0.0,1e-08,PASS,validation/alm/benchmarks.py#registration_cases,J,FAIL
+J03,33,gap limited borrowing eur,EUR,150000,150000.0,0.0,0.0,0.0,1e-08,PASS,validation/alm/benchmarks.py#registration_cases,J,FAIL
+J04,33,gap limited seven day nii eur,EUR,48.62116947626644,48.62116947626648,4.263256414560601e-14,4.263256414560601e-14,8.768313186381981e-16,1e-08,PASS,validation/alm/benchmarks.py#registration_cases,J,FAIL
+K01,26,Terminal path vs annual sum,EUR,0,5.820766091346741e-11,5.820766091346741e-11,5.820766091346741e-11,NA,1e-07,PASS,validation/alm/benchmarks.py#reporting_cases,K,NA
+K02,26,"Interim percentiles, means and selected path",EUR,0,1.4551915228366852e-11,1.4551915228366852e-11,1.4551915228366852e-11,NA,1e-07,PASS,validation/alm/benchmarks.py#reporting_cases,K,NA
+K03,26,NII and after-LP on each path,EUR,0,7.275957614183426e-11,7.275957614183426e-11,7.275957614183426e-11,NA,1e-07,PASS,validation/alm/benchmarks.py#reporting_cases,K,NA
+K04,26,Waterfall components and signs,EUR,0,0.0,0.0,0.0,NA,1e-07,PASS,validation/alm/benchmarks.py#reporting_cases,K,NA
+K05,26,Roll-forward and borrowing residual across paths,EUR,0,2.176966518163681e-08,2.176966518163681e-08,2.176966518163681e-08,NA,1e-07,PASS,validation/alm/benchmarks.py#reporting_cases,K,NA
+K06,26,Prepayment on the post-payment balance,EUR,0,4.3655745685100555e-11,4.3655745685100555e-11,4.3655745685100555e-11,NA,1e-07,PASS,validation/alm/benchmarks.py#reporting_cases,K,NA
+K07,26,Lognormal expectation by month,EUR,0,0.0,0.0,0.0,NA,1e-07,PASS,validation/alm/benchmarks.py#reporting_cases,K,NA
+K08,26,Worst issue-level allocation error,fraction,0,1.1102230246251565e-16,1.1102230246251565e-16,1.1102230246251565e-16,NA,1e-12,PASS,validation/alm/benchmarks.py#reporting_cases,K,NA
+K09,26,repricing across five dates and nine buckets,EUR,0,3.725290298461914e-09,3.725290298461914e-09,3.725290298461914e-09,NA,1e-06,PASS,validation/alm/benchmarks.py#reporting_cases,K,NA
+K10,26,funding across five dates and nine buckets,EUR,0,1.862645149230957e-09,1.862645149230957e-09,1.862645149230957e-09,NA,1e-06,PASS,validation/alm/benchmarks.py#reporting_cases,K,NA
+K11,26,Bucket sum vs signed closing stock by path,EUR,0,1.4901161193847656e-08,1.4901161193847656e-08,1.4901161193847656e-08,NA,1e-06,PASS,validation/alm/benchmarks.py#reporting_cases,K,NA
+K12,26,client annual rates by vintage,rate,0,0.0,0.0,0.0,NA,1e-11,PASS,validation/alm/benchmarks.py#reporting_cases,K,NA
+K13,26,funding annual rates by vintage,rate,0,3.469446951953614e-18,3.469446951953614e-18,3.469446951953614e-18,NA,1e-11,PASS,validation/alm/benchmarks.py#reporting_cases,K,NA
+K14,26,lp annual rates by vintage,rate,0,0.0,0.0,0.0,NA,1e-11,PASS,validation/alm/benchmarks.py#reporting_cases,K,NA
+K15,26,All quotes vs benchmark plus LP and margin,rate,0,6.938893903907228e-18,6.938893903907228e-18,6.938893903907228e-18,NA,1e-12,PASS,validation/alm/benchmarks.py#reporting_cases,K,NA
+K16,26,Mixed loan conversions after opening,loans,14,14,0,0,0.0,0,PASS,validation/alm/benchmarks.py#reporting_cases,K,NA
+K17,26,"Run-off, additional NII and liquidity expense",EUR,0,1.4551915228366852e-11,1.4551915228366852e-11,1.4551915228366852e-11,NA,1e-07,PASS,validation/alm/benchmarks.py#reporting_cases,K,NA
+K18,26,Opening bullet rate and liquidity charge,rate,0,4.3389770942869887e-16,4.3389770942869887e-16,4.3389770942869887e-16,NA,1e-11,PASS,validation/alm/benchmarks.py#reporting_cases,K,NA
+K19,26,Rebuild 100 French balances,EUR,0,1.9063008949160576e-09,1.9063008949160576e-09,1.9063008949160576e-09,NA,1e-07,PASS,validation/alm/benchmarks.py#reporting_cases,K,NA
+K20,26,First-month mortgage interest,EUR,32067.420383984077,32067.420383984077,0.0,0.0,0.0,1e-07,PASS,validation/alm/benchmarks.py#reporting_cases,K,NA
+K21,26,Opening repricing from contracts,EUR,0,5.587935447692871e-09,5.587935447692871e-09,5.587935447692871e-09,NA,1e-06,PASS,validation/alm/benchmarks.py#reporting_cases,K,NA
+K22,26,Opening funding from contracts,EUR,0,7.450580596923828e-09,7.450580596923828e-09,7.450580596923828e-09,NA,1e-06,PASS,validation/alm/benchmarks.py#reporting_cases,K,NA
+L01,33,Base plan rounding,EUR or pp,0,0.00390625,0.00390625,0.00390625,NA,0.005,PASS,validation/alm/benchmarks.py#language_cases,L,NA
+L02,33,Monthly volume +10k rounding,EUR or pp,0,0.003803210740443319,0.003803210740443319,0.003803210740443319,NA,0.005,PASS,validation/alm/benchmarks.py#language_cases,L,NA
+L03,33,All CPR points +1 pp rounding,EUR or pp,0,0.004709646265837364,0.004709646265837364,0.004709646265837364,NA,0.005,PASS,validation/alm/benchmarks.py#language_cases,L,NA
+L04,33,Sales volatility +1 pp rounding,EUR or pp,0,0.00390625,0.00390625,0.00390625,NA,0.005,PASS,validation/alm/benchmarks.py#language_cases,L,NA
+L05,33,Rate volatility +10 bp rounding,EUR or pp,0,0.004903140899841674,0.004903140899841674,0.004903140899841674,NA,0.005,PASS,validation/alm/benchmarks.py#language_cases,L,NA
+L06,33,Euribor curve +10 bp rounding,EUR or pp,0,0.00434107946784934,0.00434107946784934,0.00434107946784934,NA,0.005,PASS,validation/alm/benchmarks.py#language_cases,L,NA
+L07,33,"Run-off, additional NII and conditional loss",EUR,0,0.002146031489246525,0.002146031489246525,0.002146031489246525,NA,0.005,PASS,validation/alm/benchmarks.py#language_cases,L,NA
+L08,33,Selected scenario rates and LP,half ticks,0,0.8890207951779416,0.8890207951779416,0.8890207951779416,NA,1,PASS,validation/alm/benchmarks.py#language_cases,L,NA
+L09,33,Selected path repricing map,EUR,0,472.05298476386815,472.05298476386815,472.05298476386815,NA,500,PASS,validation/alm/benchmarks.py#language_cases,L,NA
+L10,33,Selected path funding map,EUR,0,499.505507000722,499.505507000722,499.505507000722,NA,500,PASS,validation/alm/benchmarks.py#language_cases,L,NA

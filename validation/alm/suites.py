@@ -10,6 +10,10 @@ import zipfile
 from pathlib import Path
 
 
+TEST_COUNTS = {"R": 74, "P": 76, "Y": 6}
+PUBLIC_MODULES = {"alm/portfolio": 17, "alm/simulation": 5, "simulations/marketmodel": 3}
+
+
 def command(folder, *arguments):
     process = subprocess.run(arguments, cwd=folder, text=True, stdout=subprocess.PIPE,
                              stderr=subprocess.STDOUT, check=False)
@@ -20,7 +24,7 @@ def command(folder, *arguments):
 
 def build_wheel(bindings, destination):
     """Use a fresh import directory. An installed wheel can have the same version number."""
-    command(bindings, "maturin", "build", "--locked", "--profile", "dev", "-i", sys.executable,
+    command(bindings, "maturin", "build", "--locked", "--release", "-i", sys.executable,
             "--out", str(destination))
     wheel, = destination.glob("*.whl")
     package = destination / "site"
@@ -60,7 +64,7 @@ def passed_tests(output, expected):
     return sorted(names)
 
 
-def public_consumer(engine, work):
+def public_consumer(engine, work, destination):
     """Compile the real policy and market test bodies as downstream crates.
 
     Only paths referring to the original crate are qualified differently.
@@ -77,7 +81,7 @@ def public_consumer(engine, work):
     library, = [path for path in libraries if path.name == "libquantsupport.rlib"]
     search = sorted({f"-Ldependency={path.parent}" for path in libraries})
     names = []
-    for module, count in [("alm/portfolio", 15), ("simulations/marketmodel", 3)]:
+    for module, count in PUBLIC_MODULES.items():
         source = (engine / f"src/{module}.rs").read_text()
         marker = "#[cfg(test)]\nmod tests"
         assert source.count(marker) == 1
@@ -90,33 +94,42 @@ def public_consumer(engine, work):
                 f"quantsupport={library}", *search, "-o", str(binary))
         tests = passed_tests(command(work, str(binary)), count)
         names.extend(module.replace("/", "::") + "::" + name for name in tests)
+    diagnostic = Path(__file__).with_name("registration_order.rs").resolve()
+    binary = work / "registration_order"
+    command(work, "rustc", "--edition=2021", str(diagnostic), "--extern",
+            f"quantsupport={library}", *search, "-o", str(binary))
+    (destination / "registration-order.csv").write_text(command(work, str(binary)))
     return sorted(names)
 
 
-def execute_suites(engine, bindings, versions, work):
+def execute_suites(engine, bindings, versions, work, destination):
     """Reject missing, duplicate, skipped and failed tests in the pinned inventories."""
     native = command(engine, "cargo", "test", "--locked", "-p", "quantsupport", "--lib",
-                     "--", "alm::", "simulations::marketmodel::tests::")
-    example = command(engine, "cargo", "test", "--locked", "-p", "alm")
+                     "--", "alm::", "pricers::ftp::pricing::tests::", "simulations::marketmodel::tests::",
+                     "simulations::projectionschedule::tests::", "simulations::ratemarket::tests::")
+    adapter = command(bindings, "cargo", "test", "--locked", "--lib", "--", "alm::")
+    annual = command(engine, "cargo", "run", "--release", "--locked", "--quiet", "-p", "alm")
+    (destination / "rust-study.txt").write_text(annual)
     python = command(bindings, sys.executable, "-m", "unittest", "discover", "-s", "tests",
                      "-p", "test_alm*.py", "-v")
-    py_names = sorted(re.findall(r"^test_\w+ \((test_alm\S+)\) \.\.\. ok$", python, re.M))
-    assert len(set(py_names)) == len(py_names) == 66 and "\nOK\n" in python, python[-1000:]
-    assert "Ran 66 tests" in python and "skipped" not in python, python[-1000:]
-    matched = public_consumer(engine, work)
-    core_names = passed_tests(native, 46)
+    # Unittest emits the first docstring line between the qualified name and status.
+    py_names = sorted(re.findall(r"^test_\w+ \((test_alm\S+)\)(?:\n[^\n]*)? \.\.\. ok$", python, re.M))
+    assert len(set(py_names)) == len(py_names) == TEST_COUNTS["P"], python[-1000:]
+    assert f"Ran {TEST_COUNTS['P']} tests" in python and "\nOK\n" in python, python[-1000:]
+    matched = public_consumer(engine, work, destination)
+    core_names = passed_tests(native, TEST_COUNTS["R"])
     assert set(matched).issubset(core_names)
     table = []
     for prefix, suite, names, folder, repo in [
         ("R", "Rust", core_names, "src", engine),
-        ("X", "Example", passed_tests(example, 5), "examples/alm/src", engine),
         ("P", "Python", py_names, "tests", bindings),
+        ("Y", "Binding", passed_tests(adapter, TEST_COUNTS["Y"]), "src/alm", bindings),
     ]:
-        revision = versions["python" if prefix == "P" else "rust"]
+        revision = versions["python" if repo == bindings else "rust"]
         for number, name in enumerate(names, 1):
             area = folder
             if prefix == "R":
-                area += "/alm" if name.startswith("alm::") else "/simulations"
+                area += "/" + name.split("::", 1)[0]
             file, line = source_location(repo, area, name, prefix == "P")
             table.append({
                 "id": f"{prefix}{number:02}", "suite": suite, "test": name, "status": "PASS",
@@ -140,7 +153,9 @@ def column_mismatches(measures, columns):
 
 
 def inspect_layers(engine, bindings):
-    """A lexical change detector paired with executable tests, not a proof of independence."""
+    """Pair dependency scans with the column names from the installed extension."""
+    from alm_fixtures import lending_plan, market
+
     core = engine / "src"
     alm = {file.relative_to(engine).as_posix(): production_prefix(file)
            for file in sorted((core / "alm").rglob("*.rs"))}
@@ -155,15 +170,27 @@ def inspect_layers(engine, bindings):
     )
     backwards = re.compile(r"\balm\s*(?:::|;|,|\})|\b(?:ALMSimulation|PortfolioRules|EarningsCube|ALMMeasure)\b")
     imports = sorted({root for text in alm.values() for root in re.findall(r"^\s*use (\w+)::", text, re.M)})
-    native = alm["src/alm/reporting/earningscube.rs"].split("pub enum ALMMeasure {")[1].split("}")[0]
-    measures = re.findall(r"^\s*(\w+),", native, re.M)
+    native = alm["src/alm/reporting/earningscube.rs"].split("monetary_measures! {")[1].split("}")[0]
+    declaration = re.findall(r'^\s*(\w+)\s*=>\s*"(\w+)",', native, re.M)
+    measures = [variant for variant, _ in declaration]
     adapter = production_prefix(bindings / "src/alm/reporting/earningscube.rs")
-    columns = re.findall(r'\("(\w+)", ALMMeasure::(\w+)\)', adapter)
-    assert len(measures) == 19 and len(columns) == 19
+    assert "ALMMeasure::COLUMNS" in adapter
+    with market():
+        exported = list(lending_plan().simulate(paths=1).earnings.to_frame().columns)
+    assert exported[:3] == ["scenario", "date", "portfolio"]
+    assert exported[-2:] == ["nii", "after_liquidity_and_hedges"]
+    native_names = {name: variant for variant, name in declaration}
+    columns = [[name, native_names.get(name, "MISSING")] for name in exported[3:-2]]
+    assert len(measures) == len(native_names) == len(columns) == 19
+    pricing = {file.relative_to(bindings).as_posix(): production_prefix(file)
+               for file in sorted((bindings / "src/pricing").rglob("*.rs"))}
+    adapter_backwards = re.compile(r"\balm\s*(?:::|;|,|\})|\bPortfolioInputs\b")
     return {
         "alm_files": len(alm), "shared_files": len(shared), "import_roots": imports,
         "framework_references": [file for file, text in alm.items() if blocked.search(text)],
         "reverse_references": [file for file, text in shared.items() if backwards.search(text)],
+        "pricing_files": len(pricing),
+        "pricing_to_alm": [file for file, text in pricing.items() if adapter_backwards.search(text)],
         "measure_order": measures, "data_frame_columns": columns,
         "module_implementations": [
             file for file, text in alm.items() if file.endswith("mod.rs") and re.search(r"\b(?:impl|fn)\b", text)

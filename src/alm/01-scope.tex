@@ -11,12 +11,12 @@
 \titlespacing*{\section}{0pt}{11pt}{4pt}
 \titleformat{\subsection}{\normalfont\large\bfseries}{\thesubsection}{.7em}{}
 \titlespacing*{\subsection}{0pt}{10pt}{3pt}
-\fancyfoot[L]{\small\itshape Draft for independent validation\quad\textnormal{\textbar}\quad Version 0.1}
+\fancyfoot[L]{\small\itshape Draft for independent validation\quad\textnormal{\textbar}\quad Version 0.2}
 \fancyfoot[R]{\small\thepage\enspace/\enspace\pageref*{last}}
 \newcommand{\sheet}[2]{\clearpage\noindent\toplabel{#1}\hfill{\small\itshape #2}\par\vspace{1pt}}
 \newcommand{\note}[1]{\par\medskip\hrule height .35pt\vspace{4pt}{\small #1\par}}
 \newcommand{\lead}[1]{\par\smallskip\textbf{#1}\enspace}
-\newcommand{\jump}[1]{\hyperref[sec:#1]{\S\hspace{1pt}#1}}
+\newcommand{\jump}[1]{\hyperref[sec:#1]{\mbox{\S\,#1}}}
 \newcommand{\EE}{\mathbb E}
 \newcommand{\NII}{\mathrm{NII}}
 \newenvironment{tbl}[1]{\par\begingroup\small\renewcommand{\arraystretch}{1.22}\setlength{\tabcolsep}{4pt}\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}#1@{}}\toprule}{\bottomrule\end{tabular*}\par\endgroup}
@@ -32,19 +32,21 @@
 \end{center}
 \Sec{1}
 \begin{tbl}{P{31mm}P{119mm}}
-Decision & How much should treasury pay to defer an April refinancing until July?\\
-Scope & Single-currency banking book, January to July 2026. Synthetic data, development tests and software architecture review.\\
+Decision & Can the mortgage plan withstand higher rates on short-term debt?\\
+Scope & Single-currency banking book, 15 January 2026 to 15 January 2027. Synthetic data, development tests and software architecture review.\\
 Rust engine & \href{https://github.com/jmelo11/quantsupport/tree/@rust@}{\texttt{@rust@}}\\
 Python bindings & \href{https://github.com/jmelo11/quantsupport-python/tree/@python@}{\texttt{@python@}}\\
 Accountability & QuantSupport development evidence. Institutional model owner, independent validation and approval for use remain pending.\\
 \end{tbl}
 
 \Sec{2}
-A bank funds EUR~12 million of fixed-rate loans with EUR~5 million of savings and EUR~7 million of wholesale debt. New deposits reprice faster than the loans. A rise in April rates can erode six-month net interest income (NII) even when lending grows.
+A bank funds EUR~12 million of mortgages with three-month wholesale loans. Some borrowers pay a fixed rate for years. Others reset annually to Euribor 12M. Treasury refinances sooner than most borrowers reprice. A rise in rates can therefore reduce net interest income (NII) even as lending grows.
 
-\lead{Decision in this example.} Seek the six-month quote at the transfer rate, conditional on July refinancing capacity. Against three-month borrowing, it raises fifth-percentile NII by EUR~13\,961 and lowers the share of paths below budget from 36.72\% to 26.76\%. Expected earnings after liquidity fall by EUR~424. Even one extra basis point breaches the miss limit on two repeats. Both tenors fail a combined rate and deposit shock.
+\lead{Decision in this example.} Seek quotes to extend part of the one-to-three-month refinancing gap before committing to the sales target. On 1\,024 paths, new lending contributes EUR~27\,611 to NII. A 10 basis point rise in the opening Euribor curve moves fifth-percentile NII from EUR~55\,030 to EUR~46\,556, below an illustrative EUR~50\,000 floor. The share of paths below the EUR~110\,000 budget rises from 35.25\% to 43.16\%.
 
-\lead{Evidence.} All 117 named local tests and 77 final comparisons pass. Three regressions required code changes. A separate one-reset benchmark needed more paths to meet the original tail tolerances. The failures remain in the record. The simulation weights are illustrative. No institution has established their predictive accuracy.
+\lead{How firm is the signal?} All four fresh pairs of simulations show a fall in the fifth percentile. Only two show a breach. The bank can identify the refinancing risk now. A decision tied to the exact floor needs a larger sample and a choice of forecasting measure (\jump{31}).
+
+\lead{Evidence.} All 156 named tests and 126 final comparisons passed locally. The checks include both opening risk maps and separate repricings of 17 sensitivity directions. Earlier exceptions include a customer registration defect and insufficient tail precision on a one-reset benchmark. Predictive accuracy remains untested.
 
 \begin{tbl}{lrlr}
 \textbf{Review guide} & \textbf{Page} & \textbf{Decisions and controls} & \textbf{Page} \\
@@ -57,24 +59,24 @@ IV\quad Architecture and example & \pageref{sec:18} & Evidence and reproduction 
 
 \sheet{I\quad Purpose and selection}{The treasury decision}
 \Sec{3}
-The asset and liability committee (ALCO) is considering a term extension on debt that funds an existing loan book. Compare the same customers, initial market and rate shocks. Change only the wholesale deposit tenor or spread. Ask which strategy protects the income budget, who absorbs the cost and when cash will next be needed.
+The asset and liability committee (ALCO) is assessing the mortgage sales plan. Measure how much new production earns, how much additional borrowing it requires and when the interest rates on the two sides can change. Compare annual income with the budget and the lower tail with a minimum acceptable outcome.
 
 \begin{tbl}{P{36mm}P{113mm}}
 \textbf{User} & \textbf{Action informed by the projection}\\
 \midrule
-Treasury & Obtain firm quotes and verify that committed facilities cover the new maturity concentration, including debt raised during the horizon.\\
-Balance sheet risk & Identify the scenario nearest the downside limit. Reconcile its shortfall to lending, savings and refinancing by date.\\
-Commercial desks & Compare repricing new loans with retaining deposits. Allow for the different amounts and lengths of time each change affects.\\
+Treasury & Seek firm funding quotes where contractual repayments concentrate. Check the effect of rolling existing and incremental debt.\\
+Balance sheet risk & Identify the scenario at the downside threshold. Trace its repricing exposure and financing costs through time.\\
+Commercial desks & Compare the coupon offered today with the yield on outstanding mortgages. Check the margin needed to cover the cost of new funding.\\
 Finance & Bridge the chosen NII definition to the ledger. Explain liquidity charges, internal transfers and swap accrual separately.\\
 \end{tbl}
 
 \Sec{4}
-Opening contracts are signed loans and term deposits. A loan may start in the future at a rate already agreed. A production target instead becomes an executed contract only on delivery. A renewal is new business priced at the maturity date. Contractual coupon resets are another source of rate exposure.
+The opening portfolio contains 100 signed mortgages. Every monthly volume draw creates three receiving loans in the same portfolio. Treasury funds any shortage through ordinary paying loans. A positive interest receipt benefits the bank. Asset origination consumes cash and new borrowing supplies it.
 
-The engine also handles sight accounts, overdrafts, eligible reserves and fixed versus floating swap hedges through separate cash-flow rules. The worked bank uses term positions only. Tests cover selected mechanics of the wider set. A positive interest receipt benefits the bank. Asset principal draws cash and a deposit raises it.
+The engine also handles signed commitments, term deposit renewals, sight accounts, overdrafts, eligible reserves and swap hedges. Separate fixtures exercise selected mechanics. None of those products enters the mortgage study. Its NII excludes credit losses, fees, capital and operating expenses.
 
 \Sec{5}
-A repricing ladder identifies the April gap. It cannot alone determine how much debt is replaced after prepayments and deposit renewals or which customer coupon the bank locks in. Dated projection preserves those interactions and the identity of the adverse path. A hand ledger and a closed-form reset distribution provide independent controls.
+A repricing ladder identifies when rates can change. The contractual principal ladder identifies when cash falls due. Neither alone can predict the funding needed after prepayments and new business. A dated projection retains those interactions and the identity of each path.
 
 A one-factor linear Gaussian Markov (LGM) rate model keeps the experiment inspectable and permits negative rates. Its single driver restricts relative moves across maturities. A conditional-curve interface permits a level and slope challenger without changing treasury rules. A new measure, volatility calibration or behavioural model needs its own assessment.
 

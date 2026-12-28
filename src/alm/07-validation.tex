@@ -9,7 +9,7 @@ For reference $r$ and observation $x$ use $e=x-r$. Pass when $|e|$ is no greater
 \midrule
 $10^{-7}$ EUR, $10^{-12}$ probability or percentage & Allows floating-point cancellation in deterministic sums. A lost cent or one misclassified main path would exceed these limits by several orders of magnitude.\\
 $10^{-11}$ rate or share & Leaves room for the iterative solution while detecting small errors in principal or annualization.\\
-EUR~0.01 per risk shock & Requires the two derivative calculations to agree within one reporting cent after scaling.\\
+EUR~0.0001 per local shock & Requires AD and central differences on common paths to agree within one hundredth of a cent after scaling.\\
 Simulation comparisons & Larger, explicitly economic bounds apply to sampling and discretization in \jump{25} and \jump{31}. They require institutional review.\\
 \end{tbl}
 
@@ -24,7 +24,7 @@ Simulation comparisons & Larger, explicitly economic bounds apply to sampling an
 \Sec{24}
 \lead{B\quad Is the bank exposed in the expected direction?} Take a EUR~1 million bullet asset earning 5\%, EUR~700\,000 of fixed savings costing 2\% and no new customer trades. Both survive July. The executed asset size takes precedence over the maker's default. Register treasury first to test that it still borrows last. Its initial gap is EUR~300\,000 (B01).
 
-A deterministic callback supplies simple discount factors $1/(1+r\tau)$ for each required tenor $\tau$. The benchmark starts at 2\% and resets to $-1\%$, 2.5\% or 6.5\% in April. Give the three paths weights 20\%, 50\% and 30\% respectively. Use a constant 0.5\% simple LP and a 10 bp borrowing margin.
+A deterministic callback supplies simple discount factors $1/(1+r\tau)$ for each required tenor $\tau$. The benchmark starts at 2\% and resets to $-1\%$, 2.5\% or 6.5\% in April. The caller assigns weights 20\%, 50\% and 30\% by original scenario ID. Use a constant 0.5\% simple LP and a 10 bp borrowing margin.
 
 \Results{B01 B06 B07 B08 B09 B11}
 

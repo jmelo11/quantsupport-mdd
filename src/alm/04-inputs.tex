@@ -1,24 +1,26 @@
-\sheet{III\quad Inputs}{Reconstructing the experiment}
+\sheet{III\quad Inputs}{Reconstructing the mortgage projection}
 \Sec{13}
-The \Source{python}{examples/alm/data/curves.csv}{1}{curve snapshot} contains synthetic, continuously compounded annual zero rates dated 15 January 2026. The ESTR label denotes the euro short-term rate benchmark. The separate EUR-LP curve represents the cost of term liquidity.
+The \Source{python}{examples/alm/data/market.json}{1}{snapshot} contains two synthetic zero curves dated 15 January 2026. Each uses 13 continuously compounded rates. Selected annual rates appear below. Euribor 12M serves as the common lending and borrowing benchmark. EUR-LP represents the term liquidity premium alone.
 
-\begin{tbl}{lrrrrr}
-\textbf{Tenor} & 0 days & 6 months & 1 year & 2 years & 3 years\\
+\begin{tbl}{lrrrrrrr}
+\textbf{Tenor} & 0 days & 3 months & 1 year & 5 years & 10 years & 25 years & 35 years\\
 \midrule
-Benchmark (\%) & 2.30 & 2.40 & 2.50 & 2.60 & 2.70\\
-Liquidity (\%) & 0.30 & 0.33 & 0.35 & 0.40 & 0.43\\
+Benchmark (\%) & 2.14 & 2.17 & 2.25 & 2.52 & 2.70 & 2.85 & 2.86\\
+Liquidity (\%) & 0.15 & 0.18 & 0.27 & 0.46 & 0.60 & 0.73 & 0.75\\
 \end{tbl}
 
-Use the \Source{python}{examples/alm/data/loans.csv}{1}{seven loan records} and \Source{python}{examples/alm/data/deposits.csv}{1}{two savings records}. Validate identifiers, dates, currency, direction, size, reset status and day counts. Reconcile drawn principal separately from signed commitments. Require coverage to the final template payment, including payments beyond the reporting horizon. Obtain published fixing history for floating positions.
+The \Source{python}{examples/alm/data/mortgages.json}{1}{100 contracts} have remaining terms of one day to 30 years. Rebuild opening principal with the original amortization rate. The snapshot supplies fixings from February 2025 to January 2026. Each observed rate sets twelve coupons. The current published fixing is 2.36\%.
 
 \Sec{14}
-Interpolate the example zero curves linearly with Actual/365 time. Use simple interest on contract accrual fractions. The two quarters contain 90 and 91 days. The January, April and July reports occur on the 15th. Commercial decisions can occur between reports. For other books preserve each contractual calendar, payment adjustment, fixing lag, compounding basis and historical cutoff.
+Interpolate zero rates linearly on Actual/365 time. Use simple ACT/360 interest, unadjusted monthly dates and no fixing lag. Review prepayment on the 15th using Actual/365 after scheduled principal. The opening report and twelve subsequent reports fall on that day. One fixed mortgage matures on 16 January 2026. Include just one day of its interest.
 
 \Sec{15}
-The \Source{python}{examples/alm/stochastic_alm.py}{30}{base assumptions} specify $\lambda=0.03$ per year, $\sigma=0.01$ in annualized absolute rate units, 4\% annual CPR and 80\% retention. New lending is EUR~60\,000 monthly with a $+150$ bp margin. Renewals split 60/40 across 3M and 6M deposits at $-50$ and $-30$ bp relative to FTP. Treasury initially pays the transfer rate.
+Use $\lambda=0.03$, $\sigma=0.01$ and rate seed 73. The \Source{python}{examples/alm/stochastic_alm.py}{175}{sales plan} starts at EUR~240\,000 monthly with 8\% drift, 15\% volatility and seed 41. New mortgages mature in 25 years. Floating, fixed and five-year introductory offers receive 30, 20 and 50\% of each draw with margins of 115, 120 and 110 bp. Treasury pays a 10 bp margin on three-month bullet loans.
+
+The \Source{python}{examples/alm/stochastic_alm.py}{225}{annual CPR} on all surviving mortgages is 3, 4.5, 6 and 8.5\% from January, April, July and October respectively. A change at an interval start first affects the following review.
 
 \Sec{16}
-\textbf{NA for estimation in this run.} The scenario parameters are fixed and the curves are supplied directly. For a live study estimate rate dynamics under the chosen measure, fit runoff by customer cohort with dated exposures, and reconcile wholesale quotes to actual executable terms. Keep a separate out-of-time sample.
+\textbf{NA for estimation here.} This experiment fixes the parameters. A live study needs a choice of measure, fitted rate dynamics, observed borrower behaviour, executable borrowing quotes and a separate evaluation sample.
 
 \Sec{17}
-\textbf{NOT EXECUTED for live calibration.} Required evidence includes residuals by maturity, stability of fitted volatility, CPR by loan age, renewal rates by offered spread and realized funding costs. The independent coupon solution in \jump{27} checks arithmetic only.
+\textbf{NOT EXECUTED for live calibration.} Check curve residuals, volatility stability, realized loan balances, resets, runoff near conversion dates and actual funding costs. The independent coupon solution in \jump{27} checks arithmetic.

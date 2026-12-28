@@ -1,70 +1,75 @@
-\sheet{IV\quad Application}{Reconcile before comparing strategies}
+\sheet{IV\quad Application}{From 100 mortgages to annual earnings}
 \Sec{21}
-\lead{1\quad Load the bank.} Four million at 4.1\%, four million at 4.8\% and four million at 2.4\% give EUR~12 million of drawn bullet loans. The EUR~100\,000 M107 loan is signed at 4.1\% but starts on 15 April. The two savings deposits pay 1.8\% on EUR~3 million and 1.9\% on EUR~2 million until April. Treasury borrows EUR~7 million in January.
+\lead{1\quad Load the book.} The \File{evidence/alm/study/mortgages.csv}{100 contracts} comprise 30 floating mortgages (EUR~3.6 million), 20 fixed (EUR~2.4 million) and 50 mixed (EUR~6 million). The mix describes contractual terms. Sixteen mixed loans already carry Euribor at opening, so 46 loans with EUR~4.855 million outstanding are indexed. Another 14 switch during the year. Opening debt costs 2.424\% including 17.76 bp of LP.
 
-\lead{2\quad Set new business.} The opening indicative two-year loan offer has 24 monthly payments. At that date its benchmark is 2.5306\%, LP is 0.3636\% and lending margin is 1.5000\%, giving a 4.3942\% customer coupon. Requote at each monthly delivery. Six deliveries of EUR~60\,000 and M107 increase gross originations by EUR~460\,000. A delivery on 15 July has no time to earn interest inside the horizon.
+\lead{2\quad Simulate monthly sales.} The bank draws a single gross volume each month, then books the three rate structures in the opening proportions. Mean production is EUR~3\,014\,108. Scheduled principal of EUR~845\,892 and prepayments of EUR~727\,676 take the closing balance to EUR~13\,440\,540. The final issue first earns interest next month.
 
-\lead{3\quad Follow retention.} In April, EUR~4 million renews. EUR~2.4 million matures in July and EUR~1.6 million in October. July renewals total EUR~1.92 million. Including expired contracts a second time would overstate deposits and understate refinancing. Reconcile the principal schedule on every path before trusting the cost comparison.
+\lead{3\quad Isolate the marginal business.} The same contracts and market without sales earn EUR~98\,894 in NII. The plan adds EUR~27\,611 before LP and EUR~23\,862 after the extra liquidity cost. To measure the rate paid on additional debt, divide the difference in funding costs by the difference in principal-days. Balance-weighted annual rates follow. LP is included in the debt rates.
 
-\lead{4\quad Add earnings by scenario.} The 3M plan generates 8\,704 issues and 4\,608 report cells across 512 paths. Require each issue to match its offer and each internal transfer to cancel. The six-month averages below use signed EUR amounts.
-
-\begin{tbl}{lrrrr}
-\textbf{Portfolio} & \textbf{Income} & \textbf{Benchmark cost} & \textbf{NII} & \textbf{After LP}\\
+\begin{tbl}{lrrrrrr}
+&\multicolumn{2}{c}{\textbf{Mortgages, \%}}&\multicolumn{2}{c}{\textbf{Debt, \%}}&\multicolumn{2}{c}{\textbf{LP, bp}}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+\textbf{Month ending} & Existing & New & Existing & New & Existing & New\\
 \midrule
-Lending & 227\,186.46 & 0 & 227\,186.46 & 227\,186.46\\
-Savings & $-46\,717.95$ & 0 & $-46\,717.95$ & $-46\,717.95$\\
-Funding & 0 & 91\,315.61 & $-91\,315.61$ & $-103\,859.32$\\
-\midrule
-Bank & 180\,468.51 & 91\,315.61 & 89\,152.90 & 76\,609.19\\
+Mar 2026 & 3.113 & 4.139 & 2.424 & 2.472 & 17.76 & 20.19\\
+Jul 2026 & 3.167 & 4.168 & 2.582 & 2.602 & 25.61 & 26.73\\
+Jan 2027 & 3.367 & 4.212 & 2.731 & 2.740 & 33.96 & 33.84\\
 \end{tbl}
 
-\lead{Reconciliation.} Lending less savings leaves EUR~180\,468.51. Deduct EUR~91\,315.61 of benchmark funding cost for NII. A further EUR~12\,543.71 of liquidity cost gives the contribution after LP. There are no hedges here. A report that deducts the internal FTP charge again would understate bank earnings.
+The \File{evidence/alm/study/rates.csv}{new offer rate} rises from 4.139\% in February to 4.288\% in January. The first new loans start earning interest in March. At year end, the plan requires EUR~13.441 million in debt against EUR~10.550 million under run-off. The difference of EUR~2.891 million is the additional funding to secure.
 
-\lead{5\quad Investigate the tail.} Rank 26 is path 390. April ESTR is 3.17\% against 2.37\% on average. Treasury refinances EUR~8\,034\,476 at 3.62\%. Against mean NII, funding loses EUR~16\,681, savings loses EUR~8\,168 and lending gains EUR~326. Use the same adverse path across desks. Selecting each desk's worst outcome separately would describe a different bank.
+\lead{4\quad Add earnings by scenario.} The plan creates 36\,864 mortgage and 13\,312 treasury issues in 1\,024 paths. Internal transfers cancel at bank level. Signed mean annual amounts appear below in EUR.
 
-\note{The \Source{python}{examples/alm/stochastic_alm.py}{175}{script} enforces reconciliation. The \href{https://github.com/jmelo11/quantsupport-python/blob/@python@/examples/alm/stochastic_alm.ipynb}{executed notebook} provides the decision record. See \jump{26} for independent calculations from the path totals.}
+\begin{tbl}{lrr}
+\textbf{Component} & \textbf{Change} & \textbf{Running total}\\
+\midrule
+Mortgage interest & $+427\,116.26$ & 427\,116.26\\
+Benchmark funding & $-287\,712.60$ & 139\,403.66\\
+Wholesale margin & $-12\,898.73$ & 126\,504.93\\
+External LP & $-34\,608.18$ & 91\,896.75\\
+\end{tbl}
 
-\sheet{IV\quad Application}{How much is the protection worth?}
-\lead{6\quad Set the tests before comparing quotes.} Allow at most 30\% of paths below EUR~85\,000 NII, require fifth-percentile NII of at least EUR~75\,000, and pay at most EUR~1\,000 in mean earnings after LP relative to 3M. Apply all three limits together. Compare two policies on the same April rates and customer trades.
+\note{See the \Source{rust}{examples/alm/src/main.rs}{52}{Rust walkthrough}, \Source{python}{examples/alm/stochastic_alm.py}{280}{Python simulation} and \href{https://github.com/jmelo11/quantsupport-python/blob/@python@/examples/alm/stochastic_alm.ipynb}{executed notebook}. \jump{26} reconstructs the reports.}
+
+\sheet{IV\quad Application}{Would a rise in Euribor breach the limit?}
+\lead{5\quad Test the downside.} Use a EUR~110\,000 annual NII budget and a EUR~50\,000 minimum for the fifth percentile. Shift each initial Euribor zero by 10 bp. Preserve historical fixings, LP, borrower rules and random draws. For both curves below, rank the 1\,024 complete annual incomes independently.
 
 \begin{center}
-\begin{tikzpicture}[x=0.124cm,y=0.057cm,font=\footnotesize]
-\node[anchor=west,font=\small\bfseries] at (37,117) {Share of scenarios at or below each income level};
-\draw[semithick] (40,107) -- (46,107) node[right] {3M rolling};
-\draw[very thick,dashed] (74,107) -- (80,107) node[right] {6M rolling};
-\foreach \percentile in {5,30,50,75,100}{
- \draw[thin,black!36] (40,\percentile) -- (140,\percentile);
- \node[anchor=east] at (40,\percentile) {\percentile\%};
+\begin{tikzpicture}[x=0.044cm,y=0.065cm,font=\footnotesize]
+\node[anchor=west,font=\small\bfseries] at (-22,117) {Share of scenarios at or below each annual income level};
+\draw[semithick] (-20,107) -- (-6,107) node[right] {Plan};
+\draw[very thick,dashed] (52,107) -- (66,107) node[right] {Euribor $+10$ bp};
+\foreach \percentile in {5,35,50,75,100}{
+ \draw[thin,black!36] (-20,\percentile) -- (260,\percentile);
+ \node[anchor=east] at (-20,\percentile) {\percentile\%};
 }
-\draw (40,100) -- (40,0) -- (140,0);
-\foreach \income in {40,60,80,100,120,140}{
+\draw (-20,100) -- (-20,0) -- (260,0);
+\foreach \income in {0,50,100,150,200,250}{
  \draw (\income,0) -- ++(0,-1.7) node[below] {\income};
 }
-\draw[densely dotted,thick] (85,0) -- (85,100);
-\node[anchor=north east,fill=white,inner sep=2pt] at (84,96) {Budget 85};
+\draw[densely dotted,thick] (110,0) -- (110,100);
+\node[anchor=north east,fill=white,inner sep=2pt] at (108,96) {Budget 110};
 \begin{scope}
-\clip (40,0) rectangle (140,100);
+\clip (-20,0) rectangle (260,100);
 @curves@
 \end{scope}
-\fill (85,36.71875) circle[radius=1.6pt];
-\fill (85,26.7578125) circle[radius=1.6pt];
-\draw (84.7,36.72) -- (77,43) node[anchor=east,fill=white,inner sep=2pt] {3M\enspace 36.72\%};
-\draw (85.3,26.76) -- (94,20) node[anchor=west,fill=white,inner sep=2pt] {6M\enspace 26.76\%};
-\node at (90,-13) {Six-month NII, thousands of EUR};
+\fill (110,35.253906) circle[radius=1.6pt];
+\fill (110,43.164063) circle[radius=1.6pt];
+\draw (109,43.16) -- (89,60) node[anchor=east,fill=white,inner sep=2pt] {Stress\enspace 43.16\%};
+\draw (111,35.25) -- (140,25) node[anchor=west,fill=white,inner sep=2pt] {Plan\enspace 35.25\%};
+\node at (120,-13) {Annual NII, thousands of EUR};
 \end{tikzpicture}
 \end{center}
 
 \begin{tbl}{lrrr}
-\textbf{Metric} & \textbf{3M} & \textbf{6M} & \textbf{6M less 3M}\\
+\textbf{Metric} & \textbf{Plan} & \textbf{Rates $+10$ bp} & \textbf{Change}\\
 \midrule
-Mean NII & 89\,153 & 88\,756 & $-397$\\
-Fifth-percentile NII & 64\,629 & 78\,590 & $+13\,961$\\
-Below budget & 188 of 512 & 137 of 512 & $-51$ paths\\
-Miss frequency & 36.72\% & 26.76\% & $-9.96$ pp\\
-Mean shortfall given a miss & 10\,907 & 3\,751 & $-7\,156$\\
-Mean after LP & 76\,609 & 76\,185 & $-424$\\
+Mean NII & 126\,505 & 118\,026 & $-8\,479$\\
+Fifth-percentile NII & 55\,030 & 46\,556 & $-8\,474$\\
+Below budget & 361 of 1\,024 & 442 of 1\,024 & $+81$ paths\\
+Miss frequency & 35.25\% & 43.16\% & $+7.91$ pp\\
+Mean shortfall given a miss & 31\,113 & 33\,108 & $+1\,996$\\
+Mean after LP & 91\,897 & 83\,416 & $-8\,481$\\
 \end{tbl}
 
-\lead{7\quad Take a conditional recommendation to ALCO.} Six-month funding narrows both tails. It outperforms on just 47.5\% of paired paths. It buys protection against a high April refinancing rate and gives up part of the gain when rates fall. Seek the 6M quote at FTP. Review any markup using the repeated scrambles in \jump{30}. Verify the July maturity ladder and collateral availability.
-
-\note{The curves use all 512 observations for each policy. No path equals the budget, so their heights there equal the strict miss frequencies. Values and differences are rounded separately.}
+\lead{Interpretation.} The expected result remains above budget in both runs. The lower tail loses its EUR~5\,030 cushion under stress. Ask treasury to quote longer funding before increasing volume. The mortgage simulation estimates exposure. It does not establish an executable refinancing price. \jump{31} measures the uncertainty around this conclusion.

@@ -19,22 +19,29 @@ from runpy import run_path
 from benchmarks import (
     convergence_observations, loan_observations, offer_observations,
     reference_cases, reset_observations, study_cases, treasury_observations,
+    language_cases, registration_cases, reporting_cases,
 )
-from suites import build_wheel, column_mismatches, command, execute_suites, inspect_layers
+from suites import (
+    PUBLIC_MODULES, TEST_COUNTS, build_wheel, column_mismatches, command, execute_suites, inspect_layers,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 STORE = ROOT / "evidence/alm"
 ENGINE = ROOT.parent / "quantsupport"
 BINDINGS = ROOT.parent / "quantsupport-python"
 VERSIONS = {
-    "rust": "69fd1c1bc218423b7e976ac27fed22aa4f898dbd",
-    "python": "f1ae3cbf6e830c84930fc14a0caa2567f613cc8a",
+    "rust": "c691e6858e1059309275f878b72aa9af255878f8",
+    "python": "3365bb996551dc403f58e2fe95a97fec5c2f156d",
 }
 STUDY = BINDINGS / "examples/alm/stochastic_alm.py"
 PATH_COUNTS = (4096, 65536)
 SEEDS = (73, 101, 211, 307, 401)
-CASE_COUNTS = {"A": 8, "B": 14, "C": 6, "D": 8, "E": 10, "F": 10, "G": 8, "H": 6, "I": 7}
-TEST_COUNTS = {"R": 46, "X": 5, "P": 66}
+CASE_COUNTS = {
+    "A": 8, "B": 14, "C": 6, "D": 17, "E": 10, "F": 10, "G": 10, "H": 8,
+    "I": 7, "J": 4, "K": 22, "L": 10,
+}
+PROCEDURES = sorted(path for path in (ROOT / "validation/alm").iterdir()
+                    if path.suffix in {".py", ".rs", ".txt"})
 HISTORY = {
     "sharing_a_market_grid_does_not_import_another_banks_decisions_or_reports": "Calendar",
     "a_future_swap_reset_cannot_be_supplied_as_a_known_fixing": "Reset",
@@ -66,34 +73,60 @@ def architecture_cases(directory):
     layers = json.loads((directory / "architecture.json").read_text())
     with (directory / "test-map.csv").open(newline="") as stream:
         tests = list(csv.DictReader(stream))
-    assert len({row["test"] for row in tests}) == len(tests) == 117
+    assert len({row["test"] for row in tests}) == len(tests) == sum(TEST_COUNTS.values())
     assert {row["id"] for row in tests} == expected_ids(TEST_COUNTS)
     for row in tests:
-        assert row["suite"] == {"R": "Rust", "P": "Python", "X": "Example"}[row["id"][0]]
+        assert row["suite"] == {"R": "Rust", "P": "Python", "Y": "Binding"}[row["id"][0]]
         finding = HISTORY.get(row["test"].split("::")[-1])
         assert row["prior"] == ("FAIL" if finding else "NA")
         assert row["finding"] == (finding or "NA")
-        key = "python" if row["suite"] == "Python" else "rust"
+        key = "python" if row["suite"] in {"Python", "Binding"} else "rust"
         repo = "quantsupport-python" if key == "python" else "quantsupport"
         assert row["revision"] == VERSIONS[key] and row["status"] == "PASS"
         url = f"https://github.com/jmelo11/{repo}/blob/{VERSIONS[key]}/{row['path']}#L{row['line']}"
         assert row["url"] == url
     assert {row["finding"] for row in tests if row["prior"] == "FAIL"} == set(HISTORY.values())
     assert len(layers["measure_order"]) == len(layers["data_frame_columns"]) == 19
-    assert layers["alm_files"] == 22 and layers["shared_files"] == 196
+    assert layers["alm_files"] == 21 and layers["shared_files"] == 197 and layers["pricing_files"] == 9
     yield "H01", 33, "Prohibited framework references in ALM", "files", 0, 0, len(layers["framework_references"])
     yield "H02", 33, "Reverse references in shared Rust modules", "files", 0, 0, len(layers["reverse_references"])
     mismatches = column_mismatches(layers["measure_order"], layers["data_frame_columns"])
     yield "H03", 33, "Inconsistent reporting column assignments", "count", 0, 0, mismatches
     yield "H04", 33, "Implementations in ALM module indexes", "files", 0, 0, len(layers["module_implementations"])
     replayed = {row["id"] for row in tests if row["external_replay"] == "PASS"}
-    required = {f"R{number:02}" for number in (*range(17, 32), 44, 45, 46)}
-    assert replayed <= required
-    yield "H05", 33, "Public consumer replays", "count", 18, 0, len(replayed)
-    reports = json.loads((directory / "measurements.json").read_text())["stdout_sha256"]
+    prefixes = tuple(module.replace("/", "::") + "::tests::" for module in PUBLIC_MODULES)
+    required = {row["id"] for row in tests if row["test"].startswith(prefixes)}
+    assert replayed <= required and len(required) == sum(PUBLIC_MODULES.values())
+    yield "H05", 33, "Public consumer replays", "count", len(required), 0, len(replayed)
+    measurements = json.loads((directory / "measurements.json").read_text())
+    reports = measurements["stdout_sha256"]
     yield "H06", 33, "Notebook and script reporting parity", "flag", 1, 0, int(
         reports["script"] == reports["notebook"]
     )
+    yield "H07", 33, "Binding pricing imports of ALM", "files", 0, 0, len(layers["pricing_to_alm"])
+    sources = measurements["study_source_sha256"]
+    yield "H08", 33, "Script and notebook source parity", "flag", 1, 0, int(
+        sources["script"] == sources["notebook"]
+    )
+
+
+def study_sources(script, cells):
+    """Hash the paired Python and Markdown cells, omitting only the Colab bootstrap."""
+    script_cells = []
+    for block in script.split("# %%")[1:]:
+        marker, text = block.split("\n", 1)
+        if marker.strip() == "[markdown]":
+            body = "\n".join(line.removeprefix("#").removeprefix(" ") for line in text.strip().splitlines())
+            script_cells.append(("markdown", body.strip()))
+        else:
+            assert not marker.strip()
+            script_cells.append(("code", text.strip()))
+    assert len([cell for cell in cells if cell["id"] == "colab-setup"]) == 1
+    notebook_cells = [(cell["cell_type"], "".join(cell["source"]).strip())
+                      for cell in cells if cell["id"] != "colab-setup"]
+    assert script_cells and notebook_cells
+    return {name: sha256(json.dumps(source).encode()).hexdigest()
+            for name, source in [("script", script_cells), ("notebook", notebook_cells)]}
 
 
 def decision(key, section, test, unit, reference, limit, observed):
@@ -112,6 +145,8 @@ def decision(key, section, test, unit, reference, limit, observed):
             "A": "benchmarks.py#loan_observations", "B": "benchmarks.py#treasury_observations",
             "C": "benchmarks.py#offer_observations", "F": "benchmarks.py#convergence_observations",
             "H": "run.py#architecture_cases", "I": "benchmarks.py#reset_observations",
+            "J": "benchmarks.py#registration_cases", "K": "benchmarks.py#reporting_cases",
+            "L": "benchmarks.py#language_cases",
         }.get(key[0], "benchmarks.py#study_cases"),
         "procedure": key[0], "prior_result": "NA",
     }
@@ -142,7 +177,13 @@ def compare(directory):
             worst.append(max(results, key=lambda row: row["absolute_error"]))
         first, refined = worst
         rows.append(dict(refined, prior_result=first["result"]))
-    assert len(detail) == 70 and len(rows) == 77
+    earlier = {case[0]: decision(*case)["result"]
+               for case in registration_cases(directory, "registration-prior.csv")}
+    for case in registration_cases(directory, "registration-order.csv"):
+        rows.append(dict(decision(*case), prior_result=earlier[case[0]]))
+    rows.extend(decision(*case) for case in reporting_cases(directory))
+    rows.extend(decision(*case) for case in language_cases(directory))
+    assert len(detail) == 70 and len(rows) == sum(CASE_COUNTS.values())
     assert {row["id"] for row in rows} == expected_ids(CASE_COUNTS)
     return rows, detail
 
@@ -151,13 +192,17 @@ def verify(directory):
     metadata = json.loads((directory / "run.json").read_text())
     assert metadata["source"] == VERSIONS
     assert set(metadata["procedure_sha256"]) == {
-        path.relative_to(ROOT).as_posix() for path in (ROOT / "validation/alm").glob("*.py")
+        path.relative_to(ROOT).as_posix() for path in PROCEDURES
     }
     assert {path.relative_to(directory).as_posix() for path in directory.rglob("*")
             if path.is_file() and path.name != "run.json"} == set(metadata["evidence_sha256"])
     for base, key in [(directory, "evidence_sha256"), (ROOT, "procedure_sha256")]:
         for name, checksum in metadata[key].items():
             assert digest(base / name) == checksum, name
+    for name in ("market.json", "mortgages.json"):
+        key = f"examples/alm/data/{name}"
+        assert metadata["study_sha256"][key] == metadata["rust_example_sha256"][key]
+    assert digest(directory / "study/market.json") == metadata["study_sha256"]["examples/alm/data/market.json"]
     rows, detail = compare(directory)
     assert (directory / "precision.csv").read_text() == csv_text(detail)
     for count in PATH_COUNTS:
@@ -166,7 +211,8 @@ def verify(directory):
     assert (directory / "inventory.csv").read_text() == csv_text(rows)
     failures = [row["id"] for row in rows if row["result"] == "FAIL"]
     print(f"{len(rows) - len(failures)}/{len(rows)} supplement checks passed. Failures {failures}")
-    print("117 named tests, including 18 repeated as external consumers. See test-map.csv.")
+    print(f"{sum(TEST_COUNTS.values())} named tests, including {sum(PUBLIC_MODULES.values())} "
+          "repeated as external consumers. See test-map.csv.")
     return failures
 
 
@@ -179,11 +225,16 @@ def execute(directory):
 
     directory.mkdir(exist_ok=True, parents=True)
     (directory / "study").mkdir(exist_ok=True)
+    # These are retained observations about past revisions. A replay cannot
+    # infer their outcome or past workflow visibility from current sources.
+    if directory != STORE:
+        for record in ("registration-prior.csv", "regressions.txt", "github-actions.json"):
+            (directory / record).write_bytes((STORE / record).read_bytes())
     with tempfile.TemporaryDirectory() as temporary:
         work = Path(temporary)
         print("Building the pinned Python extension and running focused suites.", flush=True)
         wheel = build_wheel(BINDINGS, work)
-        tests = execute_suites(ENGINE, BINDINGS, VERSIONS, work)
+        tests = execute_suites(ENGINE, BINDINGS, VERSIONS, work, directory)
         for row in tests:
             finding = HISTORY.get(row["test"].split("::")[-1])
             row.update(finding=finding or "NA", prior="FAIL" if finding else "NA")
@@ -191,29 +242,35 @@ def execute(directory):
         write_json(directory / "architecture.json", inspect_layers(ENGINE, BINDINGS))
         print("Running contract controls, the decision study and path-count refinements.", flush=True)
         contracts = loan_observations() | treasury_observations() | offer_observations()
-        os.environ["ALM_OUTPUT_DIR"] = str(work / "study")
         os.environ["MPLBACKEND"] = "Agg"
+        # Numerical dependencies and the extension are needed only for a live run.
+        from experiments import collect_evidence
+        import matplotlib.pyplot as plt
+
         capture = io.StringIO()
         with redirect_stdout(capture):
             study = run_path(str(STUDY))
-        for output in (work / "study").glob("*.csv"):
-            (directory / "study" / output.name).write_bytes(output.read_bytes())
-        assert len(list((directory / "study").glob("*.csv"))) == 9
+        assert len(plt.get_fignums()) == 6
+        plt.close("all")
         rendered = "\n".join(line.rstrip() for line in capture.getvalue().splitlines()) + "\n"
         (directory / "study.txt").write_text(rendered)
         notebook = json.loads(STUDY.with_suffix(".ipynb").read_text())
         assert notebook["metadata"]["execution_environment"]["matches_runner"]
         cells = [cell for cell in notebook["cells"] if cell["cell_type"] == "code"]
-        assert all(cell["execution_count"] is not None for cell in cells)
+        assert [cell["execution_count"] for cell in cells] == list(range(1, len(cells) + 1))
         outputs = [out for cell in cells for out in cell["outputs"]]
         assert not any(out["output_type"] == "error" for out in outputs)
-        assert any("image/png" in out.get("data", {}) for out in outputs)
+        assert sum("image/png" in out.get("data", {}) for out in outputs) == 6
         saved = "".join("".join(out["text"]) for out in outputs if out.get("name") == "stdout")
+        additional = collect_evidence(study, directory / "study")
+        assert len(list((directory / "study").glob("*.csv"))) == 15
+        (directory / "study/market.json").write_bytes((STUDY.parent / "data/market.json").read_bytes())
         print("Checking the analytical one-reset distribution at both path counts.", flush=True)
         write_json(directory / "measurements.json", {
             "stdout_sha256": {"script": sha256(capture.getvalue().encode()).hexdigest(),
                               "notebook": sha256(saved.encode()).hexdigest()},
-            "contracts": contracts, "convergence": convergence_observations(study),
+            "study_source_sha256": study_sources(STUDY.read_text(), notebook["cells"]),
+            "contracts": contracts, "convergence": convergence_observations(additional),
             "reset": {count: {seed: reset_observations(count, seed) for seed in SEEDS}
                       for count in PATH_COUNTS},
         })
@@ -223,7 +280,11 @@ def execute(directory):
         wheel_name = wheel.name
         wheel_digest = digest(wheel)
 
-    inputs = [STUDY, STUDY.with_suffix(".ipynb"), *sorted((STUDY.parent / "data").glob("*.csv"))]
+    inputs = [STUDY, STUDY.with_suffix(".ipynb"), *sorted((STUDY.parent / "data").glob("*.json"))]
+    native = ENGINE / "examples/alm"
+    rust_inputs = [native / "src/main.rs", *sorted((native / "data").glob("*.json"))]
+    for name in ("market.json", "mortgages.json"):
+        assert digest(native / "data" / name) == digest(STUDY.parent / "data" / name)
     # Keep the run identity separate from the human-readable MDD edition.
     write_json(directory / "run.json", {
         "utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -234,8 +295,10 @@ def execute(directory):
         "cargo": command(ENGINE, "cargo", "--version").strip(),
         "wheel": wheel_name, "wheel_sha256": wheel_digest,
         "study_sha256": {file.relative_to(BINDINGS).as_posix(): digest(file) for file in inputs},
+        "rust_example_sha256": {file.relative_to(ENGINE).as_posix(): digest(file) for file in rust_inputs},
+        "prior_registration_revision": "69fd1c1bc218423b7e976ac27fed22aa4f898dbd",
         "procedure_sha256": {path.relative_to(ROOT).as_posix(): digest(path)
-                             for path in sorted((ROOT / "validation/alm").glob("*.py"))},
+                             for path in PROCEDURES},
         "evidence_sha256": {path.relative_to(directory).as_posix(): digest(path)
                             for path in sorted(directory.rglob("*")) if path.is_file() and path.name != "run.json"},
     })

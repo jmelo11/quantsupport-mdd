@@ -1,5 +1,6 @@
 """Assemble MDD-39 from the evidence for its own pair of feature revisions."""
 
+from bisect import bisect_right
 import csv
 import json
 import re
@@ -31,14 +32,15 @@ def check_evidence():
         [sys.executable, ROOT / "validation/alm/run.py", "--verify"],
         check=True, stdout=subprocess.PIPE,
     )
-    assert len(ROWS) == 77 and all(row["result"] == "PASS" for row in ROWS.values())
-    assert {key for key, row in ROWS.items() if row["prior_result"] == "FAIL"} == {"I04", "I06", "I07"}
+    assert len(ROWS) == 126 and all(row["result"] == "PASS" for row in ROWS.values())
+    assert {key for key, row in ROWS.items() if row["prior_result"] == "FAIL"} == {"I04", "I06", "I07", "J02", "J03", "J04"}
     prior = records("precision.csv")
     assert len([r for r in prior if r["paths"] == "4096" and r["result"] == "FAIL"]) == 9
-    assert len(TESTS) == 117 and all(row["status"] == "PASS" for row in TESTS.values())
+    assert len(TESTS) == 156 and all(row["status"] == "PASS" for row in TESTS.values())
     history = (DATA / "regressions.txt").read_text()
-    for key in ("R12", "R28", "R35"):
-        assert TESTS[key]["prior"] == "FAIL" and TESTS[key]["test"] + " ... FAILED" in history
+    regressions = [row for row in TESTS.values() if row["prior"] == "FAIL"]
+    assert len(regressions) == 3
+    assert all(row["test"] + " ... FAILED" in history for row in regressions)
     for language, sha in RUN["source"].items():
         assert CI[language]["head_sha"] == sha
         events = CI[language]["runs"]
@@ -64,16 +66,42 @@ def test_links(match):
 
 
 def distribution_chart():
-    """Trace both empirical CDFs as step functions, retaining all observations."""
+    """Evaluate the empirical distribution of all paths on a EUR 1,000 display grid."""
     paths = records("study/scenarios.csv")
-    assert len(paths) == 512
+    assert len(paths) == 1024
     lines = []
-    for tenor, style in [("3M", "semithick"), ("6M", "very thick,dashed")]:
-        income = sorted(float(row["nii_" + tenor]) / 1000 for row in paths)
-        lines.append(r"\draw[" + style + "] (30,0)")
-        for rank, amount in enumerate(income, 1):
-            lines.append(f" -| ({amount:.5f},{100 * rank / len(paths):.7f})")
-        lines.append(" -- (150,100);")
+    for field, style in [("nii_plan", "semithick"), ("nii_stress", "very thick,dashed")]:
+        income = sorted(float(row[field]) / 1000 for row in paths)
+        assert -20 < income[0] and income[-1] < 260 and 110 not in income
+        coords = [f"({x},{100 * bisect_right(income, x) / len(paths):.7f})" for x in range(-20, 261)]
+        lines.append(r"\draw[" + style + "] plot coordinates {")
+        for first in range(0, len(coords), 6):
+            lines.append("    " + " ".join(coords[first:first + 6]))
+        lines.append("};")
+    return "\n".join(lines)
+
+
+def earnings_cone():
+    """Use one set of cumulative portfolio totals per date for both percentile bands."""
+    dates = records("study/nii_cone.csv")
+    assert len(dates) == 13
+
+    def points(field, reverse=False):
+        coords = [f"({month},{float(row[field]) / 1000:.7f})" for month, row in enumerate(dates)]
+        return " -- ".join(reversed(coords) if reverse else coords)
+
+    lines = [r"\node[anchor=west,font=\small\bfseries] at (-.4,226) {Cumulative NII in thousands of EUR};"]
+    for lower, upper, shade in [("P05", "P95", 13), ("P25", "P75", 32)]:
+        lines.append(r"\fill[black!" + str(shade) + "] " + points(lower) + " -- "
+                     + points(upper, True) + " -- cycle;")
+    for amount in (0, 50, 100, 150, 200):
+        lines.append(r"\draw[black!30] (0," + str(amount) + ") -- (12," + str(amount) + ");")
+        lines.append(r"\node[anchor=east] at (0," + str(amount) + ") {" + str(amount) + "};")
+    for month, name in [(0, "Jan 26"), (3, "Apr"), (6, "Jul"), (9, "Oct"), (12, "Jan 27")]:
+        lines.append(r"\node[anchor=north] at (" + str(month) + ",0) {" + name + "};")
+    lines.append(r"\draw[thick] " + points("Mean") + ";")
+    for field in ("P05", "Mean", "P95"):
+        lines.append(r"\node[anchor=west] at (12," + str(float(dates[-1][field]) / 1000) + ") {" + field + "};")
     return "\n".join(lines)
 
 
@@ -105,7 +133,7 @@ def document():
             assert all(ROWS[key]["section"] == section for key in match[2].split()), match[2]
     body = expand_sections(body, MATH, ROWS)
     body = re.sub(r"\\Source\{(rust|python)\}\{([^}]+)\}\{(\d+)\}\{([^}]+)\}", source_link, body)
-    body = re.sub(r"\\Tests\{([RXP])(\d+)-(\d+)\}", test_links, body)
+    body = re.sub(r"\\Tests\{([RPY])(\d+)-(\d+)\}", test_links, body)
     body = re.sub(r"\\Test\{(\w+)\}", lambda m: hyperlink(TESTS[m[1]]["url"], m[1]), body)
     body = re.sub(r"\\File\{([^}]+)\}\{([^}]+)\}", lambda m: hyperlink(BASE + m[1], m[2]), body)
     values = {
@@ -115,6 +143,7 @@ def document():
         "rustjob": CI["rust"]["workflow"],
         "pythonjob": CI["python"]["workflow"],
         "curves": distribution_chart(),
+        "cone": earnings_cone(),
         "precision": precision_panel(),
     }
     for key, value in values.items():

@@ -79,7 +79,7 @@ class EvidenceTests(unittest.TestCase):
         file = self.copy / "study/scenarios.csv"
         with file.open(newline="") as stream:
             paths = list(csv.DictReader(stream))
-        paths[0]["nii_3M"] = float(paths[0]["nii_3M"]) + 512
+        paths[0]["nii_plan"] = float(paths[0]["nii_plan"]) + len(paths)
         file.write_text(csv_text(paths))
         with self.assertRaisesRegex(AssertionError, "scenarios.csv"):
             verify(self.copy)
@@ -95,14 +95,138 @@ class EvidenceTests(unittest.TestCase):
         write_json(file, raw)
         self.assertEqual(self.decisions()["H06"]["result"], "FAIL")
 
-    def test_bad_quote_decision_does_not_pass_on_the_strength_of_the_text(self):
-        file = self.copy / "study/quote_grid.csv"
+    def test_binding_pricing_imports_are_checked_separately_from_rust(self):
+        file = self.copy / "architecture.json"
+        layers = json.loads(file.read_text())
+        layers["pricing_to_alm"].append("src/pricing/context.rs")
+        write_json(file, layers)
+        rows = self.decisions()
+        self.assertEqual(rows["H07"]["result"], "FAIL")
+        self.assertEqual(rows["H02"]["result"], "PASS")
+
+    def test_a_single_registration_order_can_fail_the_candidate(self):
+        file = self.copy / "registration-order.csv"
         with file.open(newline="") as stream:
-            quotes = list(csv.DictReader(stream))
-        quotes[0]["miss_pct"] = 31
-        file.write_text(csv_text(quotes))
+            observations = list(csv.DictReader(stream))
+        observations[-1]["lending_eur"] = 100_000
+        file.write_text(csv_text(observations))
+        rows = self.decisions()
+        self.assertEqual(rows["J01"]["result"], "PASS")
+        self.assertEqual(rows["J02"]["result"], "FAIL")
+        self.assertEqual(rows["J02"]["absolute_error"], 50_000)
+
+    def test_duplicate_order_cannot_replace_a_missing_permutation(self):
+        file = self.copy / "registration-order.csv"
+        rows = file.read_text().splitlines()
+        rows[-1] = rows[-2]
+        file.write_text("\n".join(rows) + "\n")
+        with self.assertRaises(AssertionError):
+            self.decisions()
+
+    def test_one_interim_cone_value_is_checked_even_if_terminal_nii_is_right(self):
+        file = self.copy / "study/nii_cone.csv"
+        with file.open(newline="") as stream:
+            observations = list(csv.DictReader(stream))
+        observations[4]["P25"] = float(observations[4]["P25"]) + 1
+        file.write_text(csv_text(observations))
+        rows = self.decisions()
+        self.assertEqual(rows["K02"]["result"], "FAIL")
+        self.assertEqual(rows["K03"]["result"], "PASS")
+
+    def test_altered_prepayment_and_maturity_bucket_are_detected(self):
+        for name, column in [("production", "prepaid"), ("repricing_gap_mean", "≤1m"),
+                             ("funding_gap_mean", "1–3m")]:
+            file = self.copy / "study" / f"{name}.csv"
+            with file.open(newline="") as stream:
+                values = list(csv.DictReader(stream))
+            values[3][column] = float(values[3][column]) + 0.1
+            file.write_text(csv_text(values))
+        rows = self.decisions()
+        for key in ("K06", "K09", "K10"):
+            self.assertEqual(rows[key]["result"], "FAIL")
+        self.assertEqual(rows["K05"]["result"], "PASS")
+
+    def test_a_one_cent_change_in_the_printed_rust_mean_fails(self):
+        file = self.copy / "rust-study.txt"
+        file.write_text(file.read_text().replace("126504.93", "126504.94", 1))
+        rows = self.decisions()
+        self.assertEqual(rows["L01"]["result"], "FAIL")
+        self.assertEqual(rows["L05"]["result"], "PASS")
+
+    def test_matching_outputs_do_not_hide_different_notebook_source(self):
+        file = self.copy / "measurements.json"
+        raw = json.loads(file.read_text())
+        raw["study_source_sha256"]["notebook"] = "0" * 64
+        write_json(file, raw)
+        rows = self.decisions()
+        self.assertEqual(rows["H08"]["result"], "FAIL")
+        self.assertEqual(rows["H06"]["result"], "PASS")
+
+    def test_a_basis_point_label_on_a_cpr_percentage_point_is_rejected(self):
+        file = self.copy / "study/sensitivities.csv"
+        with file.open(newline="") as stream:
+            impacts = list(csv.DictReader(stream))
+        next(row for row in impacts if row["parameter"] == "cpr_shift")["shock"] = "+1 bp"
+        file.write_text(csv_text(impacts))
+        with self.assertRaisesRegex(AssertionError, "Wrong displayed shock for cpr_shift"):
+            self.decisions()
+
+    def test_one_sided_moves_must_recover_the_reported_central_difference(self):
+        file = self.copy / "study/sensitivities.csv"
+        with file.open(newline="") as stream:
+            impacts = list(csv.DictReader(stream))
+        impacts[0]["down_EUR"] = float(impacts[0]["down_EUR"]) + 0.5
+        file.write_text(csv_text(impacts))
+        with self.assertRaisesRegex(AssertionError, "Inconsistent moves for benchmark_shift"):
+            self.decisions()
+
+    def test_bad_rate_stress_decision_is_detected(self):
+        file = self.copy / "study/stresses.csv"
+        with file.open(newline="") as stream:
+            cases = list(csv.DictReader(stream))
+        cases[-1]["clears_floor"] = "1"
+        file.write_text(csv_text(cases))
         with self.assertRaisesRegex(AssertionError, "Decision disagrees"):
             self.decisions()
+
+    def test_one_bad_mortgage_allocation_is_not_averaged_away(self):
+        file = self.copy / "study/production.csv"
+        with file.open(newline="") as stream:
+            months = list(csv.DictReader(stream))
+        months[2]["allocation_error"] = 1e-4
+        file.write_text(csv_text(months))
+        rows = self.decisions()
+        self.assertEqual(rows["K08"]["result"], "FAIL")
+        self.assertEqual(rows["K07"]["result"], "PASS")
+
+    def test_bad_funding_rate_or_liquidity_premium_cannot_hide_behind_total_nii(self):
+        file = self.copy / "study/rates.csv"
+        with file.open(newline="") as stream:
+            rates = list(csv.DictReader(stream))
+        rates[4]["funding_Existing"] = float(rates[4]["funding_Existing"]) + 0.0001
+        rates[-1]["lp_New"] = float(rates[-1]["lp_New"]) + 0.0001
+        file.write_text(csv_text(rates))
+        rows = self.decisions()
+        self.assertEqual(rows["K13"]["result"], "FAIL")
+        self.assertEqual(rows["K14"]["result"], "FAIL")
+        self.assertEqual(rows["K12"]["result"], "PASS")
+
+    def test_one_wrong_published_fixing_changes_the_opening_map_and_month_one_income(self):
+        file = self.copy / "study/market.json"
+        market = json.loads(file.read_text())
+        market["fixings"]["2026-01-15"] += 0.005
+        write_json(file, market)
+        rows = self.decisions()
+        for key in ("K20", "K21", "K22"):
+            self.assertEqual(rows[key]["result"], "FAIL")
+        self.assertEqual(rows["K19"]["result"], "PASS")
+
+    def test_selected_path_gap_is_compared_to_the_matching_python_path(self):
+        file = self.copy / "rust-study.txt"
+        file.write_text(file.read_text().replace("-10.674", "-10.672", 1))
+        rows = self.decisions()
+        self.assertEqual(rows["L09"]["result"], "FAIL")
+        self.assertEqual(rows["L10"]["result"], "PASS")
 
 
 if __name__ == "__main__":
