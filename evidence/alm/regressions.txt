@@ -1,6 +1,6 @@
 Local development run, 28 December 2026
 Parent db44404469f03cd2ce78899f19a82ee9e1069219 with new test bodies, before the production fixes.
-Test harness excerpt. Final tests extend the initial cases. See R12, R28 and R35 in test-map.csv.
+Test harness excerpt. Final tests extend the initial cases. The IDs R12, R28 and R35 refer to the original test register. Follow the function names in the current test map.
 
 running 3 tests
 test alm::hedges::tests::a_future_swap_reset_cannot_be_supplied_as_a_known_fixing ... FAILED
@@ -34,3 +34,28 @@ failures:
     alm::position::tests::signed_coupons_must_agree_with_the_offer_used_for_projected_earnings
 
 test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 1076 filtered out; finished in 0.00s
+
+Dated cancellation, 28 December 2026
+Rust d07fca527965db9a9704806d9a34ab95f0cb241d and Python d8f21c8214b1a490a654d7c52f7598273f186975
+New test bodies against the old implementations. The Rust test ran as an external consumer.
+Results below use the qualified names of the current inventory, followed by harness excerpts.
+
+alm::portfolio::tests::offsetting_portfolios_preserve_one_cent_in_either_registration_order ... FAILED
+test_alm_funding.FundingTests.test_offsetting_wholesale_balance_does_not_create_rounding_trades ... FAILED
+
+One thousand EUR 100,000.01 loans offset one EUR 100,000,010 liability on the same date.
+Two simulated paths produced two unwanted tickets.
+assertion `left == right` failed
+  left: 2
+ right: 0
+
+The reverse book has one receiving placement against one thousand equal deposits.
+FAIL: test_offsetting_wholesale_balance_does_not_create_rounding_trades (test_alm_funding.FundingTests.test_offsetting_wholesale_balance_does_not_create_rounding_trades) (rule='MatchedFundingOrigination', first=Portfolio(identifier="Savings", trades=1000))
+AssertionError: False is not true
+FAIL: test_offsetting_wholesale_balance_does_not_create_rounding_trades (test_alm_funding.FundingTests.test_offsetting_wholesale_balance_does_not_create_rounding_trades) (rule='MatchedFundingOrigination', first=Portfolio(identifier="Assets", trades=1))
+AssertionError: False is not true
+FAIL: test_offsetting_wholesale_balance_does_not_create_rounding_trades (test_alm_funding.FundingTests.test_offsetting_wholesale_balance_does_not_create_rounding_trades) (rule='RollingFundingOrigination', first=Portfolio(identifier="Savings", trades=1000))
+AssertionError: False is not true
+FAIL: test_offsetting_wholesale_balance_does_not_create_rounding_trades (test_alm_funding.FundingTests.test_offsetting_wholesale_balance_does_not_create_rounding_trades) (rule='RollingFundingOrigination', first=Portfolio(identifier="Assets", trades=1))
+AssertionError: False is not true
+FAILED (failures=4)

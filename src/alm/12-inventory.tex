@@ -1,6 +1,6 @@
 \sheet{VII\quad Inventory}{Local execution on the identified revisions}
 \Sec{45}
-All 171 named tests passed locally on 28 December 2026. Each ID links to its test definition. The \File{evidence/alm/test-map.csv}{test map} gives original names, locations, revisions, earlier failures and external replays. The controls use smaller fixtures than the walkthrough.
+All 173 named tests passed locally on 28 December 2026. Each ID links to its test definition. The \File{evidence/alm/test-map.csv}{test map} gives original names, locations, revisions, earlier failures and external replays. The controls use smaller fixtures than the walkthrough.
 
 \begin{tbl}{P{60mm}P{89mm}}
 \textbf{Rust risk or control} & \textbf{Library and downstream checks}\\
@@ -11,17 +11,17 @@ Hedge terms, resets and accrual & \Tests{R12-14}\\
 Delivery allocation and calendars & \Tests{R15-17}\\
 Funding, runoff and settlement & \Tests{R18-24}\\
 Delivery, transfers and priority & \Tests{R25-30}\\
-Matching, renewal and commitments & \Tests{R31-40}\\
-Loan resets and offer integrity & \Tests{R41-45}\\
-Cube allocation and path identity & \Tests{R46-52}\\
-Buckets and risk signs & \Tests{R53-54}\\
-Policies, paths and repricing & \Tests{R55-59}\\
-Compensated balances and AD & \Tests{R60-61}\\
-FTP, indexed and mixed offers & \Tests{R62-68}\\
-Market substitution & \Tests{R69-71}\\
-Merged observations and fixings & \Tests{R72-78}\\
-Rate selection and calibration & \Tests{R79-82}\\
-Publication and curve risk & \Tests{R83-84}\\
+Matching, renewal and commitments & \Tests{R31-41}\\
+Loan resets and offer integrity & \Tests{R42-46}\\
+Cube allocation and path identity & \Tests{R47-53}\\
+Buckets and risk signs & \Tests{R54-55}\\
+Policies, paths and repricing & \Tests{R56-60}\\
+Compensated balances and AD & \Tests{R61-62}\\
+FTP, indexed and mixed offers & \Tests{R63-69}\\
+Market substitution & \Tests{R70-72}\\
+Merged observations and fixings & \Tests{R73-79}\\
+Rate selection and calibration & \Tests{R80-83}\\
+Publication and curve risk & \Tests{R84-85}\\
 Native binding contracts & \Tests{Y01-06}\\
 \midrule
 \textbf{Python risk or control} & \textbf{Public binding checks}\\
@@ -29,20 +29,20 @@ Native binding contracts & \Tests{Y01-06}\\
 Reports and admission & \Tests{P01-08}\\
 Snapshots and active market & \Tests{P09-13}\\
 Accounts and funding priority & \Tests{P14-19}\\
-Borrowing and signed issues & \Tests{P20-28}\\
-External market substitution & \Tests{P29-34}\\
-Offer pricing and schedules & \Tests{P35-37}\\
-Mortgages, fixing and conversion & \Tests{P38-42}\\
-Delivery, LP and model snapshots & \Tests{P43-48}\\
-Renewals, volumes and terms & \Tests{P49-56}\\
-Reset basis and CPR calendars & \Tests{P57-61}\\
-Mixed inventory and refinancing & \Tests{P62-65}\\
-Sensitivities and bridge risk & \Tests{P66-70}\\
-Accounts, reserves and swaps & \Tests{P71-74}\\
-Order, thresholds and cash ledger & \Tests{P75-81}\\
+Borrowing and signed issues & \Tests{P20-29}\\
+External market substitution & \Tests{P30-35}\\
+Offer pricing and schedules & \Tests{P36-38}\\
+Mortgages, fixing and conversion & \Tests{P39-43}\\
+Delivery, LP and model snapshots & \Tests{P44-49}\\
+Renewals, volumes and terms & \Tests{P50-57}\\
+Reset basis and CPR calendars & \Tests{P58-62}\\
+Mixed inventory and refinancing & \Tests{P63-66}\\
+Sensitivities and bridge risk & \Tests{P67-71}\\
+Accounts, reserves and swaps & \Tests{P72-75}\\
+Order, thresholds and cash ledger & \Tests{P76-82}\\
 \end{tbl}
 
-\note{R18--R40, R55--R59 and R69--R71 also ran as external consumers. R12, R37 and R45 have prior failure evidence. NA indicates no prior assertion.}
+\note{R18--R41, R56--R60 and R70--R72 ran as external consumers. R12, R35, R38, R46 and P25 have prior failures. NA indicates no prior assertion.}
 
 \sheet{VII\quad Reproduction}{Checks, provenance and release record}
 \lead{Supplement index.} The \File{evidence/alm/inventory.csv}{130-row inventory} gives units, reference, observed value, signed and absolute error, relative error, limit, decision, prior status and procedure. The \File{evidence/alm/run.json}{manifest} identifies the local run at @clock@ UTC and the digests of the measured data, procedures and example inputs.

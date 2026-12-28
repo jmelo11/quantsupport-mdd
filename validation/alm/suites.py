@@ -10,8 +10,8 @@ import zipfile
 from pathlib import Path
 
 
-TEST_COUNTS = {"R": 84, "P": 81, "Y": 6}
-PUBLIC_MODULES = {"alm/portfolio": 23, "alm/simulation": 5, "simulations/marketmodel": 3}
+TEST_COUNTS = {"R": 85, "P": 82, "Y": 6}
+PUBLIC_MODULES = {"alm/portfolio": 24, "alm/simulation": 5, "simulations/marketmodel": 3}
 
 
 def command(folder, *arguments):

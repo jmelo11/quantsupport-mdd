@@ -36,10 +36,10 @@ def check_evidence():
     assert {key for key, row in ROWS.items() if row["prior_result"] == "FAIL"} == {"I04", "I06", "I07", "J02", "J03", "J04"}
     prior = records("precision.csv")
     assert len([r for r in prior if r["paths"] == "4096" and r["result"] == "FAIL"]) == 9
-    assert len(TESTS) == 171 and all(row["status"] == "PASS" for row in TESTS.values())
+    assert len(TESTS) == 173 and all(row["status"] == "PASS" for row in TESTS.values())
     history = (DATA / "regressions.txt").read_text()
     regressions = [row for row in TESTS.values() if row["prior"] == "FAIL"]
-    assert len(regressions) == 3
+    assert len(regressions) == 5
     assert all(row["test"] + " ... FAILED" in history for row in regressions)
     for language, sha in RUN["source"].items():
         assert CI[language]["head_sha"] == sha

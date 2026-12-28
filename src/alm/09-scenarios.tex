@@ -60,11 +60,11 @@ January 2027 & 1.31 & 3.76 & 0.14 & 4.53\\
 
 \Results{H01 H02 H03 H04 H05 H06 H07 H08}
 
-H05 recompiles the 23 portfolio, five projection and three market tests as external Rust consumers. Only import paths change. H06 matches stdout of the saved notebook and fresh Python study. H07 counts references to ALM in the binding's pricing modules. H08 matches all paired code and Markdown cells, omitting only the Colab setup.
+H05 recompiles the 24 portfolio, five projection and three market tests as external Rust consumers. Only import paths change. H06 matches stdout of the saved notebook and fresh Python study. H07 counts references to ALM in the binding's pricing modules. H08 matches all paired code and Markdown cells, omitting only the Colab setup.
 
 \lead{Limits of inspection.} The \File{evidence/alm/architecture.json}{source inspection} is lexical. It may miss aliases, generated code and transitive dependencies. Check the lifecycle and extension examples in \jump{19} alongside the counts. Public tests use real portfolios and deterministic rates without a database or mocked pricing service.
 
-\lead{Local execution.} All 84 selected native tests, six binding tests in Rust and 81 Python tests passed with no skips. The 31 public replays are a subset. See \jump{45} for individual sources. The supplement has 130 additional criteria, some using these same executions.
+\lead{Local execution.} All 85 selected native tests, six binding tests in Rust and 82 Python tests passed with no skips. The 32 public replays are a subset. See \jump{45} for individual sources. The supplement has 130 additional criteria, some using these same executions.
 
 \lead{Reproduce the observations.} The \File{validation/alm/suites.py}{suite runner} builds a release wheel and imports it from a new directory. The tutorial runs the plan, run-off, a gradient and a curve shock. The \File{validation/alm/experiments.py}{experiments} add finite differences, stresses and sample refinements. The \File{validation/alm/run.py}{driver} retains 16 tables, the market, both reports, test results and input digests.
 
@@ -82,7 +82,7 @@ Both sides use a two-year monthly bullet. The common benchmark cancels. With ben
  150\,000\,\frac{7}{365}
  \left[0.015-0.002+\frac{e^{-0.06}(e^{0.008}-1)}{A}\right].
 \]
-The \File{validation/alm/registration_order.rs}{diagnostic} gives EUR~48.62 in \File{evidence/alm/registration-order.csv}{all twelve runs}. \Test{R24} adds prepayment and a signed commitment. \Test{P75} tests matched funding and sensitivities.
+The \File{validation/alm/registration_order.rs}{diagnostic} gives EUR~48.62 in \File{evidence/alm/registration-order.csv}{all twelve runs}. \Test{R24} adds prepayment and a signed commitment. \Test{P76} tests matched funding and sensitivities.
 
 \lead{L\quad Language agreement.} Compare \File{evidence/alm/rust-study.txt}{Rust} and Python in six cases (L01--L06), run-off, extra NII and conditional loss (L07) within 0.005 EUR or percentage points. L08 scales monthly offer, debt and LP errors on path 910 by half a printed unit (0.005 bp). L09--L12 allow EUR~500 on each rounded map.
 
@@ -92,6 +92,6 @@ The \File{validation/alm/registration_order.rs}{diagnostic} gives EUR~48.62 in \
 \textbf{No official result available.} At @queried@, \File{evidence/alm/github-actions.json}{GitHub Actions} listed no matching runs for the \href{@rustjob@}{Rust} or \href{@pythonjob@}{Python} revisions. Independent review remains pending.
 
 \Sec{35}
-After the \File{evidence/alm/regressions.txt}{failures} on \href{https://github.com/jmelo11/quantsupport/tree/db44404469f03cd2ce78899f19a82ee9e1069219}{db444044}, \Test{R37} isolates plan dates, \Test{R12} rejects future fixings and \Test{R45} checks that signed terms match the offer.
+After the \File{evidence/alm/regressions.txt}{failures} on \href{https://github.com/jmelo11/quantsupport/tree/db44404469f03cd2ce78899f19a82ee9e1069219}{db444044}, \Test{R38} isolates plan dates, \Test{R12} rejects future fixings and \Test{R46} checks that signed terms match the offer.
 
-Customer desks now see the same settled balances (J02--J04). Mortgage resets update the instalment immediately in the ladder (\Test{R43} and \Test{P42}). See~\jump{25} for sampling breaches.
+Customer desks now see the same settled balances (J02--J04). Mortgage resets update the instalment immediately in the ladder (\Test{R44} and \Test{P43}). \Test{R35} and \Test{P25} exclude spurious trades. A genuine cent on either side still funds. See~\jump{25} for sampling breaches.

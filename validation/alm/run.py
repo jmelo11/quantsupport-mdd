@@ -30,8 +30,8 @@ STORE = ROOT / "evidence/alm"
 ENGINE = ROOT.parent / "quantsupport"
 BINDINGS = ROOT.parent / "quantsupport-python"
 VERSIONS = {
-    "rust": "d07fca527965db9a9704806d9a34ab95f0cb241d",
-    "python": "d8f21c8214b1a490a654d7c52f7598273f186975",
+    "rust": "8b4235c24df73c01ed31851cacd6e1b1f23905a0",
+    "python": "b825036d37806d4b695ef1fd88745bb1e5f2f97f",
 }
 STUDY = BINDINGS / "examples/alm/stochastic_alm.py"
 PATH_COUNTS = (4096, 65536)
@@ -46,7 +46,14 @@ HISTORY = {
     "sharing_a_market_grid_does_not_import_another_banks_decisions_or_reports": "Calendar",
     "a_future_swap_reset_cannot_be_supplied_as_a_known_fixing": "Reset",
     "signed_coupons_must_agree_with_the_offer_used_for_projected_earnings": "Offer",
+    "offsetting_portfolios_preserve_one_cent_in_either_registration_order": "Dated cancellation",
+    "test_offsetting_wholesale_balance_does_not_create_rounding_trades": "Wholesale cancellation",
 }
+
+
+def prior_failure(row):
+    """Match the unqualified test names in Rust and Python execution records."""
+    return HISTORY.get(row["test"].split("::")[-1].split(".")[-1])
 
 
 def expected_ids(counts):
@@ -77,7 +84,7 @@ def architecture_cases(directory):
     assert {row["id"] for row in tests} == expected_ids(TEST_COUNTS)
     for row in tests:
         assert row["suite"] == {"R": "Rust", "P": "Python", "Y": "Binding"}[row["id"][0]]
-        finding = HISTORY.get(row["test"].split("::")[-1])
+        finding = prior_failure(row)
         assert row["prior"] == ("FAIL" if finding else "NA")
         assert row["finding"] == (finding or "NA")
         key = "python" if row["suite"] in {"Python", "Binding"} else "rust"
@@ -236,7 +243,7 @@ def execute(directory):
         wheel = build_wheel(BINDINGS, work)
         tests = execute_suites(ENGINE, BINDINGS, VERSIONS, work, directory)
         for row in tests:
-            finding = HISTORY.get(row["test"].split("::")[-1])
+            finding = prior_failure(row)
             row.update(finding=finding or "NA", prior="FAIL" if finding else "NA")
         (directory / "test-map.csv").write_text(csv_text(tests))
         write_json(directory / "architecture.json", inspect_layers(ENGINE, BINDINGS))
