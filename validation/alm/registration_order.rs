@@ -14,7 +14,7 @@ struct GapLimitedOrigination {
     pricing: FTPPricing,
 }
 
-impl Origination for GapLimitedOrigination {
+impl OriginationRule for GapLimitedOrigination {
     fn register_market_requirements(&self, schedule: &mut OriginationSchedule<'_>) -> Result<()> {
         schedule.register_template(self.issue_date, &self.loan, &self.pricing, None)?;
         Ok(())
@@ -108,7 +108,7 @@ fn simulate_order(registration: [Desk; 3], use_gap_limit: bool) -> Result<Projec
         .with_seed(73);
     model.add_curve_model(MarketIndex::ESTR, LGMRateModel::new(0.03, 0.0, &benchmark));
     model.add_curve_model(liquidity_curve, LGMRateModel::new(0.03, 0.0, &premium));
-    let scenarios = simulation.schedule()?.prepare(&context, model)?;
+    let scenarios = simulation.market_requirements()?.prepare(&context, model)?;
     let results = simulation.simulate(&scenarios)?;
 
     let mut lending = 0.0;

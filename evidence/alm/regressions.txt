@@ -59,3 +59,16 @@ AssertionError: False is not true
 FAIL: test_offsetting_wholesale_balance_does_not_create_rounding_trades (test_alm_funding.FundingTests.test_offsetting_wholesale_balance_does_not_create_rounding_trades) (rule='RollingFundingOrigination', first=Portfolio(identifier="Assets", trades=1))
 AssertionError: False is not true
 FAILED (failures=4)
+
+Local development run, 29 December 2026
+Rust 123f1ef6a4e100995159ba4754cf0f0c514eab8e with the new savings campaign test before the desk calendar fix.
+Both desks use the same term and curves. The January campaign should issue once on each path.
+The February subscription on another desk produced a second EUR 500 campaign deposit.
+running 1 test
+
+thread 'alm::portfolio::tests::trading_on_another_desk_cannot_reopen_an_opening_savings_campaign' (280926) panicked at src/alm/portfolio.rs:1470:17:
+assertion `left == right` failed
+  left: [("Campaign", Date { base_date: 2026-01-15 }, 500.0), ("Campaign", Date { base_date: 2026-02-15 }, 500.0), ("Subscriptions", Date { base_date: 2026-02-15 }, 1000.0)]
+ right: [("Campaign", Date { base_date: 2026-01-15 }, 500.0), ("Subscriptions", Date { base_date: 2026-02-15 }, 1000.0)]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test alm::portfolio::tests::trading_on_another_desk_cannot_reopen_an_opening_savings_campaign ... FAILED

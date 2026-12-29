@@ -35,7 +35,7 @@ def reprice(study: dict[str, Any], paths: int, rate_seed: int = 73,
     })
     market = qs.PricingContext(
         qs.QuoteStore.from_dict({"reference_date": REPORTS[0], "quotes": quotes}),
-        study["curves"], fixings=study["fixings"], simulations=[model],
+        study["curves"], fixings=study["fixings"], anchor_fixings=True, simulations=[model],
         csa_policy=qs.SingleCurveCSADiscountPolicy(study["eur"], euribor),
     )
 
@@ -69,6 +69,8 @@ def reprice(study: dict[str, Any], paths: int, rate_seed: int = 73,
     forecast = qs.ALMSimulation(euribor, REPORTS[-1], reports=REPORTS[:-1], roll_down=[liquidity])
     forecast.add_portfolio(mortgages, keep_trades=False)
     forecast.add_portfolio(treasury, keep_trades=False)
+    # Match the tutorial’s observation grid when repricing the recorded path risks.
+    forecast.record_fixings(euribor, [REPORTS[0], REPORTS[3]])
     with market:
         return forecast.simulate().earnings.to_frame()
 
@@ -318,11 +320,14 @@ def reporting_tables(study: dict[str, Any]) -> dict[str, pd.DataFrame]:
     ]
     deals = study["issues"]
     error = deals.customer_rate - deals.benchmark - deals.liquidity_premium - deals.margin
+    selected_rates = study["downside_rates"]
+    assert selected_rates.index.strftime("%Y-%m-%d").tolist() == [REPORTS[0], REPORTS[3]]
     stats = pd.DataFrame([{
         "ad_paths": study["risk_paths"], "ad_income": study["risk"].income,
         "downside_path": study["downside_path"], "already_indexed": study["already_indexed"],
         "conversions": study["conversions"], "extra_debt": study["extra_debt"],
         "max_quote_error": error.abs().max(),
+        "opening_reset": selected_rates.iloc[0], "april_reset": selected_rates.iloc[1],
         "sales_count": len(study["sales"]), "reported_runoff": study["stock"].nii.sum(),
         "extra_nii": study["growth"].nii.sum(), "extra_lp": study["growth"].liquidity_premium.sum(),
     }])

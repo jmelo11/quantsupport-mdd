@@ -56,42 +56,49 @@ January 2027 & 1.31 & 3.76 & 0.14 & 4.53\\
 
 \sheet{V\quad Validation}{Software evidence and defects}
 \Sec{33}
-\lead{H\quad Are boundaries observable and testable?} H01 counts ALM files mentioning designated infrastructure tokens. H02 counts shared Rust files with selected ALM references. H03 checks the live data frame's 21 column names and order against native variants. H04 counts ALM module indexes with function or implementation bodies.
+\lead{H\quad Boundaries and reproduction.} The \File{evidence/alm/architecture.json}{inspection} checks framework and ALM dependencies (H01, H02, H07), 21 reporting columns (H03) and module indexes (H04). H05 replays 25 portfolio, five projection and four market tests externally. H06 and H08 compare notebook output and source with the script. H09--H11 check imports, named fields and visibility in 36 ALM files. Source scans can miss macros and indirect dependencies.
 
-\Results{H01 H02 H03 H04 H05 H06 H07 H08}
+\Results{H01 H02 H03 H04 H05 H06 H07 H08 H09 H10 H11}
 
-H05 recompiles the 24 portfolio, five projection and three market tests as external Rust consumers. Only import paths change. H06 matches stdout of the saved notebook and fresh Python study. H07 counts references to ALM in the binding's pricing modules. H08 matches all paired code and Markdown cells, omitting only the Colab setup.
+The \File{validation/alm/suites.py}{runner} uses a fresh wheel. The 34 replays are part of the 106 Rust tests in \jump{45}. Six binding and 90 Python tests also passed. All 37 code cells ran and produced six figures. The source comparison excludes Colab setup.
 
-\lead{Limits of inspection.} The \File{evidence/alm/architecture.json}{source inspection} is lexical. It may miss aliases, generated code and transitive dependencies. Check the lifecycle and extension examples in \jump{19} alongside the counts. Public tests use real portfolios and deterministic rates without a database or mocked pricing service.
+\lead{M\quad Can a report change a lending decision?} Insert a 16 March report before sales on 15 April and 15 July. M36--M40 use zero volatility and M41--M45 use 1\%. Within each block, the first pair measures maximum offer (bp) and NII (EUR) changes on 16 paths at seed 73. The next pair adds a March fixing to the shared grid. The last row counts approval mismatches.
 
-\lead{Local execution.} All 85 selected native tests, six binding tests in Rust and 82 Python tests passed with no skips. The 32 public replays are a subset. See \jump{45} for individual sources. The supplement has 130 additional criteria, some using these same executions.
+\Results{M36 M37 M38 M39 M40 M41 M42 M43 M44 M45}
 
-\lead{Reproduce the observations.} The \File{validation/alm/suites.py}{suite runner} builds a release wheel and imports it from a new directory. The tutorial runs the plan, run-off, a gradient and a curve shock. The \File{validation/alm/experiments.py}{experiments} add finite differences, stresses and sample refinements. The \File{validation/alm/run.py}{driver} retains 16 tables, the market, both reports, test results and input digests.
+The \File{validation/alm/calendar_decisions.rs}{separate decision rule} lends EUR~100\,000 on 15 April only when the 90-day ACT/365 simple rate is at most 3.1\%. M40 and M45 check \File{evidence/alm/calendar-decisions.csv}{each of 32 paths} and both merge orders. Approvals stay at 32 and 16 respectively. Each loan has one matching funding ticket and earns EUR~373.97 after LP over 91 days. Previously, \File{evidence/alm/decisions-prior.txt}{six approvals changed}. One \File{evidence/alm/market-prior.txt}{offer} moved by 96.465 bp and path NII by EUR~104.64.
 
-\lead{Registration order.} On 15 February one desk lends EUR~100\,000. A second lends EUR~50\,000 when the settled shortfall is below EUR~50\,000. The empty opening bank qualifies. Treasury finances both amounts. Run each of six desk orders and a fixed-volume control. The \File{evidence/alm/registration-prior.csv}{earlier run} on \href{https://github.com/jmelo11/quantsupport/tree/69fd1c1bc218423b7e976ac27fed22aa4f898dbd}{69fd1c1} lost the optional loan in three orders.
+\sheet{V\quad Validation}{Publication timing and forecast risk}
+\begingroup\small\linespread{0.97}\selectfont
+\lead{M\quad Has the index published?} On 15 January 2026 value a EUR~100\,000 ACT/360 loan for one year with zero spread and volatility. Fixings on 13 and 15 January accrue from the 15th. The future control starts on the 16th. Each block tests absent, zero and 6\% entries, first with anchoring, then with projection only.
 
-\note{The 36 code cells ran in order in a fresh local kernel. The script matched the saved text exactly. Both produced six charts. H06 and H08 compare text and source. Chart rendering can vary with platform and font versions.}
+\Results{M01 M02 M03 M04 M05 M06 M07 M08 M09 M10 M11 M12 M13 M14 M15 M16 M17 M18}
+
+M01 requires two missing-history errors. M02--M18 compare pricer, path and recorded interest (EUR) with $Nr\,365/360$ when published or $N(D_s/D_e-1)$ otherwise. $D_s,D_e$ discount the accrual start and end. Future entries must stay invisible.
+
+\Results{M19 M20 M21 M22 M23 M24 M25 M26 M27 M28 M29 M30 M31 M32 M33 M34 M35}
+
+M19--M35 repeat M02--M18 for forecast risk in EUR/bp. Each row shows the worst match to $10^{-4}N D_s/D_e$ if projected, zero if known, across the recorded slope and two central differences ($\pm0.01$ bp). See \File{evidence/alm/market-review.json}{observations} and \File{validation/alm/market_review.py}{calls}.\par
+\endgroup
 
 \sheet{V\quad Validation}{Registration order and language agreement}
-\lead{J\quad Order effects.} Check maximum errors in EUR for fixed lending (J01), conditional lending, borrowing and seven-day NII (J02--J04).
+\lead{J\quad Order effects.} Lend EUR~100\,000 plus EUR~50\,000 if the settled gap is below EUR~50\,000. Check both volumes, borrowing and seven-day NII in six desk orders (EUR).
 
 \Results{J01 J02 J03 J04}
 
-Both sides use a two-year monthly bullet. The common benchmark cancels. With benchmark 3\%, liquidity zero 0.4\% and discounted coupon annuity $A$, the independent income is
+Monthly, two-year bullets use a 3\% benchmark, a 0.4\% LP zero rate and discounted annuity $A$. The benchmark cancels. Expected income is
 \[
  150\,000\,\frac{7}{365}
  \left[0.015-0.002+\frac{e^{-0.06}(e^{0.008}-1)}{A}\right].
 \]
-The \File{validation/alm/registration_order.rs}{diagnostic} gives EUR~48.62 in \File{evidence/alm/registration-order.csv}{all twelve runs}. \Test{R24} adds prepayment and a signed commitment. \Test{P76} tests matched funding and sensitivities.
+The \File{validation/alm/registration_order.rs}{diagnostic} gives EUR~48.62 in \File{evidence/alm/registration-order.csv}{all twelve runs}. The \File{evidence/alm/registration-prior.csv}{earlier version} lost three approvals. \Test{R25} adds prepayment and a signed commitment. \Test{P83} tests matched funding and sensitivities.
 
-\lead{L\quad Language agreement.} Compare \File{evidence/alm/rust-study.txt}{Rust} and Python in six cases (L01--L06), run-off, extra NII and conditional loss (L07) within 0.005 EUR or percentage points. L08 scales monthly offer, debt and LP errors on path 910 by half a printed unit (0.005 bp). L09--L12 allow EUR~500 on each rounded map.
+\lead{L\quad Language agreement.} Compare \File{evidence/alm/rust-study.txt}{Rust} and Python on six stresses and production income (L01--L07, 0.005 EUR or pp). L08 uses half a printed unit for 12 monthly rates on path 910. L09--L12 allow EUR~500 on rounded maps. L13 checks the opening and April resets to 0.0005 bp.
 
-\Results{L01 L02 L03 L04 L05 L06 L07 L08 L09 L10 L11 L12}
+\Results{L01 L02 L03 L04 L05 L06 L07 L08 L09 L10 L11 L12 L13}
 
 \Sec{34}
-\textbf{No official result available.} At @queried@, \File{evidence/alm/github-actions.json}{GitHub Actions} listed no matching runs for the \href{@rustjob@}{Rust} or \href{@pythonjob@}{Python} revisions. Independent review remains pending.
+At @queried@, \File{evidence/alm/github-actions.json}{GitHub Actions} listed no runs for the \href{@rustjob@}{Rust} or \href{@pythonjob@}{Python} revisions. Independent review remains pending.
 
 \Sec{35}
-After the \File{evidence/alm/regressions.txt}{failures} on \href{https://github.com/jmelo11/quantsupport/tree/db44404469f03cd2ce78899f19a82ee9e1069219}{db444044}, \Test{R38} isolates plan dates, \Test{R12} rejects future fixings and \Test{R46} checks that signed terms match the offer.
-
-Customer desks now see the same settled balances (J02--J04). Mortgage resets update the instalment immediately in the ladder (\Test{R44} and \Test{P43}). \Test{R35} and \Test{P25} exclude spurious trades. A genuine cent on either side still funds. See~\jump{25} for sampling breaches.
+The \File{evidence/alm/regressions.txt}{regressions} cover plan dates (\Test{R39}), future fixings (\Test{R13}) and offer terms (\Test{R48}) after \href{https://github.com/jmelo11/quantsupport/tree/db44404469f03cd2ce78899f19a82ee9e1069219}{db444044}. \Test{R42} prevents another desk from repeating a EUR~500 campaign. \Test{R46} and \Test{P49} check instalments on reset. \Test{R36} and \Test{P25} preserve genuine cents and exclude spurious trades. See \jump{25} for sampling breaches.

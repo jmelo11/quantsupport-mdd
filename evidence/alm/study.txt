@@ -23,6 +23,8 @@ First maturity 2026-01-16  |  Last maturity 2056-01-15
 Mean NII            €122,163
 Fifth percentile    €119,358  (scenario 910)
 Below €110,000      0 of 1,024 paths (0.0%)
+Euribor 12M on 2026-01-15  |  2.36000%
+Euribor 12M on 2026-04-15  |  2.05625%
 Expected annual contribution after LP  €60,931
 NII from existing business     €99,505.42
 Extra NII from production      €22,657.48

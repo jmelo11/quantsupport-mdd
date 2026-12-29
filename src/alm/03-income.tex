@@ -25,11 +25,11 @@ For budget $K$, let $\mathcal M=\{j:Y_j<K\}$. The miss probability is $p_K=\sum_
 \Sub{8}
 Reverse-mode automatic differentiation (AD) accumulates $\sum_j\partial_\theta Y_j/N$ over $N$ equally weighted paths, following the decisions taken. Multiply by a shock $h$ in input units to obtain the local EUR change. The objective excludes separately reported liquidity expense and swap accrual. An LP shift can still change $Y$ through customer offers.
 
-\note{The model produces a distribution conditional on its measure. An expectation of accounting accruals under pricing dynamics is not automatically a real-world income forecast.}
+\note{Choose the measure to suit the decision. In \Test{P90}, raising the probability of a 1\% April reset from 50\% to 75\% (otherwise 5\%) cuts expected NII by EUR~99.73 on EUR~40\,000 for 91 days. Reweighting the same two states gives the same answer.}
 
 \sheet{II\quad Interpretation}{What a change in NII means}
 \Sec{10}
-An extra report splits accrued interest over the same contractual interval. On identical market observations it should leave total NII unchanged. A change to the actual booking date can alter interest and funding. Changing a simulated time grid can change the random coordinates even with a fixed seed. Use a shared prepared grid or verify equal observations when comparing policies.
+An extra income report splits the accrual without adding a market step. Booking a loan earlier changes its funding date. Ordering an additional valuation can also change the random coordinates even with a fixed seed. When either plan needs new prices, prepare the union once and compare the same paths.
 
 Prepayment reduces opening principal for later accruals. Its net effect depends on interest lost, any reinvestment and the cost of funding released. Treasury places released funds at current terms while the original debt continues to accrue. A larger CPR need not have the same income effect in every portfolio.
 
@@ -46,7 +46,7 @@ Bank, before credit costs & 700 & 150 & 550\\
 \end{tbl}
 
 \Sec{12}
-The engine returns the earnings rows for each scenario. The \Source{python}{examples/alm/stochastic_alm.py}{323}{user calculation} sums those rows within paths, chooses weights and selects the first ranked total covering probability $\alpha$. With equal weights use rank $\lceil N\alpha\rceil$. Retain the path identifier. A loss conditional on missing a budget differs from a lower-tail expected shortfall.
+The engine returns the earnings rows for each scenario. The \Source{python}{examples/alm/stochastic_alm.py}{337}{user calculation} sums those rows within paths, chooses weights and selects the first ranked total covering probability $\alpha$. With equal weights use rank $\lceil N\alpha\rceil$. Retain the path identifier. A loss conditional on missing a budget differs from a lower-tail expected shortfall.
 
 \lead{Funding attribution.} Run the same book with new production disabled. Subtract that run-off case from the business plan to obtain incremental net borrowing and cost. Divide mean period cost by mean principal-days and multiply by 360. Show the rate only for positive exposure. All-in debt cost includes benchmark, margin and LP.
 

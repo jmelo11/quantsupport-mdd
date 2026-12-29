@@ -1,45 +1,26 @@
-\sheet{VI\quad Model governance}{Conditions for use}
+\sheet{VI\quad Model governance}{Conditions for use and monitoring}
 \Sec{36}
-\lead{Exposure coverage.} The study assumes a performing mortgage book and sufficient wholesale funding. Fourteen loans exit their introductory rate after opening. The transition changes the coupon and instalment. No additional event-driven prepayment spike is assumed.
-
-\lead{Behaviour and rates.} Dated CPR and lognormal sales omit dependence on price, age, macroeconomic stress and competitor offers. Euribor 12M is a single-factor proxy for lending and wholesale borrowing. Deterministic liquidity roll-down excludes stress widening. A live treasury curve and a separate index basis may change the result materially.
-
-\lead{Measurement.} The opening balance uses the initial amortization rate. Replace it with actual servicing balances and payment history before forecasting. A final-day sale earns no interest in this projection. An apparent income gain can displace cost into the next period or reduce economic value.
+Loans perform. Wholesale borrowing and placement rates are symmetric. A fixed LP and one benchmark factor omit access and basis stress. The 14 conversions change instalments without triggering extra prepayments. Sales and CPR omit competition and joint macroeconomic shocks. A sale on the last day earns no interest in this horizon.
 
 \Sec{37}
-The following qualitative priorities reflect the experiment's exposures. Each proposed control needs a named institutional owner.
-
-\begin{tbl}{P{31mm}P{55mm}P{59mm}}
+\begin{tbl}{P{30mm}P{55mm}P{60mm}}
 \textbf{Priority} & \textbf{Failure mode} & \textbf{Evidence required}\\
 \midrule
-High, market & Model probabilities treated as realized miss frequencies. & Backtest and challenge the measure, factors, basis and tail stability.\\
-High, treasury & Matched terms or symmetric placement rates are unavailable. & Firm capacity, collateral and a maturity ladder past the horizon.\\
-High, behaviour & Volumes or runoff overstate mortgage principal. & Observed cohort outcomes and joint price and volume stresses.\\
-High, operations & Wrong sign, date, missing issue or reset leakage. & Tie to trade, ledger and fixing sources. Stop on any unexplained difference.\\
-Material, numerical & Small spread decisions reverse across samples. & Replicated simulations, grid refinement and full repricing of price alternatives.\\
+High, market & Model probabilities mistaken for realized frequencies & Backtest the measure, factors, basis and income tails.\\
+High, Treasury & Matched tenors unavailable & Confirm executable terms, lines and collateral through maturity.\\
+High, behaviour & Balances overstated & Compare cohorts and stress price, volume and runoff together.\\
+High, operations & Wrong sign, date or reset & Tie every position and publication to the ledger and data sources.\\
+Material, numerical & Unstable limit decision & Refine the sample and grid. Reprice both sides of thresholds.\\
 \end{tbl}
 
 \Sec{38}
-Restrict the current edition to development and scenario comparison. Require finance reconciliation, independent review, a documented choice of measure and approved local controls before wider use. Where results straddle a threshold, escalate the range of outcomes and obtain a fresh executable quote. Withhold an automatic trading recommendation.
+Use for development until independent review, ledger reconciliation, measure selection and formal approval. Escalate unexplained gaps and uncertain limit decisions.
 
-\sheet{VI\quad Model governance}{Monitoring, changes and conclusion}
 \Sec{39}
-\begin{tbl}{P{38mm}P{111mm}}
-\textbf{Proposed owner} & \textbf{Review and response}\\
-\midrule
-Operations, each run & Reconcile counts, notional, commitments, accrued interest and reset availability by desk. Explain every rejected contract and failed market request before proceeding.\\
-Treasury, each deal & Record executable benchmark, LP, margin and size. Check principal due by date against committed lines and eligible unencumbered reserves. Escalate an uncovered bucket.\\
-Risk, each comparison & Keep common dates and scenarios. Rerun the tail with fresh scrambles and a refined sample. Report business limits with sampling ranges and downside attribution.\\
-Finance, monthly & Bridge projected to realized interest by volume, timing, margin and curve. Separate prior accrual cash, internal FTP and swap settlements. Investigate systematic residuals.\\
-Model owner, quarterly & Reassess CPR near resets, sales by rate type and wholesale funding spreads. Compare stressed and observed changes across cohorts and products. Revisit limits when the portfolio mix changes.\\
-\end{tbl}
+Operations should reconcile balances, commitments and publications at each cut. Treasury confirms size, benchmark and LP per deal. Risk repeats tail tests with fresh scrambles. Finance explains monthly variances. The owner reviews CPR near resets, sales mix and spreads quarterly.
 
 \Sec{40}
-Version contracts, contexts, source commits, numerical settings, input files, seeds, time grids and outputs together. Before accepting a change, reproduce the archived decision and its exceptions, then run old and new implementations on common inputs. Separate a change of methodology from a correction to the same specification.
-
-Two \File{evidence/alm/market-review.txt}{market review cases} remain open. The \Source{rust}{src/pricers/fixedincome/loanpricer.rs}{160}{loan pricer} and \Source{rust}{src/simulations/scenariomarket.rs}{95}{projection} can disagree on a fixing published today. Also, a report can change random draws if it expands the model grid. Require one publication convention and compare policies on a common observation grid before drawing pricing conclusions.
+Version the portfolio, inputs, publication cut, grids, seeds, revisions and outputs. Reproduce the prior result before changing policy. Run M01--M45 to detect the \File{evidence/alm/publication-prior.txt}{earlier fixing discrepancy} and any report effects on offers.
 
 \Sec{41}
-\lead{Developer conclusion.} Local evidence supports comparative analysis for the specified inputs. Both principal and repricing close by date, including during runoff. A 10 bp higher curve costs EUR~8\,671 of mean NII. Obtain firm quotes for both sides and validate contractual rates and timing before committing to the production plan.
-
-\note{Pending decisions include independent validation of methodology and code, a policy for permissible uses, assignment of a model owner and formal approval by the adopting institution. Review the nine coarse-sample breaches before selecting a production path count.}
+Both ladders close, yet a 10 bp higher curve costs EUR~8\,671 of mean NII. Obtain firm quotes on both sides. Review the nine coarse-sample breaches before choosing a path count.

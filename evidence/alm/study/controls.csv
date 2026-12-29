@@ -1,2 +1,2 @@
-ad_paths,ad_income,downside_path,already_indexed,conversions,extra_debt,max_quote_error,sales_count,reported_runoff,extra_nii,extra_lp
-128,122207.10502944053,910,16,14,2890806.785415808,6.938893903907228e-18,36864,99505.42350388013,22657.478195567353,7191.636534517922
+ad_paths,ad_income,downside_path,already_indexed,conversions,extra_debt,max_quote_error,opening_reset,april_reset,sales_count,reported_runoff,extra_nii,extra_lp
+128,122207.10502944053,910,16,14,2890806.785415808,6.938893903907228e-18,0.0236,0.020562529275360775,36864,99505.42350388013,22657.478195567353,7191.636534517922

@@ -19,7 +19,7 @@ from runpy import run_path
 from benchmarks import (
     convergence_observations, loan_observations, offer_observations,
     reference_cases, reset_observations, study_cases, treasury_observations,
-    language_cases, registration_cases, reporting_cases,
+    language_cases, market_cases, registration_cases, reporting_cases,
 )
 from suites import (
     PUBLIC_MODULES, TEST_COUNTS, build_wheel, column_mismatches, command, execute_suites, inspect_layers,
@@ -30,19 +30,20 @@ STORE = ROOT / "evidence/alm"
 ENGINE = ROOT.parent / "quantsupport"
 BINDINGS = ROOT.parent / "quantsupport-python"
 VERSIONS = {
-    "rust": "8b4235c24df73c01ed31851cacd6e1b1f23905a0",
-    "python": "b825036d37806d4b695ef1fd88745bb1e5f2f97f",
+    "rust": "e19eb6cf2bfe537d796dd4c91cbb4505e39ffc93",
+    "python": "f628dab25bb511d0f960f7a7495feb8398444835",
 }
 STUDY = BINDINGS / "examples/alm/stochastic_alm.py"
 PATH_COUNTS = (4096, 65536)
 SEEDS = (73, 101, 211, 307, 401)
 CASE_COUNTS = {
-    "A": 8, "B": 14, "C": 6, "D": 17, "E": 10, "F": 10, "G": 10, "H": 8,
-    "I": 7, "J": 4, "K": 24, "L": 12,
+    "A": 8, "B": 14, "C": 6, "D": 17, "E": 10, "F": 10, "G": 10, "H": 11,
+    "I": 7, "J": 4, "K": 24, "L": 13, "M": 45,
 }
 PROCEDURES = sorted(path for path in (ROOT / "validation/alm").iterdir()
                     if path.suffix in {".py", ".rs", ".txt"})
 HISTORY = {
+    "trading_on_another_desk_cannot_reopen_an_opening_savings_campaign": "Desk calendar",
     "sharing_a_market_grid_does_not_import_another_banks_decisions_or_reports": "Calendar",
     "a_future_swap_reset_cannot_be_supplied_as_a_known_fixing": "Reset",
     "signed_coupons_must_agree_with_the_offer_used_for_projected_earnings": "Offer",
@@ -94,7 +95,7 @@ def architecture_cases(directory):
         assert row["url"] == url
     assert {row["finding"] for row in tests if row["prior"] == "FAIL"} == set(HISTORY.values())
     assert len(layers["measure_order"]) == len(layers["data_frame_columns"]) == 21
-    assert layers["alm_files"] == 21 and layers["shared_files"] == 197 and layers["pricing_files"] == 9
+    assert layers["alm_files"] == 22 and layers["shared_files"] == 197 and layers["pricing_files"] == 9
     yield "H01", 33, "Prohibited framework references in ALM", "files", 0, 0, len(layers["framework_references"])
     yield "H02", 33, "Reverse references in shared Rust modules", "files", 0, 0, len(layers["reverse_references"])
     mismatches = column_mismatches(layers["measure_order"], layers["data_frame_columns"])
@@ -115,6 +116,10 @@ def architecture_cases(directory):
     yield "H08", 33, "Script and notebook source parity", "flag", 1, 0, int(
         sources["script"] == sources["notebook"]
     )
+    assert layers["checked_files"] == 36
+    yield "H09", 33, "Parent, prelude, renamed or glob imports", "files", 0, 0, len(layers["ambiguous_imports"])
+    yield "H10", 33, "Exposed named struct fields", "files", 0, 0, len(layers["exposed_fields"])
+    yield "H11", 33, "Restricted visibility in ALM", "files", 0, 0, len(layers["restricted_visibility"])
 
 
 def study_sources(script, cells):
@@ -153,7 +158,7 @@ def decision(key, section, test, unit, reference, limit, observed):
             "C": "benchmarks.py#offer_observations", "F": "benchmarks.py#convergence_observations",
             "H": "run.py#architecture_cases", "I": "benchmarks.py#reset_observations",
             "J": "benchmarks.py#registration_cases", "K": "benchmarks.py#reporting_cases",
-            "L": "benchmarks.py#language_cases",
+            "L": "benchmarks.py#language_cases", "M": "benchmarks.py#market_cases",
         }.get(key[0], "benchmarks.py#study_cases"),
         "procedure": key[0], "prior_result": "NA",
     }
@@ -190,6 +195,7 @@ def compare(directory):
         rows.append(dict(decision(*case), prior_result=earlier[case[0]]))
     rows.extend(decision(*case) for case in reporting_cases(directory))
     rows.extend(decision(*case) for case in language_cases(directory))
+    rows.extend(decision(*case) for case in market_cases(directory))
     assert len(detail) == 70 and len(rows) == sum(CASE_COUNTS.values())
     assert {row["id"] for row in rows} == expected_ids(CASE_COUNTS)
     return rows, detail
@@ -235,7 +241,10 @@ def execute(directory):
     # These are retained observations about past revisions. A replay cannot
     # infer their outcome or past workflow visibility from current sources.
     if directory != STORE:
-        for record in ("registration-prior.csv", "regressions.txt", "github-actions.json"):
+        for record in (
+            "registration-prior.csv", "market-prior.txt", "publication-prior.txt",
+            "decisions-prior.txt", "regressions.txt", "github-actions.json",
+        ):
             (directory / record).write_bytes((STORE / record).read_bytes())
     with tempfile.TemporaryDirectory() as temporary:
         work = Path(temporary)
@@ -248,11 +257,8 @@ def execute(directory):
         (directory / "test-map.csv").write_text(csv_text(tests))
         write_json(directory / "architecture.json", inspect_layers(ENGINE, BINDINGS))
         print("Running contract controls, the decision study and path-count refinements.", flush=True)
-        # Retain two open market review observations separately from the acceptance checks.
-        review = io.StringIO()
-        with redirect_stdout(review):
-            run_path(str(ROOT / "validation/alm/market_review.py"), run_name="__main__")
-        (directory / "market-review.txt").write_text(review.getvalue())
+        from market_review import market_observations
+        write_json(directory / "market-review.json", market_observations())
         contracts = loan_observations() | treasury_observations() | offer_observations()
         os.environ["MPLBACKEND"] = "Agg"
         # Numerical dependencies and the extension are needed only for a live run.

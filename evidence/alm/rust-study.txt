@@ -4,6 +4,8 @@
 Base plan                mean 122162.90 | change +0.00 | P05 119357.99 | below budget 0.00% | after LP 60931.34
 Run-off NII 99505.42 | Extra NII from production 22657.48
 Budget EUR 110000 | P05 scenario 910
+Euribor 12M on 2026-01-15 | 2.36000%
+Euribor 12M on 2026-04-15 | 2.05625%
 Scenario 910 | existing and incremental funding, annual rates
 Period end    New mortgage rate   Existing debt   Existing LP   Extra debt   Extra LP
 2026-02-15              4.245%          2.764%       45.95bp            —          —

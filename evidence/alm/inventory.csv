@@ -78,10 +78,13 @@ H01,33,Prohibited framework references in ALM,files,0,0,0,0,NA,0,PASS,validation
 H02,33,Reverse references in shared Rust modules,files,0,0,0,0,NA,0,PASS,validation/alm/run.py#architecture_cases,H,NA
 H03,33,Inconsistent reporting column assignments,count,0,0,0,0,NA,0,PASS,validation/alm/run.py#architecture_cases,H,NA
 H04,33,Implementations in ALM module indexes,files,0,0,0,0,NA,0,PASS,validation/alm/run.py#architecture_cases,H,NA
-H05,33,Public consumer replays,count,32,32,0,0,0.0,0,PASS,validation/alm/run.py#architecture_cases,H,NA
+H05,33,Public consumer replays,count,34,34,0,0,0.0,0,PASS,validation/alm/run.py#architecture_cases,H,NA
 H06,33,Notebook and script reporting parity,flag,1,1,0,0,0.0,0,PASS,validation/alm/run.py#architecture_cases,H,NA
 H07,33,Binding pricing imports of ALM,files,0,0,0,0,NA,0,PASS,validation/alm/run.py#architecture_cases,H,NA
 H08,33,Script and notebook source parity,flag,1,1,0,0,0.0,0,PASS,validation/alm/run.py#architecture_cases,H,NA
+H09,33,"Parent, prelude, renamed or glob imports",files,0,0,0,0,NA,0,PASS,validation/alm/run.py#architecture_cases,H,NA
+H10,33,Exposed named struct fields,files,0,0,0,0,NA,0,PASS,validation/alm/run.py#architecture_cases,H,NA
+H11,33,Restricted visibility in ALM,files,0,0,0,0,NA,0,PASS,validation/alm/run.py#architecture_cases,H,NA
 I01,25,Deterministic refinancing of the gap,EUR,13972.558476372184,13972.558476372204,2.000888343900442e-11,2.000888343900442e-11,1.4320128609831734e-15,1e-07,PASS,validation/alm/benchmarks.py#reset_observations,I,PASS
 I02,25,Ninety percent interval at zero volatility,EUR,0,0.0,0.0,0.0,NA,1e-07,PASS,validation/alm/benchmarks.py#reset_observations,I,PASS
 I03,25,Exact Gaussian case mean,EUR,13971.63821179834,13971.638170038266,-4.1760073145269416e-05,4.1760073145269416e-05,2.9889174420509367e-09,0.02,PASS,validation/alm/benchmarks.py#reset_observations,I,PASS
@@ -129,3 +132,49 @@ L09,33,Selected path mortgage ir map,EUR,0,485.67179641639814,485.67179641639814
 L10,33,Selected path mortgage principal map,EUR,0,484.30948466900736,484.30948466900736,484.30948466900736,NA,500,PASS,validation/alm/benchmarks.py#language_cases,L,NA
 L11,33,Selected path net ir map,EUR,0,1.1641532182693481e-10,1.1641532182693481e-10,1.1641532182693481e-10,NA,500,PASS,validation/alm/benchmarks.py#language_cases,L,NA
 L12,33,Selected path net funding map,EUR,0,1.1641532182693481e-10,1.1641532182693481e-10,1.1641532182693481e-10,NA,500,PASS,validation/alm/benchmarks.py#language_cases,L,NA
+L13,33,Selected path opening and April resets,rate,0,2.927536077793058e-08,2.927536077793058e-08,2.927536077793058e-08,NA,5e-08,PASS,validation/alm/benchmarks.py#language_cases,L,NA
+M01,33,2026-01-13 anchor absent missing-history errors,count,2,2,0,0,0.0,0,PASS,validation/alm/benchmarks.py#market_cases,M,NA
+M02,33,2026-01-13 anchor 0% coupon,EUR,0.0,0.0,0.0,0.0,NA,1e-08,PASS,validation/alm/benchmarks.py#market_cases,M,NA
+M03,33,2026-01-13 anchor 6% coupon,EUR,6083.333333333333,6083.333333333333,0.0,0.0,0.0,1e-08,PASS,validation/alm/benchmarks.py#market_cases,M,NA
+M04,33,2026-01-13 forecast absent coupon,EUR,2275.503416444602,2275.503416444602,0.0,0.0,0.0,1e-08,PASS,validation/alm/benchmarks.py#market_cases,M,NA
+M05,33,2026-01-13 forecast 0% coupon,EUR,2275.503416444602,2275.503416444602,0.0,0.0,0.0,1e-08,PASS,validation/alm/benchmarks.py#market_cases,M,NA
+M06,33,2026-01-13 forecast 6% coupon,EUR,2275.503416444602,2275.503416444602,0.0,0.0,0.0,1e-08,PASS,validation/alm/benchmarks.py#market_cases,M,NA
+M07,33,2026-01-15 anchor absent coupon,EUR,2275.503416444602,2275.503416444602,0.0,0.0,0.0,1e-08,PASS,validation/alm/benchmarks.py#market_cases,M,NA
+M08,33,2026-01-15 anchor 0% coupon,EUR,0.0,0.0,0.0,0.0,NA,1e-08,PASS,validation/alm/benchmarks.py#market_cases,M,NA
+M09,33,2026-01-15 anchor 6% coupon,EUR,6083.333333333333,6083.333333333333,0.0,0.0,0.0,1e-08,PASS,validation/alm/benchmarks.py#market_cases,M,NA
+M10,33,2026-01-15 forecast absent coupon,EUR,2275.503416444602,2275.503416444602,0.0,0.0,0.0,1e-08,PASS,validation/alm/benchmarks.py#market_cases,M,NA
+M11,33,2026-01-15 forecast 0% coupon,EUR,2275.503416444602,2275.503416444602,0.0,0.0,0.0,1e-08,PASS,validation/alm/benchmarks.py#market_cases,M,NA
+M12,33,2026-01-15 forecast 6% coupon,EUR,2275.503416444602,2275.503416444602,0.0,0.0,0.0,1e-08,PASS,validation/alm/benchmarks.py#market_cases,M,NA
+M13,33,2026-01-16 anchor absent coupon,EUR,2276.0354909892476,2276.035490989248,4.547473508864641e-13,4.547473508864641e-13,1.9979800520984603e-16,1e-08,PASS,validation/alm/benchmarks.py#market_cases,M,NA
+M14,33,2026-01-16 anchor 0% coupon,EUR,2276.0354909892476,2276.035490989248,4.547473508864641e-13,4.547473508864641e-13,1.9979800520984603e-16,1e-08,PASS,validation/alm/benchmarks.py#market_cases,M,NA
+M15,33,2026-01-16 anchor 6% coupon,EUR,2276.0354909892476,2276.035490989248,4.547473508864641e-13,4.547473508864641e-13,1.9979800520984603e-16,1e-08,PASS,validation/alm/benchmarks.py#market_cases,M,NA
+M16,33,2026-01-16 forecast absent coupon,EUR,2276.0354909892476,2276.035490989248,4.547473508864641e-13,4.547473508864641e-13,1.9979800520984603e-16,1e-08,PASS,validation/alm/benchmarks.py#market_cases,M,NA
+M17,33,2026-01-16 forecast 0% coupon,EUR,2276.0354909892476,2276.035490989248,4.547473508864641e-13,4.547473508864641e-13,1.9979800520984603e-16,1e-08,PASS,validation/alm/benchmarks.py#market_cases,M,NA
+M18,33,2026-01-16 forecast 6% coupon,EUR,2276.0354909892476,2276.035490989248,4.547473508864641e-13,4.547473508864641e-13,1.9979800520984603e-16,1e-08,PASS,validation/alm/benchmarks.py#market_cases,M,NA
+M19,33,2026-01-13 anchor 0% forecast risk,EUR/bp,0,0.0,0.0,0.0,NA,1e-08,PASS,validation/alm/benchmarks.py#market_cases,M,NA
+M20,33,2026-01-13 anchor 6% forecast risk,EUR/bp,0,0.0,0.0,0.0,NA,1e-08,PASS,validation/alm/benchmarks.py#market_cases,M,NA
+M21,33,2026-01-13 forecast absent forecast risk,EUR/bp,10.227550341644461,10.227550341073766,-5.706954908646367e-10,5.706954908646367e-10,5.579982222535568e-11,1e-08,PASS,validation/alm/benchmarks.py#market_cases,M,NA
+M22,33,2026-01-13 forecast 0% forecast risk,EUR/bp,10.227550341644461,10.227550341073766,-5.706954908646367e-10,5.706954908646367e-10,5.579982222535568e-11,1e-08,PASS,validation/alm/benchmarks.py#market_cases,M,NA
+M23,33,2026-01-13 forecast 6% forecast risk,EUR/bp,10.227550341644461,10.227550341073766,-5.706954908646367e-10,5.706954908646367e-10,5.579982222535568e-11,1e-08,PASS,validation/alm/benchmarks.py#market_cases,M,NA
+M24,33,2026-01-15 anchor absent forecast risk,EUR/bp,10.227550341644461,10.227550341073766,-5.706954908646367e-10,5.706954908646367e-10,5.579982222535568e-11,1e-08,PASS,validation/alm/benchmarks.py#market_cases,M,NA
+M25,33,2026-01-15 anchor 0% forecast risk,EUR/bp,0,0.0,0.0,0.0,NA,1e-08,PASS,validation/alm/benchmarks.py#market_cases,M,NA
+M26,33,2026-01-15 anchor 6% forecast risk,EUR/bp,0,0.0,0.0,0.0,NA,1e-08,PASS,validation/alm/benchmarks.py#market_cases,M,NA
+M27,33,2026-01-15 forecast absent forecast risk,EUR/bp,10.227550341644461,10.227550341073766,-5.706954908646367e-10,5.706954908646367e-10,5.579982222535568e-11,1e-08,PASS,validation/alm/benchmarks.py#market_cases,M,NA
+M28,33,2026-01-15 forecast 0% forecast risk,EUR/bp,10.227550341644461,10.227550341073766,-5.706954908646367e-10,5.706954908646367e-10,5.579982222535568e-11,1e-08,PASS,validation/alm/benchmarks.py#market_cases,M,NA
+M29,33,2026-01-15 forecast 6% forecast risk,EUR/bp,10.227550341644461,10.227550341073766,-5.706954908646367e-10,5.706954908646367e-10,5.579982222535568e-11,1e-08,PASS,validation/alm/benchmarks.py#market_cases,M,NA
+M30,33,2026-01-16 anchor absent forecast risk,EUR/bp,10.227603549098927,10.227603548514708,-5.842188954829908e-10,5.842188954829908e-10,5.712177761665993e-11,1e-08,PASS,validation/alm/benchmarks.py#market_cases,M,NA
+M31,33,2026-01-16 anchor 0% forecast risk,EUR/bp,10.227603549098927,10.227603548514708,-5.842188954829908e-10,5.842188954829908e-10,5.712177761665993e-11,1e-08,PASS,validation/alm/benchmarks.py#market_cases,M,NA
+M32,33,2026-01-16 anchor 6% forecast risk,EUR/bp,10.227603549098927,10.227603548514708,-5.842188954829908e-10,5.842188954829908e-10,5.712177761665993e-11,1e-08,PASS,validation/alm/benchmarks.py#market_cases,M,NA
+M33,33,2026-01-16 forecast absent forecast risk,EUR/bp,10.227603549098927,10.227603548514708,-5.842188954829908e-10,5.842188954829908e-10,5.712177761665993e-11,1e-08,PASS,validation/alm/benchmarks.py#market_cases,M,NA
+M34,33,2026-01-16 forecast 0% forecast risk,EUR/bp,10.227603549098927,10.227603548514708,-5.842188954829908e-10,5.842188954829908e-10,5.712177761665993e-11,1e-08,PASS,validation/alm/benchmarks.py#market_cases,M,NA
+M35,33,2026-01-16 forecast 6% forecast risk,EUR/bp,10.227603549098927,10.227603548514708,-5.842188954829908e-10,5.842188954829908e-10,5.712177761665993e-11,1e-08,PASS,validation/alm/benchmarks.py#market_cases,M,NA
+M36,33,0% volatility report alone maximum offer change,bp,0,0.0,0.0,0.0,NA,0,PASS,validation/alm/benchmarks.py#market_cases,M,NA
+M37,33,0% volatility report alone maximum NII change,EUR,0,0.0,0.0,0.0,NA,1e-08,PASS,validation/alm/benchmarks.py#market_cases,M,NA
+M38,33,0% volatility shared fixing grid maximum offer change,bp,0,0.0,0.0,0.0,NA,0,PASS,validation/alm/benchmarks.py#market_cases,M,NA
+M39,33,0% volatility shared fixing grid maximum NII change,EUR,0,0.0,0.0,0.0,NA,1e-08,PASS,validation/alm/benchmarks.py#market_cases,M,NA
+M40,33,0% volatility threshold decision mismatches,paths,0,0,0,0,NA,0,PASS,validation/alm/benchmarks.py#market_cases,M,NA
+M41,33,1% volatility report alone maximum offer change,bp,0,0.0,0.0,0.0,NA,0,PASS,validation/alm/benchmarks.py#market_cases,M,NA
+M42,33,1% volatility report alone maximum NII change,EUR,0,0.0,0.0,0.0,NA,1e-08,PASS,validation/alm/benchmarks.py#market_cases,M,NA
+M43,33,1% volatility shared fixing grid maximum offer change,bp,0,0.0,0.0,0.0,NA,0,PASS,validation/alm/benchmarks.py#market_cases,M,NA
+M44,33,1% volatility shared fixing grid maximum NII change,EUR,0,0.0,0.0,0.0,NA,1e-08,PASS,validation/alm/benchmarks.py#market_cases,M,NA
+M45,33,1% volatility threshold decision mismatches,paths,0,0,0,0,NA,0,PASS,validation/alm/benchmarks.py#market_cases,M,NA

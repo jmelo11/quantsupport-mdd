@@ -69,6 +69,80 @@ class EvidenceTests(unittest.TestCase):
         write_json(file, layers)
         self.assertEqual(self.decisions()["H03"]["observed"], 3)
 
+    def test_known_zero_and_projection_only_income_cannot_be_interchanged(self):
+        file = self.copy / "market-review.json"
+        raw = json.loads(file.read_text())
+        zero, projected = raw["coupons"][7], raw["coupons"][10]
+        self.assertEqual(zero["stored"], 0.0)
+        self.assertTrue(zero["anchor"])
+        self.assertFalse(projected["anchor"])
+        zero["pricer"], projected["alm"] = projected["alm"], zero["pricer"]
+        write_json(file, raw)
+        rows = self.decisions()
+        for key in ("M08", "M11"):
+            self.assertEqual(rows[key]["result"], "FAIL")
+        self.assertEqual(rows["M07"]["result"], "PASS")
+
+    def test_future_publication_cannot_enter_either_consumer(self):
+        file = self.copy / "market-review.json"
+        raw = json.loads(file.read_text())
+        future = raw["coupons"][14]
+        self.assertEqual(future["fixing"], "2026-01-16")
+        for key in ("pricer", "alm", "income"):
+            future[key] = raw["principal"] * future["stored"] * 365 / 360
+        write_json(file, raw)
+        self.assertEqual(self.decisions()["M15"]["result"], "FAIL")
+
+    def test_an_incorrect_slope_fails_even_when_coupon_amounts_are_correct(self):
+        file = self.copy / "market-review.json"
+        raw = json.loads(file.read_text())
+        raw["coupons"][6]["gradient"] = 0.0
+        raw["coupons"][8]["up"][0] += 0.01
+        write_json(file, raw)
+        rows = self.decisions()
+        for key in ("M24", "M26"):
+            self.assertEqual(rows[key]["result"], "FAIL")
+        for key in ("M07", "M09"):
+            self.assertEqual(rows[key]["result"], "PASS")
+
+    def test_opposite_path_errors_cannot_hide_behind_the_mean(self):
+        file = self.copy / "market-review.json"
+        raw = json.loads(file.read_text())
+        panel = raw["calendars"][1]
+        panel["interim"]["benchmarks"][0] += 0.0001
+        panel["observed"]["income"][0] -= 20
+        panel["observed"]["income"][1] += 20
+        write_json(file, raw)
+        rows = self.decisions()
+        for key in ("M41", "M44"):
+            self.assertEqual(rows[key]["result"], "FAIL")
+        for key in ("M42", "M43"):
+            self.assertEqual(rows[key]["result"], "PASS")
+
+    def test_both_policy_merge_orders_must_reproduce_the_approval_threshold(self):
+        file = self.copy / "calendar-decisions.csv"
+        with file.open(newline="") as stream:
+            paths = list(csv.DictReader(stream))
+        for index, key in [(0, "base_first"), (-1, "extra_first")]:
+            paths[index][key] = 1 - int(paths[index][key])
+        file.write_text(csv_text(paths))
+        rows = self.decisions()
+        for key in ("M40", "M45"):
+            self.assertEqual(rows[key]["result"], "FAIL")
+            self.assertEqual(rows[key]["observed"], 1)
+
+    def test_implementation_conventions_cover_the_adapter_and_the_core(self):
+        file = self.copy / "architecture.json"
+        layers = json.loads(file.read_text())
+        layers["module_implementations"].append("python/src/alm/mod.rs")
+        layers["ambiguous_imports"].append("rust/src/alm/models/funding.rs")
+        layers["exposed_fields"].append("python/src/alm/simulation.rs")
+        layers["restricted_visibility"].append("rust/src/alm/position.rs")
+        write_json(file, layers)
+        rows = self.decisions()
+        for key in ("H04", "H09", "H10", "H11"):
+            self.assertEqual(rows[key]["result"], "FAIL")
+
     def test_a_missing_test_is_not_a_passing_run(self):
         file = self.copy / "test-map.csv"
         file.write_text("\n".join(file.read_text().splitlines()[:-1]) + "\n")
@@ -283,6 +357,14 @@ class EvidenceTests(unittest.TestCase):
         rows = self.decisions()
         self.assertEqual(rows["L11"]["result"], "PASS")
         self.assertEqual(rows["L12"]["result"], "FAIL")
+
+    def test_a_published_rate_cannot_be_substituted_for_the_april_reset(self):
+        file = self.copy / "study/controls.csv"
+        with file.open(newline="") as stream:
+            (totals,) = csv.DictReader(stream)
+        totals["april_reset"] = totals["opening_reset"]
+        file.write_text(csv_text([totals]))
+        self.assertEqual(self.decisions()["L13"]["result"], "FAIL")
 
     def test_selected_path_gap_is_compared_to_the_matching_python_path(self):
         file = self.copy / "rust-study.txt"

@@ -1,5 +1,7 @@
 {
-  "alm_files": 21,
+  "alm_files": 22,
+  "ambiguous_imports": [],
+  "checked_files": 36,
   "data_frame_columns": [
     [
       "loans",
@@ -86,13 +88,13 @@
       "EligibleReserve"
     ]
   ],
+  "exposed_fields": [],
   "framework_references": [],
   "import_roots": [
     "crate",
     "rand",
     "rayon",
-    "std",
-    "super"
+    "std"
   ],
   "measure_order": [
     "Loans",
@@ -120,6 +122,7 @@
   "module_implementations": [],
   "pricing_files": 9,
   "pricing_to_alm": [],
+  "restricted_visibility": [],
   "reverse_references": [],
   "shared_files": 197
 }

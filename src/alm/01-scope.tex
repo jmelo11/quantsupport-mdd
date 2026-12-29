@@ -11,7 +11,7 @@
 \titlespacing*{\section}{0pt}{11pt}{4pt}
 \titleformat{\subsection}{\normalfont\large\bfseries}{\thesubsection}{.7em}{}
 \titlespacing*{\subsection}{0pt}{10pt}{3pt}
-\fancyfoot[L]{\small\itshape Draft for independent validation\quad\textnormal{\textbar}\quad Version 0.3}
+\fancyfoot[L]{\small\itshape Draft for independent validation\quad\textnormal{\textbar}\quad Version 0.4}
 \fancyfoot[R]{\small\thepage\enspace/\enspace\pageref*{last}}
 \newcommand{\sheet}[2]{\clearpage\noindent\toplabel{#1}\hfill{\small\itshape #2}\par\vspace{1pt}}
 \newcommand{\note}[1]{\par\medskip\hrule height .35pt\vspace{4pt}{\small #1\par}}
@@ -19,7 +19,7 @@
 \newcommand{\jump}[1]{\hyperref[sec:#1]{\mbox{\S\,#1}}}
 \newcommand{\EE}{\mathbb E}
 \newcommand{\NII}{\mathrm{NII}}
-\newenvironment{tbl}[1]{\par\begingroup\small\renewcommand{\arraystretch}{1.22}\setlength{\tabcolsep}{4pt}\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}#1@{}}\toprule}{\bottomrule\end{tabular*}\par\endgroup}
+\newenvironment{tbl}[2][1.22]{\par\begingroup\small\renewcommand{\arraystretch}{#1}\setlength{\tabcolsep}{4pt}\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}#2@{}}\toprule}{\bottomrule\end{tabular*}\par\endgroup}
 \raggedbottom
 \linespread{1.04}
 \begin{document}
@@ -28,7 +28,7 @@
 \vspace*{3mm}
 {\LARGE\bfseries Asset and Liability Management\par}\vspace{3pt}
 {\large\itshape Net interest income simulation and sensitivities\par}
-{\small\textsc{Model development document}\enspace$\cdot$\enspace 28 December 2026}
+{\small\textsc{Model development document}\enspace$\cdot$\enspace 29 December 2026}
 \end{center}
 \Sec{1}
 \begin{tbl}{P{31mm}P{119mm}}
@@ -46,7 +46,7 @@ A bank holds EUR~12 million of mortgages. Some borrowers reset to Euribor 12M ev
 
 \lead{How firm is the signal?} A 10 basis point rise in the opening Euribor curve moves fifth-percentile NII from EUR~119\,358 to EUR~110\,697. The share of paths below the EUR~110\,000 budget rises from zero to 1.95\%. Matching principal and reset dates leaves sensitivity to the price at which cash flows are locked (\jump{31}).
 
-\lead{Evidence.} All 173 named tests and 130 comparisons passed locally. The checks cover both maturity ladders and 17 sensitivity directions. Same-day fixing conventions and scenario grids remain open review issues. Predictive accuracy remains untested.
+\lead{Evidence.} All 202 named tests and 179 comparisons passed locally. The checks cover repayment and reset dates, 17 portfolio sensitivities, fixing availability and path alignment. Predictive accuracy remains untested.
 
 \begin{tbl}{lrlr}
 \textbf{Review guide} & \textbf{Page} & \textbf{Decisions and controls} & \textbf{Page} \\

@@ -463,8 +463,8 @@ def contractual_payments(principal, rate, dates):
     return payments
 
 
-def opening_bullet_rates(market, start):
-    """Price a unit annual-pay bullet from the two quoted continuous zero curves."""
+def snapshot_discounts(market, start):
+    """Interpolate the annual zero rates independently of the valuation library."""
     quotes = {item["identifier"]: item["mid"] for item in market["quotes"]["quotes"]}
 
     def pillar(identifier):
@@ -487,7 +487,12 @@ def opening_bullet_rates(market, start):
 
         return discount
 
-    benchmark, premium = map(discount_curve, market["curves"])
+    return tuple(map(discount_curve, market["curves"]))
+
+
+def opening_bullet_rates(market, start):
+    """Price a unit annual-pay bullet from the two quoted continuous zero curves."""
+    benchmark, premium = snapshot_discounts(market, start)
     rates = {}
 
     def price(maturity):
@@ -780,3 +785,106 @@ def language_cases(directory):
             errors.extend(abs(float(row[key]) - float(printed) * 1e6)
                           for key, printed in zip(BUCKETS, values.split(), strict=True))
         yield f"L{number:02}", 33, "Selected path " + name.lower() + " map", "EUR", 0, 500, max(errors)
+
+    resets = re.findall(r"^Euribor 12M on (\d{4}-\d\d-\d\d) \| (-?[\d.]+)%$", report, re.M)
+    assert [day for day, rate in resets] == ["2026-01-15", "2026-04-15"]
+    published = json.loads((directory / "study/market.json").read_text())["fixings"]["2026-01-15"]
+    errors = [abs(float(controls["opening_reset"]) - published)]
+    for (_, percentage), name in zip(resets, ("opening_reset", "april_reset"), strict=True):
+        errors.append(abs(float(percentage) / 100 - float(controls[name])))
+    yield "L13", 33, "Selected path opening and April resets", "rate", 0, 5e-8, max(errors)
+
+
+def market_cases(directory):
+    """Check coupon cash, parallel zero risk and policy calendars without native code."""
+    market = json.loads((directory / "study/market.json").read_text())
+    observed = json.loads((directory / "market-review.json").read_text())
+    opening = date.fromisoformat(market["quotes"]["reference_date"])
+    assert opening == date(2026, 1, 15)
+    principal, bump = observed["principal"], observed["bump"]
+    assert principal == 100_000 and bump == 1e-6
+    discount, _ = snapshot_discounts(market, opening)
+    cuts = [(date(2026, 1, day), anchor, stored) for day in (13, 15, 16)
+            for anchor in (True, False) for stored in (None, 0.0, 0.06)]
+    risks = []
+    for number, (cut, item) in enumerate(zip(cuts, observed["coupons"], strict=True), 1):
+        fixing, anchor, stored = cut
+        assert (item["fixing"], item["anchor"], item["stored"]) == (fixing.isoformat(), anchor, stored)
+        mode = "anchor" if anchor else "forecast"
+        value = "absent" if stored is None else f"{stored:.0%}"
+        label = f"{fixing} {mode} {value}"
+        if anchor and fixing < opening and stored is None:
+            failures = sum(item[source] is None for source in ("pricer", "alm"))
+            yield f"M{number:02}", 33, label + " missing-history errors", "count", 2, 0, failures
+            continue
+
+        # The two-day publication lag leaves the accrual start on opening.
+        start = max(fixing, opening)
+        end = add_months(start, 12)
+        days = (end - start).days
+        known = anchor and fixing <= opening and stored is not None
+        growth = discount(start) / discount(end)
+        expected = principal * (stored * days / 360 if known else growth - 1)
+        amounts = [item[key] for key in ("pricer", "alm", "income")]
+        assert all(isfinite(amount) for amount in amounts)
+        worst = max(amounts, key=lambda amount: abs(amount - expected))
+        yield f"M{number:02}", 33, label + " coupon", "EUR", expected, 1e-8, worst
+
+        # Parallel movement of both zero rates changes log growth by days/365.
+        # Check both independent revaluations and the sum of recorded node risks.
+        expected_risk = 0 if known else principal * growth * days / 365 * 1e-4
+        slopes = [item["gradient"] * 1e-4]
+        assert len(item["up"]) == len(item["down"]) == 2
+        for higher, lower in zip(item["up"], item["down"], strict=True):
+            slopes.append((higher - lower) * 1e-4 / (2 * bump))
+        assert all(isfinite(slope) for slope in slopes)
+        worst = max(slopes, key=lambda slope: abs(slope - expected_risk))
+        risks.append((label, expected_risk, worst))
+    for number, (label, slope, worst) in enumerate(risks, 19):
+        yield f"M{number:02}", 33, label + " forecast risk", "EUR/bp", slope, 1e-8, worst
+
+    with (directory / "calendar-decisions.csv").open(newline="") as stream:
+        decisions = list(csv.DictReader(stream))
+    assert len(decisions) == 64
+    for start_id, volatility, panel in zip((36, 41), (0.0, 0.01), observed["calendars"], strict=True):
+        assert panel["volatility"] == volatility
+        # First compare freshly prepared dates. Then add a true fixing request
+        # and prepare the common union. Do not compare across those two grids.
+        for offset, (left, right, label) in enumerate([
+            ("original", "interim", "report alone"), ("common", "observed", "shared fixing grid")
+        ]):
+            base, extra = panel[left], panel[right]
+            for name in (left, right):
+                data = panel[name]
+                april, july = "2026-04-15", "2026-07-15"
+                assert data["paths"] == [path for path in range(16) for _ in range(2)]
+                assert data["dates"] == [april, july] * 16
+                assert data["reports"] == (["2026-03-16"] if name == right else []) + [april, july]
+                assert data["principal"] == [principal] * 32
+                assert data["recorded"] == (16 if name == "observed" else 0)
+                assert len(data["income"]) == 16
+                assert len(data["benchmarks"]) == len(data["customer_rates"]) == 32
+                if volatility:
+                    assert len(set(data["benchmarks"][::2])) > 1
+
+            def largest_move(field):
+                errors = [abs(one - two) for one, two in zip(base[field], extra[field], strict=True)]
+                assert all(isfinite(error) for error in errors)
+                return max(errors)
+
+            title = f"{volatility:.0%} volatility {label}"
+            move = max(largest_move("benchmarks"), largest_move("customer_rates")) * 1e4
+            yield f"M{start_id + 2 * offset}", 33, title + " maximum offer change", "bp", 0, 0, move
+            yield (f"M{start_id + 2 * offset + 1}", 33, title + " maximum NII change",
+                   "EUR", 0, 1e-8, largest_move("income"))
+
+        paths = [row for row in decisions if float(row["volatility"]) == volatility]
+        assert [int(row["path"]) for row in paths] == list(range(32))
+        errors = 0
+        for row in paths:
+            discount_90d = float(row["discount"])
+            assert isfinite(discount_90d) and discount_90d > 0
+            approve = (1 / discount_90d - 1) * 365 / 90 <= 0.031
+            errors += any(int(row[key]) != approve for key in ("original", "extra", "base_first", "extra_first"))
+        yield (f"M{start_id + 4}", 33, f"{volatility:.0%} volatility threshold decision mismatches",
+               "paths", 0, 0, errors)

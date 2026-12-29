@@ -63,7 +63,7 @@ D01--D04 move Euribor by 10 bp, LP by 1 bp, absolute rate volatility by 10 bp an
 
 \lead{Invalid observations.} Replace each conditional discount in B with a nonfinite value, zero or $-0.5$. Require all three errors to identify the first path and request (B13). Restore the valid inputs and require unchanged EUR NII (B14). An error must not contaminate the next projection.
 
-\lead{Crossing zero.} \Test{P81} moves production one euro either side of EUR~100\,000 in deposits. A placement gives way to a draw at the same rate. Both slopes agree with AD. \Test{P78} checks zero interest and margin risk for a loan drawn at the horizon.
+\lead{Crossing zero.} \Test{P88} moves production one euro either side of EUR~100\,000 in deposits. A placement gives way to a draw at the same rate. Both slopes agree with AD. \Test{P85} checks zero interest and margin risk for a loan drawn at the horizon.
 
 \Sec{30}
 \lead{B12 and G\quad Full repricing.} The six-month borrowing in B saves EUR~3\,365.75 on the highest April reset. G01--G05 compare full 1\,024-path changes with 128-path local estimates for monthly volume, CPR, sales volatility, rate volatility and Euribor, in that order. The EUR~10 comparison is a screen for a material difference in this example. D checks derivatives on identical paths.

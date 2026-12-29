@@ -32,14 +32,14 @@ def check_evidence():
         [sys.executable, ROOT / "validation/alm/run.py", "--verify"],
         check=True, stdout=subprocess.PIPE,
     )
-    assert len(ROWS) == 130 and all(row["result"] == "PASS" for row in ROWS.values())
+    assert len(ROWS) == 179 and all(row["result"] == "PASS" for row in ROWS.values())
     assert {key for key, row in ROWS.items() if row["prior_result"] == "FAIL"} == {"I04", "I06", "I07", "J02", "J03", "J04"}
     prior = records("precision.csv")
     assert len([r for r in prior if r["paths"] == "4096" and r["result"] == "FAIL"]) == 9
-    assert len(TESTS) == 173 and all(row["status"] == "PASS" for row in TESTS.values())
+    assert len(TESTS) == 202 and all(row["status"] == "PASS" for row in TESTS.values())
     history = (DATA / "regressions.txt").read_text()
     regressions = [row for row in TESTS.values() if row["prior"] == "FAIL"]
-    assert len(regressions) == 5
+    assert len(regressions) == 6
     assert all(row["test"] + " ... FAILED" in history for row in regressions)
     for language, sha in RUN["source"].items():
         assert CI[language]["head_sha"] == sha

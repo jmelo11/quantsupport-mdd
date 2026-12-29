@@ -1,19 +1,23 @@
 {
   "cargo": "cargo 1.101.0 (6b5fa4792 2026-12-16)",
   "evidence_sha256": {
-    "architecture.json": "1802f429595b9cabdae85fe4220825337573b979d044483d402ff46d996cb90f",
-    "github-actions.json": "bf1c90913316e8bb07a779b8b1a0b5e40ee97862618412729b0bbef043a6c2dd",
-    "inventory.csv": "1c34f91b085543d825c480f9aa6941a2dfc08c3270ce7ff64611611f0cc1c808",
-    "market-review.txt": "ab435ca378106eb36f43955d80572e088ce304c6f80320815a8592e61eca2650",
-    "measurements.json": "b9a98e8c318c16ca8e688fb137dc6741321ed42f880176e8224d53a22c3ca125",
+    "architecture.json": "ae470e8533f8b88e36f8631337eb6f3aa4c735ebc9395dd8ab3c93f25ab4c72f",
+    "calendar-decisions.csv": "e364edc2234d8ec8870592eee71528b8f513fe40181e704ec77e461a3bfb41c5",
+    "decisions-prior.txt": "d81fe705ef7e8a58c95160e084b6cb895f3591bc8ce4732be4b1a8a2dd03789f",
+    "github-actions.json": "858f1de352d65c6f737a2f6ba88483979b012aff9d355713dada39b64c26fca2",
+    "inventory.csv": "f7e276900950ec15c13aa13a7e8cdfefce10c0dfc973e919bea4f425a5d19be7",
+    "market-prior.txt": "ab435ca378106eb36f43955d80572e088ce304c6f80320815a8592e61eca2650",
+    "market-review.json": "3f18d849bf5f6644963744363d2ab3b22f94f5660316e6f86e523de0d541e70d",
+    "measurements.json": "7d4db10dfe065d7e733977e63599ef55baa84c48080b9ba7b086f3b301467202",
     "precision.csv": "4c3a925b591a47f126cecc79d20b42b8c1fa10a23640406f8a39168f4de77a10",
+    "publication-prior.txt": "bc4efb8aa2e4ee3211813b5cc1d9b7ed538271a44252110a9ee7994b366f00ad",
     "registration-order.csv": "b668ecdc5cec8f800cd91b1f489d898b6b9416b3fbfdbf4d88918b33b86766af",
     "registration-prior.csv": "5118f0b1ddda784df35fb403f2d29f353becc8eebb15d5b9ed7fa8fe1fd396e6",
-    "regressions.txt": "158766de08ab38289e208e3b12831ab7224b133a881b796a341d4951cd6c06dd",
-    "rust-study.txt": "cf9afb34e47828253af42c1fb8b3225cf22f1cfc0e7aba7ac8ada667242a10c6",
-    "study.txt": "77d599c7731de3b53671db3748696cdcda84dc1b92809868a160366f8a8d2081",
+    "regressions.txt": "1fe1c109db5a223109d8c45d66a85b2155177831d44701d8f1a5527ae20006d0",
+    "rust-study.txt": "587a035e55232582358a8b13f3594f354a89d61649f54283f31587ec25ee855f",
+    "study.txt": "4a130f36037f166b927ce58f6f20de1af3ce7be82b1745caee82f775714f179a",
     "study/buckets.csv": "0f8ff1939a0c000823fe4d27d5106f298f7c6f5bd801d6acdd56b7358ac38888",
-    "study/controls.csv": "c68ccc2a5affe6fb381424850a3c53236eb45f682d0f0f9406b832ca2eefabc3",
+    "study/controls.csv": "aa095d12e381c87cd6b1cb111689eec5d32208187799f13ae47818b7c4ded114",
     "study/funding_mortgages.csv": "14007a8816074de9292f19e0a555dad138a551e53bc21893f820e6bfeee5fbeb",
     "study/market.json": "025b2474714963f1fcf982aa1d9d1ff0b7b762d393263ac109e5f5283b25fa9a",
     "study/matching.csv": "41cc7e2a5ef436c3e7865c9f0add4099358b1327e872b71ee4302ad6c6cf1cc0",
@@ -29,7 +33,7 @@
     "study/sensitivities.csv": "354c5e648f96a42222df76c73a200a3806acf8b7d484532a3f15984308cf97bd",
     "study/stresses.csv": "af1918a353772cc01bc0a01abe4324d0109922668b805472fcac5035fd732e65",
     "study/waterfall.csv": "702895ca5fb35f3509ace44e91615c5f6ef28ba4055b9403468b1971a267fd0e",
-    "test-map.csv": "f34cd1152ff2a495d426fd22e8d3a4e593f4cc1cbe26be27648c92e1deba9cf9"
+    "test-map.csv": "60276344d1a3db32565006c12498ffa45be7e84c6236f4856764d4aecb20460a"
   },
   "packages": {
     "matplotlib": "3.10.8",
@@ -40,34 +44,35 @@
   "platform": "Linux x86_64",
   "prior_registration_revision": "69fd1c1bc218423b7e976ac27fed22aa4f898dbd",
   "procedure_sha256": {
-    "validation/alm/benchmarks.py": "086c65493fb878b09bf58702d596075c1a33087bad4e9913705873b4dba9616d",
-    "validation/alm/experiments.py": "be6c8627b16d24dd3c94a0e3dcc621bc6d1cc123c10dbbede42c020b4db7cd65",
-    "validation/alm/market_review.py": "2e646783c0f7f28d20f784bc37f57a519c577df9b9e38e5608df3581d7ae1d3e",
-    "validation/alm/registration_order.rs": "fb08868a80ca85fdac14f02685658aad5cbc32114271536126b75f572d701747",
+    "validation/alm/benchmarks.py": "35782dbfbea446a6842459c5cffb833189df2ee0f10d16244da7a3a4340757ed",
+    "validation/alm/calendar_decisions.rs": "b770355db37f4a6cb681860e7cd0b40be4d135511dfa49a835b45a4528e094ef",
+    "validation/alm/experiments.py": "0fc9e903b85950e9ae97df160b5b305ae60e13de3947d0a1a3688d59e40f9932",
+    "validation/alm/market_review.py": "7d92a6f7804159d5d60d9f1b533eaab213430eea6085d012bd446abd4bd3025c",
+    "validation/alm/registration_order.rs": "1d507b2dc78d4ab6ac33029ab8ae6feedce23e408ac833a49102b8f37f04f045",
     "validation/alm/requirements.txt": "3db7155608b20030ba96deb39a7ad0ef83b967eab82da0b75cd5b793c83fb4a4",
-    "validation/alm/run.py": "778f1afb48602afa9bac183c43a19c7dde87035e0615f37e1d803f6bf4f9d5fa",
-    "validation/alm/suites.py": "b945089fd285ea8f5939be1702add7bc768d1e4325c846d64e16518b6a7a0216",
-    "validation/alm/test_validation.py": "1d9c9e530c683a565a6aa5bd54a79bda99923c2951a7200121a58b266dcdcc53"
+    "validation/alm/run.py": "69723b4ad2823d5b051afb88e868f9985231c82a9ea7e7b1befaf340a68f8bcc",
+    "validation/alm/suites.py": "f9eba69348de7c91cdd5f3b6c479cfe8749b37c9d4a991d259d15afdaa0b94bc",
+    "validation/alm/test_validation.py": "9eda340e3a24c6f3a3f9b1cd2f4fd54fb743314f89fd65e3e533359cfa1ea205"
   },
   "python": "3.12.14",
   "run_type": "local development",
   "rust_example_sha256": {
     "examples/alm/data/market.json": "025b2474714963f1fcf982aa1d9d1ff0b7b762d393263ac109e5f5283b25fa9a",
     "examples/alm/data/mortgages.json": "b92d7c218729add0eac4f7be7c6a3b66bb44521d542ad602ba0ff3ca0aeeac68",
-    "examples/alm/src/main.rs": "86423a4205ee6185c4ae1cd5c125e833b8b7d95270ca9734c2face0917feec1a"
+    "examples/alm/src/main.rs": "009804c0a1c0dcfe9402fc39828252b7497dab07bd19845e2b135982aaf6ffa8"
   },
   "rustc": "rustc 1.101.0 (4fe83d837 2026-12-22)",
   "source": {
-    "python": "b825036d37806d4b695ef1fd88745bb1e5f2f97f",
-    "rust": "8b4235c24df73c01ed31851cacd6e1b1f23905a0"
+    "python": "f628dab25bb511d0f960f7a7495feb8398444835",
+    "rust": "e19eb6cf2bfe537d796dd4c91cbb4505e39ffc93"
   },
   "study_sha256": {
     "examples/alm/data/market.json": "025b2474714963f1fcf982aa1d9d1ff0b7b762d393263ac109e5f5283b25fa9a",
     "examples/alm/data/mortgages.json": "b92d7c218729add0eac4f7be7c6a3b66bb44521d542ad602ba0ff3ca0aeeac68",
-    "examples/alm/stochastic_alm.ipynb": "1446ffe7b12193df18350d5020f925316cb695108870f12b7ebd982ea832fe2e",
-    "examples/alm/stochastic_alm.py": "a795608dd01897372b33fcc77969ed722026bdba482b3071a58665e3305226a6"
+    "examples/alm/stochastic_alm.ipynb": "346b64241989499250bc19bff11c3aab29168b95cd7c7225334c19d3f8d9e8f5",
+    "examples/alm/stochastic_alm.py": "3102c1e1304a8a31d79ef92b9714b353ebb5e051498f646773d31253f1bc6f73"
   },
-  "utc": "2026-12-28T22:52:45+00:00",
+  "utc": "2026-12-29T09:09:54+00:00",
   "wheel": "quantsupport-0.1.26-cp312-cp312-manylinux_2_35_x86_64.whl",
-  "wheel_sha256": "4329b6b88eff332f88a1a968a15e02ddd95e9e8a9580fd282ea811f75f3526a5"
+  "wheel_sha256": "9753910d85be98c5deb2b1ccdaef5c4fc7f67f142f0f32f24434fccc9056078f"
 }

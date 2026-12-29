@@ -10,8 +10,8 @@ import zipfile
 from pathlib import Path
 
 
-TEST_COUNTS = {"R": 85, "P": 82, "Y": 6}
-PUBLIC_MODULES = {"alm/portfolio": 24, "alm/simulation": 5, "simulations/marketmodel": 3}
+TEST_COUNTS = {"R": 106, "P": 90, "Y": 6}
+PUBLIC_MODULES = {"alm/portfolio": 25, "alm/simulation": 5, "simulations/marketmodel": 4}
 
 
 def command(folder, *arguments):
@@ -94,20 +94,33 @@ def public_consumer(engine, work, destination):
                 f"quantsupport={library}", *search, "-o", str(binary))
         tests = passed_tests(command(work, str(binary)), count)
         names.extend(module.replace("/", "::") + "::" + name for name in tests)
-    diagnostic = Path(__file__).with_name("registration_order.rs").resolve()
-    binary = work / "registration_order"
-    command(work, "rustc", "--edition=2021", str(diagnostic), "--extern",
-            f"quantsupport={library}", *search, "-o", str(binary))
-    (destination / "registration-order.csv").write_text(command(work, str(binary)))
+    for name in ("registration_order", "calendar_decisions"):
+        diagnostic = Path(__file__).with_name(name + ".rs").resolve()
+        binary = work / name
+        command(work, "rustc", "--edition=2021", "-Dwarnings", str(diagnostic), "--extern",
+                f"quantsupport={library}", *search, "-o", str(binary))
+        (destination / (name.replace("_", "-") + ".csv")).write_text(command(work, str(binary)))
     return sorted(names)
 
 
 def execute_suites(engine, bindings, versions, work, destination):
     """Reject missing, duplicate, skipped and failed tests in the pinned inventories."""
     native = command(engine, "cargo", "test", "--locked", "-p", "quantsupport", "--lib",
-                     "--", "alm::", "pricers::ftp::pricing::tests::", "simulations::marketmodel::tests::",
-                     "simulations::projectionschedule::tests::", "simulations::ratemarket::tests::",
-                     "simulations::scenariomarket::tests::", "math::compensatedsum::tests::")
+                     "--",
+                     "alm::",
+                     "pricers::ftp::pricing::tests::",
+                     "simulations::marketmodel::tests::",
+                     "simulations::marketrequirements::tests::",
+                     "models::lgm::lgmmarketmodelbuilder::tests::",
+                     "math::compensatedsum::tests::",
+                     "core::marketdatahandling::discountrequest::tests::",
+                     "core::marketdatahandling::fixingrequest::tests::",
+                     "core::marketdatahandling::forwardraterequest::tests::",
+                     "core::marketdatahandling::rateobservationprovider::tests::",
+                     "core::marketdatahandling::marketdata::tests::",
+                     "instruments::fixedincome::makeloan::resolution_tests::initial_installment_uses_todays_capped_publication_unless_projection_only",
+                     "instruments::cashflows::floatingratecoupon::tests::overnight_",
+                     )
     adapter = command(bindings, "cargo", "test", "--locked", "--lib", "--", "alm::")
     annual = command(engine, "cargo", "run", "--release", "--locked", "--quiet", "-p", "alm")
     (destination / "rust-study.txt").write_text(annual)
@@ -186,7 +199,25 @@ def inspect_layers(engine, bindings):
     pricing = {file.relative_to(bindings).as_posix(): production_prefix(file)
                for file in sorted((bindings / "src/pricing").rglob("*.rs"))}
     adapter_backwards = re.compile(r"\balm\s*(?:::|;|,|\})|\bPortfolioInputs\b")
+    # A source screen is an early warning. It deliberately omits generated
+    # code and test modules. Public consumer builds check the actual exports.
+    checks = {f"rust/{name}": text for name, text in alm.items()}
+    for path in sorted((bindings / "src/alm").rglob("*.rs")):
+        checks[f"python/{path.relative_to(bindings)}"] = production_prefix(path)
+
+    def ambiguous_imports(text):
+        grouped = "\n".join(re.findall(r"^\s*use\s+[^;]+;", text, re.M))
+        return re.search(r"\b(?:super|prelude|as)\b|\*", grouped)
+
+    def exposed_fields(text):
+        bodies = re.findall(r"\bstruct\s+\w+[^{;]*\{([^}]*)\}", text)
+        return any(re.search(r"\bpub\b", body) for body in bodies)
+
     return {
+        "checked_files": len(checks),
+        "ambiguous_imports": [file for file, text in checks.items() if ambiguous_imports(text)],
+        "exposed_fields": [file for file, text in checks.items() if exposed_fields(text)],
+        "restricted_visibility": [file for file, text in checks.items() if re.search(r"\bpub\s*\(", text)],
         "alm_files": len(alm), "shared_files": len(shared), "import_roots": imports,
         "framework_references": [file for file, text in alm.items() if blocked.search(text)],
         "reverse_references": [file for file, text in shared.items() if backwards.search(text)],
@@ -194,6 +225,6 @@ def inspect_layers(engine, bindings):
         "pricing_to_alm": [file for file, text in pricing.items() if adapter_backwards.search(text)],
         "measure_order": measures, "data_frame_columns": columns,
         "module_implementations": [
-            file for file, text in alm.items() if file.endswith("mod.rs") and re.search(r"\b(?:impl|fn)\b", text)
+            file for file, text in checks.items() if file.endswith("mod.rs") and re.search(r"\b(?:impl|fn)\b", text)
         ],
     }

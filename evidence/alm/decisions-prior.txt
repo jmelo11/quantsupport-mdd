@@ -1,0 +1,12 @@
+Volatility 0.00, paths 32, separate grids
+  Loans before and after the extra report: 32 and 32
+  Changed acceptances 0 on paths []
+  Shared grid: same acceptances, terms and NII in both merge orders
+  April fixing hidden until the decision, then unchanged at the horizon
+  Every issue stays on 15 April and has one matching funding ticket
+Volatility 0.01, paths 32, separate grids
+  Loans before and after the extra report: 16 and 22
+  Changed acceptances 6 on paths [3, 6, 17, 20, 27, 28]
+  Shared grid: same acceptances, terms and NII in both merge orders
+  April fixing hidden until the decision, then unchanged at the horizon
+  Every issue stays on 15 April and has one matching funding ticket
